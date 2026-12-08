@@ -1,0 +1,234 @@
+import { useMutation } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useNavigate } from 'react-router';
+import { siteSettingsSchema } from '@netwatch/shared';
+import type { Site } from '@netwatch/shared';
+import { useQueryClient } from '@tanstack/react-query';
+import { api, errorMessage } from '../../lib/api';
+import { Alert, Button, Card, ConfirmModal, Field, Input } from '../../components/ui';
+import { useSiteInvalidation } from './DevicesTab';
+
+const RANGE_MESSAGES: Record<string, string> = {
+  ping_interval_sec: 'Enter a whole number from 5 to 3600',
+  ping_timeout_ms: 'Enter a whole number from 100 to 10000',
+  fail_threshold: 'Enter a whole number from 1 to 20',
+};
+
+export function SettingsTab({ site }: { site: Site }) {
+  const [name, setName] = useState(site.name);
+  const [intervalSec, setIntervalSec] = useState(String(site.ping_interval_sec));
+  const [timeoutMs, setTimeoutMs] = useState(String(site.ping_timeout_ms));
+  const [threshold, setThreshold] = useState(String(site.fail_threshold));
+  const [chatId, setChatId] = useState(site.telegram_chat_id ?? '');
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [saved, setSaved] = useState(false);
+  const invalidate = useSiteInvalidation(site.id);
+
+  const values = {
+    ping_interval_sec: Number(intervalSec),
+    ping_timeout_ms: Number(timeoutMs),
+    fail_threshold: Number(threshold),
+    telegram_chat_id: chatId.trim() === '' ? null : chatId.trim(),
+  };
+  const dirty =
+    name.trim() !== site.name ||
+    values.ping_interval_sec !== site.ping_interval_sec ||
+    values.ping_timeout_ms !== site.ping_timeout_ms ||
+    values.fail_threshold !== site.fail_threshold ||
+    values.telegram_chat_id !== site.telegram_chat_id;
+
+  const save = useMutation({
+    mutationFn: () => api.updateSite(site.id, { name: name.trim(), ...values }),
+    onSuccess: () => {
+      invalidate();
+      setSaved(true);
+    },
+  });
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setSaved(false);
+    const errs: Record<string, string> = {};
+    if (!name.trim()) errs.name = 'Name is required';
+    const parsed = siteSettingsSchema.safeParse(values);
+    if (!parsed.success) {
+      for (const issue of parsed.error.issues) {
+        const key = String(issue.path[0]);
+        errs[key] ??= RANGE_MESSAGES[key] ?? issue.message;
+      }
+    }
+    setFieldErrors(errs);
+    if (Object.keys(errs).length === 0) save.mutate();
+  }
+
+  const timeoutTooLong = values.ping_timeout_ms >= values.ping_interval_sec * 1000;
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+      <Card className="p-5">
+        <form className="space-y-4" onSubmit={submit} noValidate>
+          <Field label="Site name" error={fieldErrors.name}>
+            {(id) => (
+              <Input
+                id={id}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                maxLength={120}
+              />
+            )}
+          </Field>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Field label="Ping interval (s)" hint="5–3600" error={fieldErrors.ping_interval_sec}>
+              {(id) => (
+                <Input
+                  id={id}
+                  type="number"
+                  min={5}
+                  max={3600}
+                  value={intervalSec}
+                  onChange={(e) => setIntervalSec(e.target.value)}
+                />
+              )}
+            </Field>
+            <Field label="Ping timeout (ms)" hint="100–10000" error={fieldErrors.ping_timeout_ms}>
+              {(id) => (
+                <Input
+                  id={id}
+                  type="number"
+                  min={100}
+                  max={10000}
+                  value={timeoutMs}
+                  onChange={(e) => setTimeoutMs(e.target.value)}
+                />
+              )}
+            </Field>
+            <Field
+              label="Fail threshold"
+              hint="Failed pings in a row before DOWN"
+              error={fieldErrors.fail_threshold}
+            >
+              {(id) => (
+                <Input
+                  id={id}
+                  type="number"
+                  min={1}
+                  max={20}
+                  value={threshold}
+                  onChange={(e) => setThreshold(e.target.value)}
+                />
+              )}
+            </Field>
+          </div>
+          {timeoutTooLong && !fieldErrors.ping_timeout_ms && (
+            <Alert tone="info">The timeout is longer than the interval; pings may overlap.</Alert>
+          )}
+          <p className="text-xs text-slate-500">
+            A device is reported down after about {Number(intervalSec) * Number(threshold) || '—'} s
+            without replies.
+          </p>
+          <Field
+            label="Telegram chat ID"
+            hint="Numeric chat or group ID (e.g. -1001234567890) or @channelname. Leave empty to turn alerts off."
+            error={fieldErrors.telegram_chat_id}
+          >
+            {(id) => (
+              <Input
+                id={id}
+                value={chatId}
+                onChange={(e) => setChatId(e.target.value)}
+                className="font-mono"
+              />
+            )}
+          </Field>
+          {save.isError && <Alert>{errorMessage(save.error)}</Alert>}
+          {saved && !dirty && (
+            <Alert tone="success">Saved. The agent picks up the change within 60 seconds.</Alert>
+          )}
+          <div className="flex justify-end">
+            <Button type="submit" disabled={save.isPending || !dirty}>
+              {save.isPending ? 'Saving…' : 'Save settings'}
+            </Button>
+          </div>
+        </form>
+      </Card>
+
+      <div className="space-y-6">
+        <TelegramTest site={site} unsaved={values.telegram_chat_id !== site.telegram_chat_id} />
+        <DangerZone site={site} />
+      </div>
+    </div>
+  );
+}
+
+function TelegramTest({ site, unsaved }: { site: Site; unsaved: boolean }) {
+  const test = useMutation({ mutationFn: () => api.telegramTest(site.id) });
+  return (
+    <Card className="p-5">
+      <h3 className="font-medium text-slate-900">Telegram test</h3>
+      <p className="mt-1 text-sm text-slate-500">
+        {site.telegram_chat_id ? (
+          <>
+            Sends a test message to <span className="font-mono">{site.telegram_chat_id}</span>.
+          </>
+        ) : (
+          'Save a chat ID first.'
+        )}
+      </p>
+      {unsaved && site.telegram_chat_id && (
+        <p className="mt-1 text-xs text-amber-700">Uses the saved chat ID, not the unsaved edit.</p>
+      )}
+      <Button
+        variant="secondary"
+        className="mt-3"
+        disabled={!site.telegram_chat_id || test.isPending}
+        onClick={() => test.mutate()}
+      >
+        {test.isPending ? 'Sending…' : 'Send test message'}
+      </Button>
+      <div className="mt-3">
+        {test.isSuccess && <Alert tone="success">Sent. Check the Telegram chat.</Alert>}
+        {test.isError && <Alert>{errorMessage(test.error)}</Alert>}
+      </div>
+    </Card>
+  );
+}
+
+function DangerZone({ site }: { site: Site }) {
+  const [open, setOpen] = useState(false);
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const del = useMutation({
+    mutationFn: () => api.deleteSite(site.id),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['overview'] });
+      qc.removeQueries({ queryKey: ['site', site.id] });
+      navigate('/', { replace: true });
+    },
+  });
+  return (
+    <Card className="border-red-200 p-5">
+      <h3 className="font-medium text-red-700">Delete site</h3>
+      <p className="mt-1 text-sm text-slate-500">
+        Removes the site, its devices and its agents. The agent at the site stops syncing.
+      </p>
+      <Button variant="danger" className="mt-3" onClick={() => setOpen(true)}>
+        Delete site
+      </Button>
+      <ConfirmModal
+        open={open}
+        title="Delete site"
+        message={
+          <>
+            Permanently delete <strong>{site.name}</strong>, its devices and its registered agents?
+            This cannot be undone.
+          </>
+        }
+        confirmLabel="Delete site"
+        busy={del.isPending}
+        error={del.isError ? errorMessage(del.error) : null}
+        onConfirm={() => del.mutate()}
+        onClose={() => setOpen(false)}
+      />
+    </Card>
+  );
+}

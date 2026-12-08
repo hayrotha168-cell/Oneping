@@ -1,8 +1,27 @@
+import { Navigate, Route, Routes } from 'react-router';
+import { Layout } from './components/Layout';
+import { RequireAuth } from './lib/auth';
+import { EventsPage } from './pages/Events';
+import { LoginPage } from './pages/Login';
+import { OverviewPage } from './pages/Overview';
+import { SitePage } from './pages/site/SitePage';
+
 export function App() {
   return (
-    <main className="min-h-screen bg-slate-50 p-8 text-slate-900">
-      <h1 className="text-2xl font-semibold">NetWatch</h1>
-      <p className="mt-2 text-slate-600">Dashboard scaffold. Pages arrive in Phase 3.</p>
-    </main>
+    <Routes>
+      <Route path="/login" element={<LoginPage />} />
+      <Route
+        element={
+          <RequireAuth>
+            <Layout />
+          </RequireAuth>
+        }
+      >
+        <Route index element={<OverviewPage />} />
+        <Route path="/sites/:id" element={<SitePage />} />
+        <Route path="/events" element={<EventsPage />} />
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
   );
 }

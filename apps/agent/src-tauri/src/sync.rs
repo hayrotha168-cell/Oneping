@@ -13,6 +13,7 @@ use crate::state::{AGENT_VERSION, AgentState, Credentials};
 
 pub const CONFIG_EVERY: Duration = Duration::from_secs(60);
 pub const HEARTBEAT_EVERY: Duration = Duration::from_secs(60);
+pub const HEARTBEAT_MIN_GAP: Duration = Duration::from_secs(5);
 pub const FLUSH_EVERY: Duration = Duration::from_secs(10);
 pub const MAX_BACKOFF: Duration = Duration::from_secs(300);
 /// Matches the API's batch limit.
@@ -219,12 +220,18 @@ pub async fn config_loop(state: Arc<AgentState>) {
     }
 }
 
+/// Heartbeat every 60 s, and early (at most every 5 s) when a device changes status so the
+/// dashboard shows fresh statuses right after start-up or a recovery.
 pub async fn heartbeat_loop(state: Arc<AgentState>) {
     loop {
         wait_registered(&state).await;
         let r = heartbeat(&state).await;
         note(&state, &r);
-        tokio::time::sleep(HEARTBEAT_EVERY).await;
+        tokio::time::sleep(HEARTBEAT_MIN_GAP).await;
+        tokio::select! {
+            _ = tokio::time::sleep(HEARTBEAT_EVERY - HEARTBEAT_MIN_GAP) => {}
+            _ = state.status_changed.notified() => {}
+        }
     }
 }
 

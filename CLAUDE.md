@@ -65,6 +65,16 @@ starts from empty tables, and Telegram is stubbed with `mockTelegram()` (spies o
 - Default API URL comes from `NETWATCH_API_URL` at build time (falls back to `http://localhost:8787`).
 - Autostart is only registered in release builds.
 
+### Dashboard
+
+- Routes (React Router 8, declarative): `/login`, `/` overview, `/sites/:id?tab=devices|settings|install|events`, `/events`.
+- `src/lib/api.ts` is the only place that calls the API (`credentials: 'include'`, throws `ApiError`).
+  A 401 anywhere clears the cached `['me']` query, and `RequireAuth` redirects to `/login`.
+- Event filters live in the URL (`site_id, device_id, event, from, to, page`); dates are `YYYY-MM-DD` in Phnom Penh time.
+- `VITE_API_URL`: API base for the dashboard's own calls (empty = same origin; dev uses the Vite proxy).
+  `VITE_AGENT_API_URL`: URL shown on the Install tab (`.env.development` sets it to `http://localhost:8787`).
+- `.claude/launch.json` has a `dashboard` preview config (port 5173).
+
 ## Conventions
 
 - TypeScript strict, no `any` (ESLint enforces). Rust: no `unwrap()` outside tests (clippy `unwrap_used = deny`).

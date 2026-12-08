@@ -227,9 +227,9 @@ Env secrets: `TELEGRAM_BOT_TOKEN`, `JWT_SECRET`. Display times in `Asia/Phnom_Pe
 - **Done when:** against local API — unplug/block a test IP → one DOWN event + one Telegram; restore → one UP with downtime; kill network 2 min → events queued then delivered with no duplicates.
 
 ### Phase 3 — Dashboard
-- [ ] Login, layout, API client (TanStack Query)
-- [ ] Overview, Site detail (Devices, Settings, Install, Events)
-- [ ] Changing a device in the dashboard reaches the agent within 60s
+- [x] Login, layout, API client (TanStack Query)
+- [x] Overview, Site detail (Devices, Settings, Install, Events)
+- [x] Changing a device in the dashboard reaches the agent within 60s
 - **Done when:** full site set-up possible from the dashboard only.
 
 ### Phase 4 — Reports

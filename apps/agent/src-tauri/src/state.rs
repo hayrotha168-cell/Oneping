@@ -67,6 +67,8 @@ pub struct AgentState {
     pub events_queued: Notify,
     /// Wakes all loops after registration.
     pub registered: Notify,
+    /// Any device changed status (including silent unknown -> up); prompts an early heartbeat.
+    pub status_changed: Notify,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -104,6 +106,7 @@ impl AgentState {
             config_refresh: Notify::new(),
             events_queued: Notify::new(),
             registered: Notify::new(),
+            status_changed: Notify::new(),
         })
     }
 
@@ -186,6 +189,7 @@ impl AgentState {
         now: i64,
     ) {
         let mut queued = false;
+        let mut changed = false;
         let mut devices = lock(&self.devices);
         let db = self.db();
         for (id, result) in results {
@@ -198,12 +202,16 @@ impl AgentState {
                 }
                 queued = true;
             }
+            changed |= st.status != before;
             if st.status != before || st.status == DeviceStatus::Down {
                 let _ = db.update_device_state(id, st.status, st.latency_ms, st.down_since);
             }
         }
         if queued {
             self.events_queued.notify_one();
+        }
+        if changed {
+            self.status_changed.notify_one();
         }
     }
 

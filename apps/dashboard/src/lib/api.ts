@@ -1,0 +1,107 @@
+import type {
+  AdminMe,
+  CreateDeviceRequest,
+  CreateSiteRequest,
+  Device,
+  EventsResponse,
+  EventType,
+  OverviewResponse,
+  Site,
+  UpdateDeviceRequest,
+  UpdateSiteRequest,
+} from '@netwatch/shared';
+
+/** Empty = same origin (Vite proxies /api in dev). Set VITE_API_URL for a separate API host. */
+const BASE = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
+
+export class ApiError extends Error {
+  constructor(
+    public readonly status: number,
+    message: string,
+    public readonly issues?: unknown,
+  ) {
+    super(message);
+  }
+}
+
+interface Issue {
+  path?: (string | number)[];
+  message?: string;
+}
+
+function describe(data: { error?: string; issues?: Issue[] } | null, status: number): string {
+  if (data?.issues?.length) {
+    return data.issues
+      .map((i) => (i.path?.length ? `${i.path.join('.')}: ${i.message}` : i.message))
+      .join('; ');
+  }
+  return data?.error ?? `Request failed (HTTP ${status})`;
+}
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(BASE + path, {
+      method,
+      credentials: 'include',
+      headers: body !== undefined ? { 'content-type': 'application/json' } : undefined,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw new ApiError(0, 'Cannot reach the NetWatch API');
+  }
+  if (res.status === 204) return undefined as T;
+  const data = (await res.json().catch(() => null)) as T & { error?: string; issues?: Issue[] };
+  if (!res.ok) throw new ApiError(res.status, describe(data, res.status), data?.issues);
+  return data;
+}
+
+export interface EventsQuery {
+  site_id?: string;
+  device_id?: string;
+  event?: EventType;
+  from?: number;
+  to?: number;
+  page?: number;
+  page_size?: number;
+}
+
+export function toQueryString(q: Record<string, string | number | undefined>): string {
+  const params = new URLSearchParams();
+  for (const [k, v] of Object.entries(q)) if (v !== undefined && v !== '') params.set(k, String(v));
+  const s = params.toString();
+  return s ? `?${s}` : '';
+}
+
+const sitePath = (id: string) => `/api/admin/sites/${encodeURIComponent(id)}`;
+
+export const api = {
+  me: () => request<AdminMe>('GET', '/api/admin/me'),
+  login: (email: string, password: string) =>
+    request<AdminMe>('POST', '/api/admin/login', { email, password }),
+  logout: () => request<{ ok: true }>('POST', '/api/admin/logout'),
+
+  overview: () => request<OverviewResponse>('GET', '/api/admin/overview'),
+  sites: () => request<Site[]>('GET', '/api/admin/sites'),
+  site: (id: string) => request<Site>('GET', sitePath(id)),
+  createSite: (body: CreateSiteRequest) => request<Site>('POST', '/api/admin/sites', body),
+  updateSite: (id: string, body: UpdateSiteRequest) => request<Site>('PATCH', sitePath(id), body),
+  deleteSite: (id: string) => request<void>('DELETE', sitePath(id)),
+  rotateKey: (id: string) => request<Site>('POST', `${sitePath(id)}/rotate-key`),
+  telegramTest: (id: string) => request<{ ok: true }>('POST', `${sitePath(id)}/telegram-test`),
+
+  devices: (siteId: string) => request<Device[]>('GET', `${sitePath(siteId)}/devices`),
+  createDevice: (siteId: string, body: CreateDeviceRequest) =>
+    request<Device>('POST', `${sitePath(siteId)}/devices`, body),
+  updateDevice: (siteId: string, deviceId: string, body: UpdateDeviceRequest) =>
+    request<Device>('PATCH', `${sitePath(siteId)}/devices/${encodeURIComponent(deviceId)}`, body),
+  deleteDevice: (siteId: string, deviceId: string) =>
+    request<void>('DELETE', `${sitePath(siteId)}/devices/${encodeURIComponent(deviceId)}`),
+
+  events: (q: EventsQuery) =>
+    request<EventsResponse>('GET', `/api/admin/events${toQueryString({ ...q })}`),
+};
+
+export function errorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}

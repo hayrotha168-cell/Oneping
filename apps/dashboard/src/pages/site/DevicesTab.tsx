@@ -1,0 +1,265 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { DEVICE_TYPES, createDeviceRequestSchema } from '@netwatch/shared';
+import type { Device, DeviceType, Site } from '@netwatch/shared';
+import { api, errorMessage } from '../../lib/api';
+import { formatLocalTime, timeAgo } from '../../lib/format';
+import {
+  Alert,
+  Button,
+  Card,
+  ConfirmModal,
+  Field,
+  Input,
+  Modal,
+  Select,
+  StatusDot,
+  Td,
+  Th,
+} from '../../components/ui';
+
+export const DEVICE_TYPE_LABELS: Record<DeviceType, string> = {
+  router: 'Router',
+  switch: 'Switch',
+  ap: 'Access point',
+  nvr: 'NVR',
+  camera: 'Camera',
+  server: 'Server',
+  other: 'Other',
+};
+
+export function useSiteInvalidation(siteId: string) {
+  const qc = useQueryClient();
+  return () => {
+    void qc.invalidateQueries({ queryKey: ['devices', siteId] });
+    void qc.invalidateQueries({ queryKey: ['site', siteId] });
+    void qc.invalidateQueries({ queryKey: ['overview'] });
+  };
+}
+
+export function DevicesTab({ site }: { site: Site }) {
+  const devices = useQuery({
+    queryKey: ['devices', site.id],
+    queryFn: () => api.devices(site.id),
+    refetchInterval: 15_000,
+  });
+  const [editing, setEditing] = useState<Device | 'new' | null>(null);
+  const [deleting, setDeleting] = useState<Device | null>(null);
+  const invalidate = useSiteInvalidation(site.id);
+  const remove = useMutation({
+    mutationFn: (d: Device) => api.deleteDevice(site.id, d.id),
+    onSuccess: () => {
+      invalidate();
+      setDeleting(null);
+    },
+  });
+
+  const list = devices.data ?? [];
+
+  return (
+    <>
+      <div className="mb-3 flex items-center justify-between">
+        <p className="text-sm text-slate-500">
+          {list.length} devices. Changes reach the agent within 60 seconds.
+        </p>
+        <Button onClick={() => setEditing('new')}>Add device</Button>
+      </div>
+      {devices.isError && <Alert>{errorMessage(devices.error)}</Alert>}
+      <Card className="overflow-x-auto">
+        <table className="min-w-full divide-y divide-slate-200">
+          <thead className="bg-slate-50">
+            <tr>
+              <Th className="w-8" />
+              <Th>Name</Th>
+              <Th>IP</Th>
+              <Th>Type</Th>
+              <Th className="text-right">Latency</Th>
+              <Th>Last seen</Th>
+              <Th className="text-right">Actions</Th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {list.map((d) => (
+              <tr key={d.id} className={d.enabled ? '' : 'opacity-50'}>
+                <Td>
+                  <StatusDot status={d.enabled ? d.status : 'unknown'} />
+                </Td>
+                <Td className="font-medium text-slate-900">
+                  {d.name}
+                  {!d.enabled && (
+                    <span className="ml-2 text-xs font-normal text-slate-500">(disabled)</span>
+                  )}
+                </Td>
+                <Td className="font-mono">{d.ip}</Td>
+                <Td>{DEVICE_TYPE_LABELS[d.type]}</Td>
+                <Td className="text-right tabular-nums">
+                  {d.latency_ms != null ? `${d.latency_ms} ms` : '—'}
+                </Td>
+                <Td>
+                  <span title={d.last_seen_at ? formatLocalTime(d.last_seen_at) : undefined}>
+                    {timeAgo(d.last_seen_at)}
+                  </span>
+                </Td>
+                <Td className="text-right whitespace-nowrap">
+                  <Button variant="ghost" onClick={() => setEditing(d)}>
+                    Edit
+                  </Button>
+                  <Button variant="ghost" className="text-red-600" onClick={() => setDeleting(d)}>
+                    Delete
+                  </Button>
+                </Td>
+              </tr>
+            ))}
+            {devices.isSuccess && list.length === 0 && (
+              <tr>
+                <Td colSpan={7} className="py-8 text-center text-slate-500">
+                  No devices yet. Add the routers, switches, NVRs and cameras to monitor.
+                </Td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </Card>
+
+      {editing && (
+        <DeviceModal
+          siteId={site.id}
+          device={editing === 'new' ? null : editing}
+          onClose={() => setEditing(null)}
+        />
+      )}
+      <ConfirmModal
+        open={deleting !== null}
+        title="Delete device"
+        message={
+          <>
+            Delete <strong>{deleting?.name}</strong> ({deleting?.ip})? The agent stops pinging it.
+            Its past events stay in the log.
+          </>
+        }
+        confirmLabel="Delete device"
+        busy={remove.isPending}
+        error={remove.isError ? errorMessage(remove.error) : null}
+        onConfirm={() => deleting && remove.mutate(deleting)}
+        onClose={() => {
+          setDeleting(null);
+          remove.reset();
+        }}
+      />
+    </>
+  );
+}
+
+function DeviceModal({
+  siteId,
+  device,
+  onClose,
+}: {
+  siteId: string;
+  device: Device | null;
+  onClose: () => void;
+}) {
+  const [name, setName] = useState(device?.name ?? '');
+  const [ip, setIp] = useState(device?.ip ?? '');
+  const [type, setType] = useState<DeviceType>(device?.type ?? 'router');
+  const [enabled, setEnabled] = useState(device?.enabled ?? true);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const invalidate = useSiteInvalidation(siteId);
+
+  const save = useMutation({
+    mutationFn: async () => {
+      const body = { name: name.trim(), ip: ip.trim(), type, enabled };
+      return device ? api.updateDevice(siteId, device.id, body) : api.createDevice(siteId, body);
+    },
+    onSuccess: () => {
+      invalidate();
+      onClose();
+    },
+  });
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    const parsed = createDeviceRequestSchema.safeParse({
+      name: name.trim(),
+      ip: ip.trim(),
+      type,
+      enabled,
+    });
+    if (!parsed.success) {
+      const errs: Record<string, string> = {};
+      for (const issue of parsed.error.issues) {
+        const key = String(issue.path[0] ?? '');
+        errs[key] ??= key === 'ip' ? 'Enter a valid IPv4 or IPv6 address' : issue.message;
+      }
+      setFieldErrors(errs);
+      return;
+    }
+    setFieldErrors({});
+    save.mutate();
+  }
+
+  return (
+    <Modal
+      open
+      title={device ? 'Edit device' : 'Add device'}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" form="device-form" disabled={save.isPending}>
+            {save.isPending ? 'Saving…' : device ? 'Save' : 'Add device'}
+          </Button>
+        </>
+      }
+    >
+      <form id="device-form" className="space-y-4" onSubmit={submit} noValidate>
+        <Field label="Name" error={fieldErrors.name}>
+          {(id) => (
+            <Input
+              id={id}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Main router"
+              autoFocus
+              maxLength={120}
+            />
+          )}
+        </Field>
+        <Field label="IP address" error={fieldErrors.ip}>
+          {(id) => (
+            <Input
+              id={id}
+              value={ip}
+              onChange={(e) => setIp(e.target.value)}
+              placeholder="192.168.1.1"
+              className="font-mono"
+            />
+          )}
+        </Field>
+        <Field label="Type">
+          {(id) => (
+            <Select id={id} value={type} onChange={(e) => setType(e.target.value as DeviceType)}>
+              {DEVICE_TYPES.map((t) => (
+                <option key={t} value={t}>
+                  {DEVICE_TYPE_LABELS[t]}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+        <label className="flex items-center gap-2 text-sm text-slate-700">
+          <input
+            type="checkbox"
+            checked={enabled}
+            onChange={(e) => setEnabled(e.target.checked)}
+            className="h-4 w-4 rounded border-slate-300"
+          />
+          Monitor this device
+        </label>
+      </form>
+      {save.isError && <Alert>{errorMessage(save.error)}</Alert>}
+    </Modal>
+  );
+}
