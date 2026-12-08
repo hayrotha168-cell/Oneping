@@ -1,11 +1,24 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import type { OverviewSite } from '@netwatch/shared';
 import { api, errorMessage } from '../lib/api';
 import { formatLocalTime, timeAgo } from '../lib/format';
 import { PageHeader } from '../components/Layout';
-import { Alert, Button, Card, Field, Input, Modal, SiteStatusBadge } from '../components/ui';
+import {
+  Alert,
+  Button,
+  Card,
+  Field,
+  Input,
+  Label,
+  LoadingBar,
+  Modal,
+  SiteStatusBadge,
+  cx,
+  staggerStyle,
+  trackGlow,
+} from '../components/ui';
 
 export function OverviewPage() {
   const overview = useQuery({
@@ -26,37 +39,48 @@ export function OverviewPage() {
 
   return (
     <>
-      <PageHeader title="Overview">
-        <Button onClick={() => setCreating(true)}>New site</Button>
+      <PageHeader title="Network overview" eyebrow="Live · refreshes every 15 s">
+        <Button onClick={() => setCreating(true)}>+ New site</Button>
       </PageHeader>
 
       {overview.isError && <Alert>{errorMessage(overview.error)}</Alert>}
-      {overview.isPending && <p className="text-sm text-slate-500">Loading…</p>}
+      {overview.isPending && <LoadingBar label="Connecting" />}
 
       {sites.length > 0 && (
-        <p className="mb-4 text-sm text-slate-600">
-          {sites.length} sites · <span className="text-green-700">{totals.online} online</span> ·{' '}
-          <span className={totals.offline ? 'text-red-700' : ''}>{totals.offline} offline</span> ·{' '}
-          <span className={totals.down ? 'text-red-700' : ''}>{totals.down} devices down</span>
-          <span className="text-slate-400"> · refreshes every 15 s</span>
-        </p>
+        <div className="mb-8 grid grid-cols-2 overflow-hidden rounded-xl border border-white/10 bg-white/10 sm:grid-cols-4 [&>*]:bg-neutral-950">
+          <Metric label="Sites" value={sites.length} i={0} />
+          <Metric label="Online" value={totals.online} i={1} tone="up" />
+          <Metric
+            label="Offline"
+            value={totals.offline}
+            i={2}
+            tone={totals.offline ? 'down' : undefined}
+          />
+          <Metric
+            label="Devices down"
+            value={totals.down}
+            i={3}
+            tone={totals.down ? 'down' : undefined}
+          />
+        </div>
       )}
 
       {overview.isSuccess && sites.length === 0 && (
-        <Card className="p-8 text-center">
-          <p className="text-slate-700">No sites yet.</p>
-          <p className="mt-1 text-sm text-slate-500">
+        <Card glow className="p-10 text-center">
+          <Label>No sites</Label>
+          <p className="mt-2 text-lg text-white">Nothing is being monitored yet.</p>
+          <p className="mt-1 text-sm text-neutral-500">
             Create a site, add its devices, then install the agent with the site's install key.
           </p>
-          <Button className="mt-4" onClick={() => setCreating(true)}>
+          <Button className="mt-5" onClick={() => setCreating(true)}>
             Create the first site
           </Button>
         </Card>
       )}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {sites.map((s) => (
-          <SiteCard key={s.id} site={s} />
+        {sites.map((s, i) => (
+          <SiteCard key={s.id} site={s} i={i} />
         ))}
       </div>
 
@@ -65,44 +89,114 @@ export function OverviewPage() {
   );
 }
 
-function SiteCard({ site }: { site: OverviewSite }) {
+/** Animates from the previous value to the new one. */
+function useCountUp(target: number, ms = 700): number {
+  const [value, setValue] = useState(0);
+  const from = useRef(0);
+  useEffect(() => {
+    const start = performance.now();
+    const origin = from.current;
+    let raf = 0;
+    const step = (t: number) => {
+      const p = Math.min(1, (t - start) / ms);
+      const eased = 1 - (1 - p) ** 3;
+      setValue(Math.round(origin + (target - origin) * eased));
+      if (p < 1) raf = requestAnimationFrame(step);
+      else from.current = target;
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [target, ms]);
+  return value;
+}
+
+function Metric({
+  label,
+  value,
+  i,
+  tone,
+}: {
+  label: string;
+  value: number;
+  i: number;
+  tone?: 'up' | 'down';
+}) {
+  const shown = useCountUp(value);
+  return (
+    <div className="stagger px-5 py-4" style={staggerStyle(i)}>
+      <Label>{label}</Label>
+      <div
+        className={cx(
+          'mt-1 font-mono text-3xl font-semibold tabular-nums',
+          tone === 'up' && 'text-emerald-400',
+          tone === 'down' && 'text-red-400',
+          !tone && 'text-white',
+        )}
+      >
+        {String(shown).padStart(2, '0')}
+      </div>
+    </div>
+  );
+}
+
+function SiteCard({ site, i }: { site: OverviewSite; i: number }) {
+  const total = site.devices_up + site.devices_down + site.devices_unknown;
+  const pct = (n: number) => (total ? (n / total) * 100 : 0);
+  const offline = site.site_status === 'offline';
   return (
     <Link
       to={`/sites/${site.id}`}
-      className="block rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none"
+      onMouseMove={trackGlow}
+      style={staggerStyle(i)}
+      className={cx(
+        'glow stagger group block rounded-xl border bg-neutral-950/80 p-5 backdrop-blur-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-white/40 focus:ring-2 focus:ring-white/40 focus:outline-none',
+        offline ? 'border-red-500/40' : 'border-white/10',
+      )}
     >
-      <Card
-        className={`h-full p-4 transition-shadow hover:shadow-md ${site.site_status === 'offline' ? 'border-red-300' : ''}`}
-      >
-        <div className="flex items-start justify-between gap-2">
-          <h2 className="font-semibold text-slate-900">{site.name}</h2>
-          <SiteStatusBadge status={site.site_status} />
-        </div>
-        <dl className="mt-4 grid grid-cols-3 gap-2 text-center">
-          <Stat label="Up" value={site.devices_up} tone="text-green-700" />
-          <Stat
-            label="Down"
-            value={site.devices_down}
-            tone={site.devices_down ? 'text-red-700' : 'text-slate-900'}
-          />
-          <Stat label="Unknown" value={site.devices_unknown} tone="text-slate-500" />
-        </dl>
-        <p
-          className="mt-4 text-xs text-slate-500"
-          title={site.last_heartbeat_at ? formatLocalTime(site.last_heartbeat_at) : undefined}
-        >
-          Last heartbeat: {timeAgo(site.last_heartbeat_at)}
-        </p>
-      </Card>
+      <div className="flex items-start justify-between gap-2">
+        <h2 className="font-semibold text-white">{site.name}</h2>
+        <SiteStatusBadge status={site.site_status} />
+      </div>
+
+      <dl className="mt-5 grid grid-cols-3 gap-px overflow-hidden rounded-lg border border-white/10 bg-white/10 text-center [&>*]:bg-black">
+        <Stat label="Up" value={site.devices_up} tone="text-emerald-400" />
+        <Stat
+          label="Down"
+          value={site.devices_down}
+          tone={site.devices_down ? 'text-red-400' : 'text-white'}
+        />
+        <Stat label="Unknown" value={site.devices_unknown} tone="text-neutral-500" />
+      </dl>
+
+      {/* device health bar */}
+      <div className="mt-4 flex h-1 overflow-hidden rounded-full bg-white/10">
+        <div
+          className="bg-emerald-400 transition-all duration-700"
+          style={{ width: `${pct(site.devices_up)}%` }}
+        />
+        <div
+          className="bg-red-500 transition-all duration-700"
+          style={{ width: `${pct(site.devices_down)}%` }}
+        />
+      </div>
+
+      <div className="mt-4 flex items-center justify-between font-mono text-[11px] text-neutral-500">
+        <span title={site.last_heartbeat_at ? formatLocalTime(site.last_heartbeat_at) : undefined}>
+          HB {timeAgo(site.last_heartbeat_at)}
+        </span>
+        <span className="text-neutral-600 transition-all duration-300 group-hover:translate-x-1 group-hover:text-white">
+          OPEN →
+        </span>
+      </div>
     </Link>
   );
 }
 
 function Stat({ label, value, tone }: { label: string; value: number; tone: string }) {
   return (
-    <div className="rounded-md bg-slate-50 py-2">
-      <dd className={`text-xl font-semibold tabular-nums ${tone}`}>{value}</dd>
-      <dt className="text-xs text-slate-500">{label}</dt>
+    <div className="py-2.5">
+      <dd className={`font-mono text-xl font-semibold tabular-nums ${tone}`}>{value}</dd>
+      <dt className="font-mono text-[10px] tracking-widest text-neutral-600 uppercase">{label}</dt>
     </div>
   );
 }

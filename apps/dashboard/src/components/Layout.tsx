@@ -1,19 +1,63 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { NavLink, Outlet, useNavigate } from 'react-router';
+import { useEffect, useState } from 'react';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
+import { DISPLAY_TIME_ZONE } from '@netwatch/shared';
 import { api } from '../lib/api';
 import { ME_KEY, useMe } from '../lib/auth';
+import { AgentDownloadButton } from './AgentDownload';
 import { Button, cx } from './ui';
 
 const navCls = ({ isActive }: { isActive: boolean }) =>
   cx(
-    'rounded-md px-3 py-1.5 text-sm font-medium',
-    isActive ? 'bg-slate-800 text-white' : 'text-slate-300 hover:bg-slate-800 hover:text-white',
+    'relative px-3 py-1.5 font-mono text-xs tracking-[0.14em] uppercase transition-colors',
+    "after:absolute after:inset-x-3 after:-bottom-[13px] after:h-px after:origin-left after:bg-white after:transition-transform after:duration-300 after:content-['']",
+    isActive
+      ? 'text-white after:scale-x-100'
+      : 'text-neutral-500 after:scale-x-0 hover:text-neutral-200',
   );
+
+export function Logo({ className }: { className?: string }) {
+  return (
+    <span className={cx('flex items-center gap-2.5 select-none', className)}>
+      <span className="relative grid h-6 w-6 place-items-center rounded-md border border-white/80">
+        <span className="ping-ring h-1.5 w-1.5 rounded-full bg-white text-white" />
+      </span>
+      <span className="font-mono text-sm font-semibold tracking-[0.3em] text-white">
+        NETWATCH<span className="animate-blink">_</span>
+      </span>
+    </span>
+  );
+}
+
+const clockFmt = new Intl.DateTimeFormat('en-GB', {
+  timeZone: DISPLAY_TIME_ZONE,
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hour12: false,
+});
+
+function Clock() {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, []);
+  return (
+    <span
+      className="hidden font-mono text-xs text-neutral-500 tabular-nums md:inline"
+      title="Phnom Penh time"
+    >
+      ICT {clockFmt.format(now)}
+    </span>
+  );
+}
 
 export function Layout() {
   const me = useMe();
   const qc = useQueryClient();
   const navigate = useNavigate();
+  const location = useLocation();
 
   async function logout() {
     await api.logout().catch(() => undefined);
@@ -23,10 +67,13 @@ export function Layout() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <header className="bg-slate-900">
-        <div className="mx-auto flex h-14 max-w-6xl items-center gap-6 px-4">
-          <span className="font-semibold tracking-tight text-white">NetWatch</span>
+    <div className="min-h-screen text-neutral-200">
+      <div className="bg-grid" />
+      <header className="sticky top-0 z-40 border-b border-white/10 bg-black/70 backdrop-blur-xl">
+        <div className="mx-auto flex h-14 max-w-6xl items-center gap-8 px-4">
+          <NavLink to="/" aria-label="NetWatch home">
+            <Logo />
+          </NavLink>
           <nav className="flex gap-1">
             <NavLink to="/" end className={navCls}>
               Overview
@@ -35,19 +82,22 @@ export function Layout() {
               Events
             </NavLink>
           </nav>
-          <div className="ml-auto flex items-center gap-3">
-            <span className="hidden text-sm text-slate-400 sm:inline">{me.data?.email}</span>
-            <Button
-              variant="ghost"
-              className="text-slate-300 hover:bg-slate-800 hover:text-white"
-              onClick={logout}
-            >
+          <div className="ml-auto flex items-center gap-4">
+            <Clock />
+            <AgentDownloadButton compact />
+            <span className="hidden text-xs text-neutral-500 lg:inline">{me.data?.email}</span>
+            <Button variant="ghost" onClick={logout}>
               Log out
             </Button>
           </div>
         </div>
+        {/* scanning highlight along the header edge */}
+        <div className="pointer-events-none absolute inset-x-0 -bottom-px h-px overflow-hidden">
+          <div className="animate-scan h-px w-1/3 bg-gradient-to-r from-transparent via-white/70 to-transparent" />
+        </div>
       </header>
-      <main className="mx-auto max-w-6xl px-4 py-6">
+      {/* key re-runs the entrance animation on every page change */}
+      <main key={location.pathname} className="animate-rise mx-auto max-w-6xl px-4 py-8">
         <Outlet />
       </main>
     </div>
@@ -56,14 +106,23 @@ export function Layout() {
 
 export function PageHeader({
   title,
+  eyebrow,
   children,
 }: {
   title: React.ReactNode;
+  eyebrow?: string;
   children?: React.ReactNode;
 }) {
   return (
-    <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-xl font-semibold text-slate-900">{title}</h1>
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+      <div>
+        {eyebrow && (
+          <div className="mb-1 font-mono text-[11px] tracking-[0.2em] text-neutral-500 uppercase">
+            {eyebrow}
+          </div>
+        )}
+        <h1 className="text-2xl font-semibold tracking-tight text-white">{title}</h1>
+      </div>
       <div className="flex items-center gap-2">{children}</div>
     </div>
   );

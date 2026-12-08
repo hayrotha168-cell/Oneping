@@ -2,7 +2,8 @@ import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { Site } from '@netwatch/shared';
 import { api, errorMessage } from '../../lib/api';
-import { Alert, Button, Card, ConfirmModal } from '../../components/ui';
+import { AgentDownloadCard } from '../../components/AgentDownload';
+import { Alert, Button, Card, ConfirmModal, Label } from '../../components/ui';
 import { useSiteInvalidation } from './DevicesTab';
 
 const AGENT_API_URL = import.meta.env.VITE_AGENT_API_URL || window.location.origin;
@@ -19,10 +20,10 @@ function CopyField({
   const [copied, setCopied] = useState(false);
   return (
     <div>
-      <div className="mb-1 text-sm font-medium text-slate-700">{label}</div>
+      <Label className="mb-1.5 block">{label}</Label>
       <div className="flex items-stretch gap-2">
         <code
-          className={`flex-1 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-base text-slate-900 select-all ${mono ? 'font-mono tracking-wide' : ''}`}
+          className={`flex-1 rounded-md border border-white/10 bg-black px-3 py-2 text-base text-white select-all ${mono ? 'font-mono tracking-wider' : ''}`}
         >
           {value}
         </code>
@@ -58,23 +59,35 @@ export function InstallTab({ site }: { site: Site }) {
       <Card className="space-y-5 p-5">
         <CopyField label="Install key" value={site.install_key} />
         <CopyField label="API URL" value={AGENT_API_URL} />
-        <ol className="list-decimal space-y-1.5 pl-5 text-sm text-slate-700">
-          <li>Install NetWatch Agent on an always-on Windows PC at the site.</li>
-          <li>Open the agent, enter the API URL and the install key above, then click Register.</li>
-          <li>The site turns online here within a minute and the devices start reporting.</li>
+        <ol className="space-y-3 text-sm text-neutral-300">
+          {[
+            'Download the agent and install it on an always-on Windows PC at the site.',
+            'Open NetWatch Agent, enter the API URL and the install key above, then click Register.',
+            'The site turns online here within a minute and the devices start reporting.',
+          ].map((step, i) => (
+            <li key={step} className="flex gap-3">
+              <span className="grid h-5 w-5 shrink-0 place-items-center rounded border border-white/20 font-mono text-[11px] text-white">
+                {i + 1}
+              </span>
+              {step}
+            </li>
+          ))}
         </ol>
         {rotate.isSuccess && <Alert tone="success">New install key generated.</Alert>}
       </Card>
-      <Card className="p-5">
-        <h3 className="font-medium text-slate-900">Rotate install key</h3>
-        <p className="mt-1 text-sm text-slate-500">
-          Use this if the key was shared with the wrong person. The old key stops working for new
-          installs. Agents that are already registered keep working.
-        </p>
-        <Button variant="secondary" className="mt-3" onClick={() => setConfirm(true)}>
-          Rotate key
-        </Button>
-      </Card>
+      <div className="space-y-6">
+        <AgentDownloadCard />
+        <Card className="p-5">
+          <h3 className="font-medium text-white">Rotate install key</h3>
+          <p className="mt-1 text-sm text-neutral-500">
+            Use this if the key was shared with the wrong person. The old key stops working for new
+            installs. Agents that are already registered keep working.
+          </p>
+          <Button variant="secondary" className="mt-3" onClick={() => setConfirm(true)}>
+            Rotate key
+          </Button>
+        </Card>
+      </div>
       <ConfirmModal
         open={confirm}
         title="Rotate install key"

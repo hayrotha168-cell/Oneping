@@ -238,11 +238,11 @@ Env secrets: `TELEGRAM_BOT_TOKEN`, `JWT_SECRET`. Display times in `Asia/Phnom_Pe
 - **Done when:** exported numbers match the events table for the same filters.
 
 ### Phase 5 — Deploy & package
-- [ ] `wrangler deploy` API + remote D1 migration; secrets set
-- [ ] Dashboard on Cloudflare Pages (custom domain)
-- [ ] Agent `pnpm tauri build` → MSI/NSIS installer; API URL baked in as default
-- [ ] (Optional) Tauri updater for auto-update
-- [ ] README: install steps for a client site
+- [x] `wrangler deploy` API + remote D1 migration; secrets set (`JWT_SECRET` set; owner still to set `TELEGRAM_BOT_TOKEN`)
+- [x] Dashboard on the custom domain — **approved change:** served as static assets by the same Worker at `https://oneping.1dev.biz` instead of Pages (one origin, no CORS)
+- [x] Agent `pnpm tauri build` → MSI/NSIS installer; API URL baked in as default (`pnpm --filter @netwatch/agent release`, downloadable from the dashboard)
+- [ ] (Optional) Tauri updater for auto-update — skipped for now
+- [x] README: install steps for a client site
 - **Done when:** fresh Windows PC → install → enter key → devices appear online in dashboard.
 
 ---

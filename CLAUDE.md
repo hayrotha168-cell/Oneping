@@ -1,8 +1,8 @@
 # NetWatch
 
 Multi-site device monitoring. Windows agent (Tauri 2 + Rust) pings devices at each client site and
-syncs to a Cloudflare Worker API (Hono + D1). React dashboard on Cloudflare Pages. Telegram alerts
-are sent by the Worker only.
+syncs to a Cloudflare Worker API (Hono + D1). The same Worker serves the React dashboard as static
+assets at https://oneping.1dev.biz. Telegram alerts are sent by the Worker only.
 
 **`PLAN.md` is the source of truth.** Work one phase at a time, tick its checkboxes, and finish each
 phase's "Done when" checks before starting the next. Ask before changing the architecture, the D1
@@ -32,7 +32,9 @@ schema or the API contract in PLAN.md.
 | Migrate D1 locally        | `pnpm --filter @netwatch/api db:migrate:local`                                                      |
 | Migrate D1 remote         | `pnpm --filter @netwatch/api db:migrate:remote`                                                     |
 | Regenerate Worker types   | `pnpm --filter @netwatch/api cf-typegen` (after editing wrangler.toml)                              |
-| Deploy API                | `pnpm --filter @netwatch/api deploy`                                                                |
+| Deploy (API + dashboard)  | `pnpm --filter @netwatch/api run deploy` (builds the dashboard first)                               |
+| Create/reset admin        | `pnpm --filter @netwatch/api admin:create -- --email <email> [--remote]` (hidden password prompt)   |
+| Agent release             | `pnpm --filter @netwatch/agent release` (tauri build + stage installers for the dashboard)          |
 | Rust fmt / lint / test    | in `apps/agent/src-tauri`: `cargo fmt` · `cargo clippy --all-targets -- -D warnings` · `cargo test` |
 | Agent installer           | `pnpm --filter @netwatch/agent tauri build`                                                         |
 
@@ -84,6 +86,24 @@ starts from empty tables, and Telegram is stubbed with `mockTelegram()` (spies o
 - `VITE_API_URL`: API base for the dashboard's own calls (empty = same origin; dev uses the Vite proxy).
   `VITE_AGENT_API_URL`: URL shown on the Install tab (`.env.development` sets it to `http://localhost:8787`).
 - `.claude/launch.json` has a `dashboard` preview config (port 5173).
+
+### Production
+
+- Worker `netwatch-api` on custom domain `oneping.1dev.biz`; D1 `netwatch` (id in `wrangler.toml`).
+  `[assets]` serves `apps/dashboard/dist` with SPA fallback; `run_worker_first = ["/api/*"]`.
+- Secrets: `JWT_SECRET` (random, set), `TELEGRAM_BOT_TOKEN` (owner sets with `wrangler secret put`).
+- `apps/dashboard/.env.production`: empty `VITE_API_URL` (same origin), agent URL = production.
+- Installers: `release` copies the NSIS/MSI bundles to `apps/dashboard/public/downloads/` (gitignored)
+  with `agent.json` (version, size, sha256). They ship with the next deploy; the Install tab and the
+  header **AGENT** button read `agent.json`. Links carry `?v=<sha>` so the edge cache never serves an
+  older build. Downloads are public (they hold no secrets; registering needs an install key).
+
+### UI theme
+
+Black & white "terminal" style (`src/index.css`): dot-grid background, mono uppercase labels
+(`Label`), entrance animations (`animate-rise`, `.stagger` + `staggerStyle(i)`), pointer glow on
+cards (`Card glow` / `trackGlow`), pulsing status dots. Red/green are only for status.
+Respects `prefers-reduced-motion`.
 
 ## Conventions
 

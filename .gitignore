@@ -7,6 +7,7 @@ dist-ssr/
 .env.*
 !.env.example
 !apps/dashboard/.env.development
+!apps/dashboard/.env.production
 .dev.vars
 .wrangler/
 coverage/
@@ -17,3 +18,6 @@ apps/agent/src-tauri/gen/schemas/
 .vscode/*
 !.vscode/extensions.json
 apps/agent/src-tauri/tmp-agent/
+
+# Agent installers staged by `pnpm --filter @netwatch/agent release`
+apps/dashboard/public/downloads/

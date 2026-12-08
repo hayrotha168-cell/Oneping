@@ -5,7 +5,19 @@ import type { EventRow, EventType } from '@netwatch/shared';
 import { api, errorMessage, exportUrl } from '../lib/api';
 import type { EventsQuery } from '../lib/api';
 import { formatDuration, formatLocalTime } from '../lib/format';
-import { Alert, Button, Card, EventBadge, Input, Select, Td, Th } from './ui';
+import {
+  Alert,
+  Button,
+  Card,
+  EventBadge,
+  Input,
+  Label,
+  LoadingBar,
+  Select,
+  Td,
+  Th,
+  linkButtonCls,
+} from './ui';
 
 export const PAGE_SIZE = 50;
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -179,8 +191,8 @@ export function EventsView({ fixedSiteId }: { fixedSiteId?: string }) {
       {events.isError && <Alert>{errorMessage(events.error)}</Alert>}
 
       <Card className="overflow-x-auto">
-        <table className="min-w-full divide-y divide-slate-200">
-          <thead className="bg-slate-50">
+        <table className="min-w-full divide-y divide-white/10">
+          <thead className="bg-white/[0.02]">
             <tr>
               <Th>Time (Phnom Penh)</Th>
               {!fixedSiteId && <Th>Site</Th>}
@@ -190,21 +202,21 @@ export function EventsView({ fixedSiteId }: { fixedSiteId?: string }) {
               <Th className="text-right">Downtime</Th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-white/5">
             {events.data?.items.map((e) => (
               <EventRowView key={e.id} e={e} showSite={!fixedSiteId} />
             ))}
             {events.isSuccess && total === 0 && (
               <tr>
-                <Td colSpan={fixedSiteId ? 5 : 6} className="py-8 text-center text-slate-500">
+                <Td colSpan={fixedSiteId ? 5 : 6} className="py-8 text-center text-neutral-500">
                   No events{hasFilters ? ' match these filters' : ' yet'}.
                 </Td>
               </tr>
             )}
             {events.isPending && (
               <tr>
-                <Td colSpan={6} className="py-8 text-center text-slate-500">
-                  Loading…
+                <Td colSpan={6} className="px-5">
+                  <LoadingBar />
                 </Td>
               </tr>
             )}
@@ -212,7 +224,7 @@ export function EventsView({ fixedSiteId }: { fixedSiteId?: string }) {
         </table>
       </Card>
 
-      <div className="flex items-center justify-between text-sm text-slate-600">
+      <div className="flex items-center justify-between text-sm text-neutral-400">
         <span>
           {first}–{last} of {total}
         </span>
@@ -250,12 +262,7 @@ function DownloadLink({
   children: React.ReactNode;
 }) {
   return (
-    <a
-      href={href}
-      title={title}
-      download
-      className="inline-flex items-center rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
-    >
+    <a href={href} title={title} download className={linkButtonCls}>
       {children}
     </a>
   );
@@ -263,8 +270,8 @@ function DownloadLink({
 
 function Filter({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <label className="block min-w-36 space-y-1 text-xs font-medium text-slate-500">
-      <span>{label}</span>
+    <label className="block min-w-36 space-y-1.5">
+      <Label className="block">{label}</Label>
       {children}
     </label>
   );
@@ -273,14 +280,16 @@ function Filter({ label, children }: { label: string; children: React.ReactNode 
 function EventRowView({ e, showSite }: { e: EventRow; showSite: boolean }) {
   const siteLevel = e.device_id === null;
   return (
-    <tr>
-      <Td className="whitespace-nowrap tabular-nums">{formatLocalTime(e.occurred_at)}</Td>
-      {showSite && <Td>{e.site_name ?? <span className="text-slate-400">deleted site</span>}</Td>}
+    <tr className="transition-colors hover:bg-white/[0.03]">
+      <Td className="font-mono text-xs whitespace-nowrap text-neutral-400 tabular-nums">
+        {formatLocalTime(e.occurred_at)}
+      </Td>
+      {showSite && <Td>{e.site_name ?? <span className="text-neutral-600">deleted site</span>}</Td>}
       <Td>
         {siteLevel ? (
-          <span className="text-slate-400">— site —</span>
+          <span className="text-neutral-600">— site —</span>
         ) : (
-          (e.device_name ?? <span className="text-slate-400">deleted device</span>)
+          (e.device_name ?? <span className="text-neutral-600">deleted device</span>)
         )}
       </Td>
       <Td className="font-mono">{e.device_ip ?? ''}</Td>

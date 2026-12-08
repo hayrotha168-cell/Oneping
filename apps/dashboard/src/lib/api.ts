@@ -114,3 +114,20 @@ export function exportUrl(
 export function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
+
+/** Manifest written by `pnpm --filter @netwatch/agent release`; served as a static asset. */
+export interface AgentRelease {
+  version: string;
+  api_url: string;
+  built_at: number;
+  files: { kind: 'exe' | 'msi'; name: string; size: number; sha256: string }[];
+}
+
+export const DOWNLOADS_PATH = '/downloads';
+
+/** null when no installer has been published with this dashboard build. */
+export async function fetchAgentRelease(): Promise<AgentRelease | null> {
+  const res = await fetch(`${DOWNLOADS_PATH}/agent.json`, { cache: 'no-cache' }).catch(() => null);
+  if (!res?.ok || !res.headers.get('content-type')?.includes('json')) return null;
+  return (await res.json()) as AgentRelease;
+}

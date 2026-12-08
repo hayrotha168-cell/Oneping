@@ -4,14 +4,23 @@ compatibility_date = "2026-11-01"
 compatibility_flags = ["nodejs_compat"]
 send_metrics = false
 
+# One Worker serves the API and the dashboard on one origin (no CORS, same-site session cookie).
+routes = [{ pattern = "oneping.1dev.biz", custom_domain = true }]
+
+# Dashboard static build. /api/* always reaches the Worker; any other unknown path gets
+# index.html so client-side routes (/sites/:id, /events) survive a reload.
+[assets]
+directory = "../dashboard/dist"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
 [triggers]
 crons = ["* * * * *"]
 
 [[d1_databases]]
 binding = "DB"
 database_name = "netwatch"
-# Replace with the real id from `wrangler d1 create netwatch` before remote deploy (Phase 5).
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "aac70718-38de-4aa4-be1b-2e8637c99d1e"
 migrations_dir = "migrations"
 
 # Secrets (set with `wrangler secret put`, or .dev.vars locally):

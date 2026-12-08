@@ -16,6 +16,8 @@ import {
   StatusDot,
   Td,
   Th,
+  cx,
+  staggerStyle,
 } from '../../components/ui';
 
 export const DEVICE_TYPE_LABELS: Record<DeviceType, string> = {
@@ -59,15 +61,15 @@ export function DevicesTab({ site }: { site: Site }) {
   return (
     <>
       <div className="mb-3 flex items-center justify-between">
-        <p className="text-sm text-slate-500">
+        <p className="text-sm text-neutral-500">
           {list.length} devices. Changes reach the agent within 60 seconds.
         </p>
-        <Button onClick={() => setEditing('new')}>Add device</Button>
+        <Button onClick={() => setEditing('new')}>+ Add device</Button>
       </div>
       {devices.isError && <Alert>{errorMessage(devices.error)}</Alert>}
       <Card className="overflow-x-auto">
-        <table className="min-w-full divide-y divide-slate-200">
-          <thead className="bg-slate-50">
+        <table className="min-w-full divide-y divide-white/10">
+          <thead className="bg-white/[0.02]">
             <tr>
               <Th className="w-8" />
               <Th>Name</Th>
@@ -78,21 +80,28 @@ export function DevicesTab({ site }: { site: Site }) {
               <Th className="text-right">Actions</Th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
-            {list.map((d) => (
-              <tr key={d.id} className={d.enabled ? '' : 'opacity-50'}>
+          <tbody className="divide-y divide-white/5">
+            {list.map((d, i) => (
+              <tr
+                key={d.id}
+                style={staggerStyle(i)}
+                className={cx(
+                  'stagger transition-colors hover:bg-white/[0.03]',
+                  !d.enabled && 'opacity-50',
+                )}
+              >
                 <Td>
                   <StatusDot status={d.enabled ? d.status : 'unknown'} />
                 </Td>
-                <Td className="font-medium text-slate-900">
+                <Td className="font-medium text-white">
                   {d.name}
                   {!d.enabled && (
-                    <span className="ml-2 text-xs font-normal text-slate-500">(disabled)</span>
+                    <span className="ml-2 text-xs font-normal text-neutral-500">(disabled)</span>
                   )}
                 </Td>
-                <Td className="font-mono">{d.ip}</Td>
+                <Td className="font-mono text-xs text-neutral-200">{d.ip}</Td>
                 <Td>{DEVICE_TYPE_LABELS[d.type]}</Td>
-                <Td className="text-right tabular-nums">
+                <Td className="text-right font-mono text-xs tabular-nums">
                   {d.latency_ms != null ? `${d.latency_ms} ms` : '—'}
                 </Td>
                 <Td>
@@ -104,7 +113,7 @@ export function DevicesTab({ site }: { site: Site }) {
                   <Button variant="ghost" onClick={() => setEditing(d)}>
                     Edit
                   </Button>
-                  <Button variant="ghost" className="text-red-600" onClick={() => setDeleting(d)}>
+                  <Button variant="ghost" className="text-red-400" onClick={() => setDeleting(d)}>
                     Delete
                   </Button>
                 </Td>
@@ -112,7 +121,7 @@ export function DevicesTab({ site }: { site: Site }) {
             ))}
             {devices.isSuccess && list.length === 0 && (
               <tr>
-                <Td colSpan={7} className="py-8 text-center text-slate-500">
+                <Td colSpan={7} className="py-8 text-center text-neutral-500">
                   No devices yet. Add the routers, switches, NVRs and cameras to monitor.
                 </Td>
               </tr>
@@ -249,12 +258,12 @@ function DeviceModal({
             </Select>
           )}
         </Field>
-        <label className="flex items-center gap-2 text-sm text-slate-700">
+        <label className="flex items-center gap-2 text-sm text-neutral-300">
           <input
             type="checkbox"
             checked={enabled}
             onChange={(e) => setEnabled(e.target.checked)}
-            className="h-4 w-4 rounded border-slate-300"
+            className="h-4 w-4 rounded border-white/10"
           />
           Monitor this device
         </label>

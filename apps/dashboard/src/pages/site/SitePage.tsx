@@ -3,7 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router';
 import { api, errorMessage } from '../../lib/api';
 import { formatLocalTime, timeAgo } from '../../lib/format';
 import { PageHeader } from '../../components/Layout';
-import { Alert, SiteStatusBadge, cx } from '../../components/ui';
+import { Alert, LoadingBar, SiteStatusBadge, cx } from '../../components/ui';
 import { EventsView } from '../../components/EventsView';
 import { DevicesTab } from './DevicesTab';
 import { InstallTab } from './InstallTab';
@@ -27,12 +27,12 @@ export function SitePage() {
     refetchInterval: 15_000,
   });
 
-  if (site.isPending) return <p className="text-sm text-slate-500">Loading…</p>;
+  if (site.isPending) return <LoadingBar label="Loading site" />;
   if (site.isError) {
     return (
       <div className="space-y-3">
         <Alert>{errorMessage(site.error)}</Alert>
-        <Link to="/" className="text-sm text-blue-600 hover:underline">
+        <Link to="/" className="font-mono text-xs text-neutral-400 hover:text-white">
           ← Back to overview
         </Link>
       </div>
@@ -42,10 +42,14 @@ export function SitePage() {
 
   return (
     <>
-      <Link to="/" className="text-sm text-slate-500 hover:text-slate-700">
+      <Link
+        to="/"
+        className="mb-3 inline-block font-mono text-[11px] tracking-[0.14em] text-neutral-500 uppercase transition-colors hover:text-white"
+      >
         ← Overview
       </Link>
       <PageHeader
+        eyebrow="Site"
         title={
           <span className="flex items-center gap-3">
             {s.name} <SiteStatusBadge status={s.site_status} />
@@ -53,14 +57,14 @@ export function SitePage() {
         }
       >
         <span
-          className="text-sm text-slate-500"
+          className="font-mono text-xs text-neutral-500"
           title={s.last_heartbeat_at ? formatLocalTime(s.last_heartbeat_at) : undefined}
         >
           Last heartbeat {timeAgo(s.last_heartbeat_at)} · config v{s.config_version}
         </span>
       </PageHeader>
 
-      <div role="tablist" className="mb-5 flex gap-1 border-b border-slate-200">
+      <div role="tablist" className="mb-6 flex gap-1 border-b border-white/10">
         {TABS.map(([key, label]) => (
           <button
             key={key}
@@ -68,10 +72,10 @@ export function SitePage() {
             aria-selected={tab === key}
             onClick={() => setParams({ tab: key })}
             className={cx(
-              '-mb-px border-b-2 px-3 py-2 text-sm font-medium',
+              '-mb-px border-b px-4 py-2.5 font-mono text-xs tracking-[0.14em] uppercase transition-all duration-200',
               tab === key
-                ? 'border-blue-600 text-blue-700'
-                : 'border-transparent text-slate-500 hover:text-slate-800',
+                ? 'border-white text-white'
+                : 'border-transparent text-neutral-500 hover:border-white/30 hover:text-neutral-200',
             )}
           >
             {label}
@@ -79,10 +83,12 @@ export function SitePage() {
         ))}
       </div>
 
-      {tab === 'devices' && <DevicesTab site={s} />}
-      {tab === 'settings' && <SettingsTab site={s} />}
-      {tab === 'install' && <InstallTab site={s} />}
-      {tab === 'events' && <EventsView fixedSiteId={s.id} />}
+      <div key={tab} className="animate-rise">
+        {tab === 'devices' && <DevicesTab site={s} />}
+        {tab === 'settings' && <SettingsTab site={s} />}
+        {tab === 'install' && <InstallTab site={s} />}
+        {tab === 'events' && <EventsView fixedSiteId={s.id} />}
+      </div>
     </>
   );
 }
