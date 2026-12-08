@@ -1,0 +1,8 @@
+node_modules
+dist
+target
+pnpm-lock.yaml
+apps/agent/src-tauri/gen
+apps/api/worker-configuration.d.ts
+.wrangler
+PLAN.md

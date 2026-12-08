@@ -1,0 +1,25 @@
+{
+  "name": "@netwatch/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "build": "tsc -p tsconfig.json && wrangler deploy --dry-run --outdir dist",
+    "typecheck": "tsc -p tsconfig.json",
+    "cf-typegen": "wrangler types",
+    "db:migrate:local": "wrangler d1 migrations apply netwatch --local",
+    "db:migrate:remote": "wrangler d1 migrations apply netwatch --remote",
+    "deploy": "wrangler deploy"
+  },
+  "dependencies": {
+    "@netwatch/shared": "workspace:*",
+    "hono": "^5.0.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "~6.0.3",
+    "wrangler": "^4.171.1"
+  }
+}
