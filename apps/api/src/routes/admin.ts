@@ -21,6 +21,7 @@ import { adminAuth, endAdminSession, startAdminSession } from '../lib/auth';
 import { generateInstallKey, hashPassword, verifyPassword } from '../lib/crypto';
 import { isUniqueViolation, notFound, parseWith, readJson } from '../lib/http';
 import { sendTelegram, testMessage } from '../lib/telegram';
+import { reportRoutes } from './reports';
 import type { AppEnv, DeviceRow, SiteRow } from '../types';
 
 export const adminRoutes = new Hono<AppEnv>();
@@ -48,6 +49,8 @@ adminRoutes.post('/logout', (c) => {
 });
 
 adminRoutes.use('*', adminAuth);
+
+adminRoutes.route('/reports', reportRoutes);
 
 adminRoutes.get('/me', async (c) => {
   const admin = await c.env.DB.prepare('SELECT id, email FROM admins WHERE id = ?')

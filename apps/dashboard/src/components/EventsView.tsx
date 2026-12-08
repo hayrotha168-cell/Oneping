@@ -2,7 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
 import { EVENT_TYPES, localDayEnd, localDayStart } from '@netwatch/shared';
 import type { EventRow, EventType } from '@netwatch/shared';
-import { api, errorMessage } from '../lib/api';
+import { api, errorMessage, exportUrl } from '../lib/api';
 import type { EventsQuery } from '../lib/api';
 import { formatDuration, formatLocalTime } from '../lib/format';
 import { Alert, Button, Card, EventBadge, Input, Select, Td, Th } from './ui';
@@ -53,14 +53,15 @@ export function useEventFilters(fixedSiteId?: string) {
   return { filters, query, update };
 }
 
-export function EventsView({
-  fixedSiteId,
-  actions,
-}: {
-  fixedSiteId?: string;
-  actions?: React.ReactNode;
-}) {
+export function EventsView({ fixedSiteId }: { fixedSiteId?: string }) {
   const { filters, query, update } = useEventFilters(fixedSiteId);
+  const exportFilters = {
+    site_id: query.site_id,
+    device_id: query.device_id,
+    event: query.event,
+    from: query.from,
+    to: query.to,
+  };
   const sites = useQuery({ queryKey: ['sites'], queryFn: api.sites, enabled: !fixedSiteId });
   const devices = useQuery({
     queryKey: ['devices', filters.site_id],
@@ -153,7 +154,26 @@ export function EventsView({
             Clear
           </Button>
         )}
-        {actions && <div className="ml-auto flex gap-2">{actions}</div>}
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <DownloadLink
+            href={exportUrl(exportFilters, 'xlsx')}
+            title="Events and Summary (uptime %) sheets"
+          >
+            Download Excel
+          </DownloadLink>
+          <DownloadLink
+            href={exportUrl(exportFilters, 'csv')}
+            title="Events with the current filters"
+          >
+            CSV
+          </DownloadLink>
+          <DownloadLink
+            href={exportUrl(exportFilters, 'csv', 'summary')}
+            title="Per-device down count, downtime and uptime %"
+          >
+            Summary CSV
+          </DownloadLink>
+        </div>
       </Card>
 
       {events.isError && <Alert>{errorMessage(events.error)}</Alert>}
@@ -217,6 +237,27 @@ export function EventsView({
         </div>
       </div>
     </div>
+  );
+}
+
+function DownloadLink({
+  href,
+  title,
+  children,
+}: {
+  href: string;
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <a
+      href={href}
+      title={title}
+      download
+      className="inline-flex items-center rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+    >
+      {children}
+    </a>
   );
 }
 

@@ -102,6 +102,15 @@ export const api = {
     request<EventsResponse>('GET', `/api/admin/events${toQueryString({ ...q })}`),
 };
 
+/** Download URL for GET /api/admin/reports/export with the given filters. */
+export function exportUrl(
+  q: Omit<EventsQuery, 'page' | 'page_size'>,
+  format: 'csv' | 'xlsx',
+  sheet: 'events' | 'summary' = 'events',
+): string {
+  return `${BASE}/api/admin/reports/export${toQueryString({ ...q, format, sheet: format === 'csv' ? sheet : undefined })}`;
+}
+
 export function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }

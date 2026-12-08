@@ -131,3 +131,23 @@ export interface ApiError {
   error: string;
   issues?: unknown;
 }
+
+// GET /api/admin/reports/export
+export const EXPORT_FORMATS = ['csv', 'xlsx'] as const;
+export type ExportFormat = (typeof EXPORT_FORMATS)[number];
+
+export const exportQuerySchema = z.object({
+  site_id: uuidSchema.optional(),
+  device_id: uuidSchema.optional(),
+  /** Additive to PLAN.md: narrows the Events sheet like the events table does. Summary ignores it. */
+  event: eventTypeSchema.optional(),
+  from: z.coerce.number().pipe(unixMsSchema).optional(),
+  to: z.coerce.number().pipe(unixMsSchema).optional(),
+  format: z.enum(EXPORT_FORMATS).default('csv'),
+  /** CSV holds one table: `events` (default) or `summary`. XLSX always has both sheets. */
+  sheet: z.enum(['events', 'summary']).default('events'),
+});
+export type ExportQuery = z.infer<typeof exportQuerySchema>;
+
+/** Max rows in the Events sheet of one export. */
+export const MAX_EXPORT_ROWS = 100_000;

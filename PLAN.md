@@ -233,8 +233,8 @@ Env secrets: `TELEGRAM_BOT_TOKEN`, `JWT_SECRET`. Display times in `Asia/Phnom_Pe
 - **Done when:** full site set-up possible from the dashboard only.
 
 ### Phase 4 — Reports
-- [ ] `/reports/export` CSV + XLSX (Events sheet + Summary sheet with uptime %)
-- [ ] Download buttons with current filters
+- [x] `/reports/export` CSV + XLSX (Events sheet + Summary sheet with uptime %)
+- [x] Download buttons with current filters
 - **Done when:** exported numbers match the events table for the same filters.
 
 ### Phase 5 — Deploy & package

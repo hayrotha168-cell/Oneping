@@ -65,6 +65,16 @@ starts from empty tables, and Telegram is stubbed with `mockTelegram()` (spies o
 - Default API URL comes from `NETWATCH_API_URL` at build time (falls back to `http://localhost:8787`).
 - Autostart is only registered in release builds.
 
+### Reports
+
+- `GET /api/admin/reports/export?site_id&device_id&event&from&to&format=csv|xlsx[&sheet=events|summary]`
+  (`apps/api/src/routes/reports.ts`). XLSX has Events + Summary sheets; CSV holds one table (`sheet`).
+- Uptime maths is in `lib/reports.ts` (`downtimeWithin`): DOWN→UP pairs clipped to the range, the last
+  transition before `from` decides if a device was already down, an ongoing outage runs to `to`/now.
+  The period starts at `max(from, device.created_at)`. `event` narrows only the Events sheet.
+- XLSX is written by hand (`lib/xlsx.ts`, zipped with `fflate`); dates are Excel serials shifted to UTC+7.
+- CSV starts with a UTF-8 BOM and prefixes `'` to cells starting with `= + - @` (formula injection).
+
 ### Dashboard
 
 - Routes (React Router 8, declarative): `/login`, `/` overview, `/sites/:id?tab=devices|settings|install|events`, `/events`.

@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@netwatch/shared": "workspace:*",
+    "fflate": "^0.8.4",
     "hono": "^5.0.0",
     "zod": "^4.6.7"
   },
