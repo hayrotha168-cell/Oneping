@@ -14,8 +14,11 @@
       {
         "label": "main",
         "title": "NetWatch Agent",
-        "width": 720,
-        "height": 560
+        "width": 760,
+        "height": 600,
+        "visible": false,
+        "minWidth": 520,
+        "minHeight": 420
       }
     ],
     "security": {

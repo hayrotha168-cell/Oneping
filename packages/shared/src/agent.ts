@@ -25,6 +25,8 @@ export interface AgentConfigDevice {
 }
 export interface AgentConfigResponse {
   version: number;
+  /** Additive to PLAN.md §5: lets the agent UI show the site name. */
+  site_name: string;
   settings: {
     /** Seconds between ping rounds. */
     interval: number;

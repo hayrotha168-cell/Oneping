@@ -217,13 +217,13 @@ Env secrets: `TELEGRAM_BOT_TOKEN`, `JWT_SECRET`. Display times in `Asia/Phnom_Pe
 - **Done when:** tests pass; curl flow register → config → events → Telegram works locally.
 
 ### Phase 2 — Windows agent
-- [ ] Local SQLite + migrations
-- [ ] Register flow (UI → Rust command)
-- [ ] Config loop with version check
-- [ ] Ping loop + state machine (unit test the state machine)
-- [ ] Event queue + flush with backoff; heartbeat loop
-- [ ] Tray, hide on close, autostart, single instance
-- [ ] Status UI
+- [x] Local SQLite + migrations
+- [x] Register flow (UI → Rust command)
+- [x] Config loop with version check
+- [x] Ping loop + state machine (unit test the state machine)
+- [x] Event queue + flush with backoff; heartbeat loop
+- [x] Tray, hide on close, autostart, single instance
+- [x] Status UI
 - **Done when:** against local API — unplug/block a test IP → one DOWN event + one Telegram; restore → one UP with downtime; kill network 2 min → events queued then delivered with no duplicates.
 
 ### Phase 3 — Dashboard

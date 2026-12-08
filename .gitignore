@@ -15,3 +15,4 @@ apps/agent/src-tauri/gen/schemas/
 .idea/
 .vscode/*
 !.vscode/extensions.json
+apps/agent/src-tauri/tmp-agent/

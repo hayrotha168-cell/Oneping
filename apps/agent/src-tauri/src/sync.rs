@@ -1,0 +1,292 @@
+//! Talks to the Worker API: register, config pull, heartbeat, and offline-queue flush.
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use anyhow::{Context, Result, anyhow, bail};
+use reqwest::StatusCode;
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+
+use crate::model::{AgentConfig, now_ms};
+use crate::state::{AGENT_VERSION, AgentState, Credentials};
+
+pub const CONFIG_EVERY: Duration = Duration::from_secs(60);
+pub const HEARTBEAT_EVERY: Duration = Duration::from_secs(60);
+pub const FLUSH_EVERY: Duration = Duration::from_secs(10);
+pub const MAX_BACKOFF: Duration = Duration::from_secs(300);
+/// Matches the API's batch limit.
+pub const FLUSH_BATCH: usize = 500;
+
+#[derive(Debug)]
+pub struct Unauthorized;
+impl std::fmt::Display for Unauthorized {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("agent token rejected (revoked, or site deleted) — register again")
+    }
+}
+impl std::error::Error for Unauthorized {}
+
+fn url(base: &str, path: &str) -> String {
+    format!("{}{path}", base.trim_end_matches('/'))
+}
+
+pub fn normalize_api_url(input: &str) -> Result<String> {
+    let s = input.trim().trim_end_matches('/');
+    let parsed = reqwest::Url::parse(s).context("API URL is not a valid URL")?;
+    if !matches!(parsed.scheme(), "http" | "https") {
+        bail!("API URL must start with http:// or https://");
+    }
+    Ok(s.to_string())
+}
+
+async fn check(res: reqwest::Response) -> Result<reqwest::Response> {
+    let status = res.status();
+    if status == StatusCode::UNAUTHORIZED {
+        return Err(anyhow!(Unauthorized));
+    }
+    if !status.is_success() && status != StatusCode::NOT_MODIFIED {
+        #[derive(Deserialize)]
+        struct ApiError {
+            error: String,
+        }
+        let msg = res
+            .json::<ApiError>()
+            .await
+            .map(|e| e.error)
+            .unwrap_or_default();
+        bail!(
+            "API returned {status}{}",
+            if msg.is_empty() {
+                String::new()
+            } else {
+                format!(": {msg}")
+            }
+        );
+    }
+    Ok(res)
+}
+
+fn note(state: &AgentState, r: &Result<impl Sized>) {
+    match r {
+        Ok(_) => state.record_success(now_ms()),
+        Err(e) => state.record_failure(e, e.is::<Unauthorized>()),
+    }
+}
+
+#[derive(Deserialize)]
+struct RegisterResponse {
+    agent_id: String,
+    agent_token: String,
+    site_id: String,
+}
+
+/// Registers with an install key, then pulls config immediately.
+pub async fn register(state: &Arc<AgentState>, api_url: &str, install_key: &str) -> Result<()> {
+    let api_url = normalize_api_url(api_url)?;
+    let hostname = std::env::var("COMPUTERNAME")
+        .or_else(|_| std::env::var("HOSTNAME"))
+        .unwrap_or_else(|_| "unknown".into());
+    let res = state
+        .http
+        .post(url(&api_url, "/api/agent/register"))
+        .json(&json!({ "install_key": install_key.trim(), "hostname": hostname, "version": AGENT_VERSION }))
+        .send()
+        .await
+        .context("cannot reach the API")?;
+    if res.status() == StatusCode::UNAUTHORIZED {
+        bail!("Invalid install key");
+    }
+    let reg: RegisterResponse = check(res).await?.json().await?;
+    state.save_registration(&api_url, &reg.agent_id, &reg.agent_token, &reg.site_id)?;
+    let r = fetch_config(state).await;
+    note(state, &r);
+    r?;
+    state.registered.notify_waiters();
+    state.config_refresh.notify_one();
+    Ok(())
+}
+
+/// `GET /config?v=` — returns true when a new config was applied.
+pub async fn fetch_config(state: &Arc<AgentState>) -> Result<bool> {
+    let creds = creds(state)?;
+    let v = state.config_version().unwrap_or(0);
+    let res = state
+        .http
+        .get(url(&creds.api_url, &format!("/api/agent/config?v={v}")))
+        .bearer_auth(&creds.token)
+        .send()
+        .await?;
+    let res = check(res).await?;
+    if res.status() == StatusCode::NOT_MODIFIED {
+        return Ok(false);
+    }
+    let cfg: AgentConfig = res.json().await.context("bad config response")?;
+    state.set_config(cfg)?;
+    Ok(true)
+}
+
+#[derive(Serialize)]
+struct HeartbeatStatus<'a> {
+    device_id: &'a str,
+    status: &'static str,
+    latency_ms: Option<u32>,
+}
+
+#[derive(Deserialize)]
+struct HeartbeatResponse {
+    config_version: i64,
+}
+
+pub async fn heartbeat(state: &Arc<AgentState>) -> Result<()> {
+    let creds = creds(state)?;
+    let views = state.device_views();
+    let statuses: Vec<_> = views
+        .iter()
+        .map(|d| HeartbeatStatus {
+            device_id: &d.id,
+            status: d.status.as_str(),
+            latency_ms: d.latency_ms,
+        })
+        .collect();
+    let res = state
+        .http
+        .post(url(&creds.api_url, "/api/agent/heartbeat"))
+        .bearer_auth(&creds.token)
+        .json(&json!({ "statuses": statuses, "agent_version": AGENT_VERSION }))
+        .send()
+        .await?;
+    let hb: HeartbeatResponse = check(res).await?.json().await?;
+    if Some(hb.config_version) != state.config_version() {
+        state.config_refresh.notify_one();
+    }
+    Ok(())
+}
+
+/// Sends queued events in batches; marks accepted ids synced. Returns how many were accepted.
+pub async fn flush_queue(state: &Arc<AgentState>) -> Result<usize> {
+    let creds = creds(state)?;
+    let mut total = 0;
+    loop {
+        let batch = state.db().unsynced(FLUSH_BATCH)?;
+        if batch.is_empty() {
+            break;
+        }
+        #[derive(Deserialize)]
+        struct Accepted {
+            accepted: Vec<String>,
+        }
+        let res = state
+            .http
+            .post(url(&creds.api_url, "/api/agent/events"))
+            .bearer_auth(&creds.token)
+            .json(&json!({ "events": batch }))
+            .send()
+            .await?;
+        let acc: Accepted = check(res).await?.json().await?;
+        state.db().mark_synced(&acc.accepted)?;
+        total += acc.accepted.len();
+        if acc.accepted.is_empty() || batch.len() < FLUSH_BATCH {
+            break;
+        }
+    }
+    state.db().purge_old(now_ms())?;
+    Ok(total)
+}
+
+fn creds(state: &AgentState) -> Result<Credentials> {
+    state.credentials().ok_or_else(|| anyhow!("not registered"))
+}
+
+async fn wait_registered(state: &AgentState) {
+    while !state.is_registered() {
+        tokio::select! {
+            _ = state.registered.notified() => {}
+            _ = tokio::time::sleep(Duration::from_secs(5)) => {}
+        }
+    }
+}
+
+pub async fn config_loop(state: Arc<AgentState>) {
+    loop {
+        wait_registered(&state).await;
+        let r = fetch_config(&state).await;
+        note(&state, &r);
+        tokio::select! {
+            _ = tokio::time::sleep(CONFIG_EVERY) => {}
+            _ = state.config_refresh.notified() => {}
+        }
+    }
+}
+
+pub async fn heartbeat_loop(state: Arc<AgentState>) {
+    loop {
+        wait_registered(&state).await;
+        let r = heartbeat(&state).await;
+        note(&state, &r);
+        tokio::time::sleep(HEARTBEAT_EVERY).await;
+    }
+}
+
+/// Flushes every 10 s (or right after an event is queued); exponential backoff on failure.
+pub async fn flush_loop(state: Arc<AgentState>) {
+    let mut delay = FLUSH_EVERY;
+    loop {
+        wait_registered(&state).await;
+        let r = flush_queue(&state).await;
+        note(&state, &r);
+        match r {
+            Ok(_) => {
+                delay = FLUSH_EVERY;
+                tokio::select! {
+                    _ = tokio::time::sleep(delay) => {}
+                    _ = state.events_queued.notified() => {}
+                }
+            }
+            Err(_) => {
+                delay = next_backoff(delay);
+                tokio::time::sleep(delay).await;
+            }
+        }
+    }
+}
+
+pub fn next_backoff(current: Duration) -> Duration {
+    (current * 2).min(MAX_BACKOFF)
+}
+
+/// Runs every background loop until the process exits.
+pub async fn run_loops(state: Arc<AgentState>) {
+    tokio::join!(
+        crate::pinger::ping_loop(state.clone()),
+        config_loop(state.clone()),
+        heartbeat_loop(state.clone()),
+        flush_loop(state),
+    );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn backoff_doubles_up_to_five_minutes() {
+        let mut d = FLUSH_EVERY;
+        let mut seen = vec![];
+        for _ in 0..7 {
+            d = next_backoff(d);
+            seen.push(d.as_secs());
+        }
+        assert_eq!(seen, [20, 40, 80, 160, 300, 300, 300]);
+    }
+
+    #[test]
+    fn api_url_is_validated_and_trimmed() {
+        assert_eq!(
+            normalize_api_url(" http://localhost:8787/ ").unwrap(),
+            "http://localhost:8787"
+        );
+        assert!(normalize_api_url("ftp://x").is_err());
+        assert!(normalize_api_url("nope").is_err());
+    }
+}

@@ -209,6 +209,9 @@ importers:
 
   apps/agent:
     dependencies:
+      '@netwatch/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       '@tauri-apps/api':
         specifier: ^2.13.0
         version: 2.13.0

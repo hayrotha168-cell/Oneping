@@ -54,6 +54,17 @@ Trigger the cron locally: run `wrangler dev --test-scheduled`, then `curl "http:
 vitest-pool-workers). Tests call the Worker in-process (`test/helpers.ts` → `call()`), every test
 starts from empty tables, and Telegram is stubbed with `mockTelegram()` (spies on `fetch`).
 
+### Agent
+
+- Rust modules in `apps/agent/src-tauri/src`: `db.rs` (local SQLite, `user_version` migrations), `pinger.rs`
+  (state machine + ping loop), `sync.rs` (register/config/heartbeat/flush loops), `state.rs`, `tray.rs`, `lib.rs`
+  (Tauri wiring + commands `get_status`, `register`, `default_api_url`).
+- Local DB: `%APPDATA%com.netwatch.agentagent.db`. Delete it to re-run first-time registration.
+- Headless runner (no UI) for testing against a local API:
+  `cargo run --example headless -- --api http://localhost:8787 --key DEMO-SITE-0000-0001 --data ./tmp-agent`
+- Default API URL comes from `NETWATCH_API_URL` at build time (falls back to `http://localhost:8787`).
+- Autostart is only registered in release builds.
+
 ## Conventions
 
 - TypeScript strict, no `any` (ESLint enforces). Rust: no `unwrap()` outside tests (clippy `unwrap_used = deny`).

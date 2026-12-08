@@ -1,0 +1,148 @@
+:root {
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  font-size: 14px;
+  color: #0f172a;
+  background: #f8fafc;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+h1 {
+  font-size: 20px;
+  margin: 0;
+}
+.muted {
+  color: #64748b;
+  margin: 4px 0 0;
+}
+.center {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  text-align: center;
+}
+.error {
+  color: #b91c1c;
+  background: #fef2f2;
+  padding: 8px 10px;
+  border-radius: 6px;
+  margin: 8px 0;
+}
+
+.register {
+  max-width: 380px;
+  margin: 60px auto;
+  padding: 0 16px;
+}
+.register form {
+  display: grid;
+  gap: 14px;
+  margin-top: 24px;
+}
+label {
+  display: grid;
+  gap: 4px;
+  font-weight: 600;
+  font-size: 13px;
+}
+input {
+  font: inherit;
+  padding: 8px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font-weight: 400;
+}
+input:focus {
+  outline: 2px solid #2563eb;
+  border-color: transparent;
+}
+button {
+  font: inherit;
+  font-weight: 600;
+  padding: 9px;
+  border: 0;
+  border-radius: 6px;
+  background: #2563eb;
+  color: white;
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.status {
+  padding: 20px;
+}
+.status header {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin: 16px 0;
+}
+.card {
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+.card .label {
+  font-size: 12px;
+  color: #64748b;
+  margin-bottom: 4px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  overflow: hidden;
+}
+th,
+td {
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: 1px solid #f1f5f9;
+}
+th {
+  font-size: 12px;
+  color: #64748b;
+  font-weight: 600;
+  background: #f8fafc;
+}
+td:first-child,
+th:first-child {
+  width: 24px;
+  padding-right: 0;
+}
+.num {
+  text-align: right;
+}
+.mono {
+  font-family: Consolas, monospace;
+}
+
+.dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #94a3b8;
+  vertical-align: middle;
+}
+.dot.up {
+  background: #16a34a;
+}
+.dot.down {
+  background: #dc2626;
+}

@@ -51,11 +51,14 @@ agentRoutes.use('/heartbeat', agentAuth);
 agentRoutes.get('/config', async (c) => {
   const { site_id } = c.get('agent');
   const site = await c.env.DB.prepare(
-    'SELECT config_version, ping_interval_sec, ping_timeout_ms, fail_threshold FROM sites WHERE id = ?',
+    'SELECT name, config_version, ping_interval_sec, ping_timeout_ms, fail_threshold FROM sites WHERE id = ?',
   )
     .bind(site_id)
     .first<
-      Pick<SiteRow, 'config_version' | 'ping_interval_sec' | 'ping_timeout_ms' | 'fail_threshold'>
+      Pick<
+        SiteRow,
+        'name' | 'config_version' | 'ping_interval_sec' | 'ping_timeout_ms' | 'fail_threshold'
+      >
     >();
   if (!site) throw new HTTPException(401, { message: 'Site no longer exists' });
 
@@ -70,6 +73,7 @@ agentRoutes.get('/config', async (c) => {
 
   return c.json<AgentConfigResponse>({
     version: site.config_version,
+    site_name: site.name,
     settings: {
       interval: site.ping_interval_sec,
       timeout: site.ping_timeout_ms,

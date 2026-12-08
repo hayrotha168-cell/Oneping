@@ -61,6 +61,7 @@ describe('GET /api/agent/config', () => {
     expect(res.status).toBe(200);
     const cfg = await json<AgentConfigResponse>(res);
     expect(cfg.settings).toEqual({ interval: 30, timeout: 1000, threshold: 3 });
+    expect(cfg.site_name).toBe('Test Site');
     expect(cfg.devices.map((d) => d.id)).toEqual([f.deviceIds[0]]);
 
     const same = await call(`/api/agent/config?v=${cfg.version}`, { token: f.token });
