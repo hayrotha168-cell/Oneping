@@ -1,0 +1,212 @@
+import { Hono } from 'hono';
+import { HTTPException } from 'hono/http-exception';
+import {
+  agentEventsRequestSchema,
+  heartbeatRequestSchema,
+  registerRequestSchema,
+} from '@netwatch/shared';
+import type {
+  AgentConfigResponse,
+  AgentEventsResponse,
+  HeartbeatResponse,
+  RegisterResponse,
+} from '@netwatch/shared';
+import { agentAuth } from '../lib/auth';
+import { generateAgentToken, normalizeInstallKey, sha256Hex } from '../lib/crypto';
+import { insertEvents } from '../lib/events';
+import { readJson } from '../lib/http';
+import {
+  deviceDownMessage,
+  deviceUpMessage,
+  sendTelegram,
+  siteOnlineMessage,
+} from '../lib/telegram';
+import type { AppEnv, DeviceRow, SiteRow } from '../types';
+
+export const agentRoutes = new Hono<AppEnv>();
+
+agentRoutes.post('/register', async (c) => {
+  const body = await readJson(c, registerRequestSchema);
+  const site = await c.env.DB.prepare('SELECT id FROM sites WHERE install_key = ?')
+    .bind(normalizeInstallKey(body.install_key))
+    .first<{ id: string }>();
+  if (!site) throw new HTTPException(401, { message: 'Invalid install key' });
+
+  const agentId = crypto.randomUUID();
+  const token = generateAgentToken(agentId);
+  await c.env.DB.prepare(
+    `INSERT INTO agents (id, site_id, token_hash, hostname, version, created_at)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+  )
+    .bind(agentId, site.id, await sha256Hex(token), body.hostname, body.version, Date.now())
+    .run();
+
+  return c.json<RegisterResponse>({ agent_id: agentId, agent_token: token, site_id: site.id }, 201);
+});
+
+agentRoutes.use('/config', agentAuth);
+agentRoutes.use('/events', agentAuth);
+agentRoutes.use('/heartbeat', agentAuth);
+
+agentRoutes.get('/config', async (c) => {
+  const { site_id } = c.get('agent');
+  const site = await c.env.DB.prepare(
+    'SELECT config_version, ping_interval_sec, ping_timeout_ms, fail_threshold FROM sites WHERE id = ?',
+  )
+    .bind(site_id)
+    .first<
+      Pick<SiteRow, 'config_version' | 'ping_interval_sec' | 'ping_timeout_ms' | 'fail_threshold'>
+    >();
+  if (!site) throw new HTTPException(401, { message: 'Site no longer exists' });
+
+  const v = Number(c.req.query('v'));
+  if (Number.isInteger(v) && v === site.config_version) return c.body(null, 304);
+
+  const { results } = await c.env.DB.prepare(
+    'SELECT id, name, ip, type FROM devices WHERE site_id = ? AND enabled = 1 ORDER BY name',
+  )
+    .bind(site_id)
+    .all<Pick<DeviceRow, 'id' | 'name' | 'ip' | 'type'>>();
+
+  return c.json<AgentConfigResponse>({
+    version: site.config_version,
+    settings: {
+      interval: site.ping_interval_sec,
+      timeout: site.ping_timeout_ms,
+      threshold: site.fail_threshold,
+    },
+    devices: results,
+  });
+});
+
+agentRoutes.post('/events', async (c) => {
+  const { site_id } = c.get('agent');
+  const body = await readJson(c, agentEventsRequestSchema);
+  const now = Date.now();
+  const events = [...body.events].sort((a, b) => a.occurred_at - b.occurred_at);
+
+  const inserted = await insertEvents(
+    c.env.DB,
+    site_id,
+    events.map((e) => ({
+      id: e.id,
+      device_id: e.device_id,
+      event: e.event,
+      latency_ms: e.event === 'UP' ? (e.latency_ms ?? null) : null,
+      downtime_sec: e.event === 'UP' ? (e.downtime_sec ?? null) : null,
+      occurred_at: e.occurred_at,
+    })),
+    now,
+  );
+  const fresh = events.filter((e) => inserted.has(e.id));
+
+  if (fresh.length > 0) {
+    // Apply only the latest new event per device to its current status.
+    const latest = new Map<string, (typeof fresh)[number]>();
+    for (const e of fresh) latest.set(e.device_id, e);
+    await c.env.DB.prepare(
+      `UPDATE devices SET
+         status = CASE json_extract(j.value, '$.event') WHEN 'UP' THEN 'up' ELSE 'down' END,
+         latency_ms = CASE json_extract(j.value, '$.event')
+                        WHEN 'UP' THEN json_extract(j.value, '$.latency_ms') ELSE NULL END,
+         last_seen_at = CASE json_extract(j.value, '$.event')
+                          WHEN 'UP' THEN max(coalesce(devices.last_seen_at, 0),
+                                             json_extract(j.value, '$.occurred_at'))
+                          ELSE devices.last_seen_at END
+       FROM json_each(?2) AS j
+       WHERE devices.site_id = ?1 AND devices.id = json_extract(j.value, '$.device_id')`,
+    )
+      .bind(site_id, JSON.stringify([...latest.values()]))
+      .run();
+
+    const [site, devices] = await Promise.all([
+      c.env.DB.prepare('SELECT name, telegram_chat_id FROM sites WHERE id = ?')
+        .bind(site_id)
+        .first<Pick<SiteRow, 'name' | 'telegram_chat_id'>>(),
+      c.env.DB.prepare('SELECT id, name, ip, type FROM devices WHERE site_id = ?')
+        .bind(site_id)
+        .all<Pick<DeviceRow, 'id' | 'name' | 'ip' | 'type'>>(),
+    ]);
+    if (site?.telegram_chat_id) {
+      const byId = new Map(devices.results.map((d) => [d.id, d]));
+      const messages = fresh.flatMap((e) => {
+        const d = byId.get(e.device_id);
+        if (!d) return [];
+        return e.event === 'DOWN'
+          ? [deviceDownMessage(site.name, d, e.occurred_at)]
+          : [deviceUpMessage(site.name, d, e.downtime_sec ?? null)];
+      });
+      c.executionCtx.waitUntil(
+        (async () => {
+          for (const text of messages) await sendTelegram(c.env, site.telegram_chat_id, text);
+        })(),
+      );
+    }
+  }
+
+  return c.json<AgentEventsResponse>({ accepted: events.map((e) => e.id) });
+});
+
+agentRoutes.post('/heartbeat', async (c) => {
+  const agent = c.get('agent');
+  const body = await readJson(c, heartbeatRequestSchema);
+  const now = Date.now();
+  const db = c.env.DB;
+
+  const [cameBack, , , siteRes] = await db.batch([
+    db
+      .prepare(
+        `UPDATE sites SET site_status = 'online'
+          WHERE id = ? AND site_status = 'offline'
+          RETURNING name, telegram_chat_id`,
+      )
+      .bind(agent.site_id),
+    db
+      .prepare(
+        `UPDATE devices SET
+           status = json_extract(j.value, '$.status'),
+           latency_ms = json_extract(j.value, '$.latency_ms'),
+           last_seen_at = CASE json_extract(j.value, '$.status')
+                            WHEN 'up' THEN ?2 ELSE devices.last_seen_at END
+         FROM json_each(?3) AS j
+         WHERE devices.site_id = ?1 AND devices.id = json_extract(j.value, '$.device_id')`,
+      )
+      .bind(agent.site_id, now, JSON.stringify(body.statuses)),
+    db.prepare('UPDATE agents SET version = ? WHERE id = ?').bind(body.agent_version, agent.id),
+    db
+      .prepare(
+        `UPDATE sites SET last_heartbeat_at = ?, site_status = 'online'
+          WHERE id = ? RETURNING config_version`,
+      )
+      .bind(now, agent.site_id),
+  ]);
+
+  const configVersion = (siteRes?.results[0] as { config_version: number } | undefined)
+    ?.config_version;
+  if (configVersion === undefined)
+    throw new HTTPException(401, { message: 'Site no longer exists' });
+
+  const back = cameBack?.results[0] as Pick<SiteRow, 'name' | 'telegram_chat_id'> | undefined;
+  if (back) {
+    await insertEvents(
+      db,
+      agent.site_id,
+      [
+        {
+          id: crypto.randomUUID(),
+          device_id: null,
+          event: 'SITE_ONLINE',
+          latency_ms: null,
+          downtime_sec: null,
+          occurred_at: now,
+        },
+      ],
+      now,
+    );
+    c.executionCtx.waitUntil(
+      sendTelegram(c.env, back.telegram_chat_id, siteOnlineMessage(back.name)),
+    );
+  }
+
+  return c.json<HeartbeatResponse>({ ok: true, config_version: configVersion });
+});

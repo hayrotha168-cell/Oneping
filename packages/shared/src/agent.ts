@@ -1,0 +1,76 @@
+import { z } from 'zod';
+import { MAX_EVENT_BATCH, unixMsSchema, uuidSchema } from './common';
+import type { DeviceType } from './common';
+
+// POST /api/agent/register
+export const registerRequestSchema = z.object({
+  install_key: z.string().trim().min(1).max(64),
+  hostname: z.string().trim().min(1).max(255),
+  version: z.string().trim().min(1).max(64),
+});
+export type RegisterRequest = z.infer<typeof registerRequestSchema>;
+export interface RegisterResponse {
+  agent_id: string;
+  /** Shown once. The server stores only its SHA-256 hash. */
+  agent_token: string;
+  site_id: string;
+}
+
+// GET /api/agent/config?v=<n>  (304 when n equals the current version)
+export interface AgentConfigDevice {
+  id: string;
+  name: string;
+  ip: string;
+  type: DeviceType;
+}
+export interface AgentConfigResponse {
+  version: number;
+  settings: {
+    /** Seconds between ping rounds. */
+    interval: number;
+    /** Ping timeout in milliseconds. */
+    timeout: number;
+    /** Consecutive failures before a device is DOWN. */
+    threshold: number;
+  };
+  /** Enabled devices only. */
+  devices: AgentConfigDevice[];
+}
+
+// POST /api/agent/events
+export const agentEventSchema = z.object({
+  id: uuidSchema,
+  device_id: uuidSchema,
+  event: z.enum(['DOWN', 'UP']),
+  latency_ms: z.number().int().nonnegative().nullable().optional(),
+  downtime_sec: z.number().int().nonnegative().nullable().optional(),
+  occurred_at: unixMsSchema,
+});
+export type AgentEvent = z.infer<typeof agentEventSchema>;
+
+export const agentEventsRequestSchema = z.object({
+  events: z.array(agentEventSchema).min(1).max(MAX_EVENT_BATCH),
+});
+export type AgentEventsRequest = z.infer<typeof agentEventsRequestSchema>;
+export interface AgentEventsResponse {
+  accepted: string[];
+}
+
+// POST /api/agent/heartbeat
+export const heartbeatRequestSchema = z.object({
+  statuses: z
+    .array(
+      z.object({
+        device_id: uuidSchema,
+        status: z.enum(['up', 'down', 'unknown']),
+        latency_ms: z.number().int().nonnegative().nullable().optional(),
+      }),
+    )
+    .max(5000),
+  agent_version: z.string().trim().min(1).max(64),
+});
+export type HeartbeatRequest = z.infer<typeof heartbeatRequestSchema>;
+export interface HeartbeatResponse {
+  ok: true;
+  config_version: number;
+}

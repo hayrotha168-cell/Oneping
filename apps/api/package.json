@@ -10,7 +10,9 @@
     "cf-typegen": "wrangler types",
     "db:migrate:local": "wrangler d1 migrations apply netwatch --local",
     "db:migrate:remote": "wrangler d1 migrations apply netwatch --remote",
-    "deploy": "wrangler deploy"
+    "deploy": "wrangler deploy",
+    "db:seed:local": "node scripts/seed.ts && wrangler d1 execute netwatch --local --file=.wrangler/seed.sql -y",
+    "test": "vitest run"
   },
   "dependencies": {
     "@netwatch/shared": "workspace:*",
@@ -18,8 +20,10 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.10.4",
     "@types/node": "^26.6.11",
     "typescript": "~6.0.3",
+    "vitest": "^4.1.12",
     "wrangler": "^4.171.1"
   }
 }

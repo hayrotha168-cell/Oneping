@@ -1,0 +1,133 @@
+import { z } from 'zod';
+import { deviceTypeSchema, eventTypeSchema, ipSchema, unixMsSchema, uuidSchema } from './common';
+import type { DeviceStatus, DeviceType, EventType, SiteStatus } from './common';
+
+// POST /api/admin/login
+export const loginRequestSchema = z.object({
+  email: z.email().max(255),
+  password: z.string().min(1).max(256),
+});
+export type LoginRequest = z.infer<typeof loginRequestSchema>;
+export interface AdminMe {
+  id: string;
+  email: string;
+}
+
+// Sites
+const telegramChatId = z
+  .string()
+  .trim()
+  .regex(/^-?\d+$|^@[A-Za-z0-9_]{5,}$/, 'Telegram chat ID must be numeric or @channelname')
+  .nullable();
+
+export const siteSettingsSchema = z.object({
+  ping_interval_sec: z.number().int().min(5).max(3600),
+  ping_timeout_ms: z.number().int().min(100).max(10_000),
+  fail_threshold: z.number().int().min(1).max(20),
+  telegram_chat_id: telegramChatId,
+});
+
+export const createSiteRequestSchema = siteSettingsSchema.partial().extend({
+  name: z.string().trim().min(1).max(120),
+});
+export type CreateSiteRequest = z.infer<typeof createSiteRequestSchema>;
+
+export const updateSiteRequestSchema = siteSettingsSchema
+  .extend({ name: z.string().trim().min(1).max(120) })
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, 'No fields to update');
+export type UpdateSiteRequest = z.infer<typeof updateSiteRequestSchema>;
+
+export interface Site {
+  id: string;
+  name: string;
+  install_key: string;
+  telegram_chat_id: string | null;
+  ping_interval_sec: number;
+  ping_timeout_ms: number;
+  fail_threshold: number;
+  config_version: number;
+  last_heartbeat_at: number | null;
+  site_status: SiteStatus;
+  created_at: number;
+}
+
+// Devices
+export const createDeviceRequestSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  ip: ipSchema,
+  type: deviceTypeSchema,
+  enabled: z.boolean().optional(),
+});
+export type CreateDeviceRequest = z.infer<typeof createDeviceRequestSchema>;
+
+export const updateDeviceRequestSchema = createDeviceRequestSchema
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, 'No fields to update');
+export type UpdateDeviceRequest = z.infer<typeof updateDeviceRequestSchema>;
+
+export interface Device {
+  id: string;
+  site_id: string;
+  name: string;
+  ip: string;
+  type: DeviceType;
+  enabled: boolean;
+  status: DeviceStatus;
+  latency_ms: number | null;
+  last_seen_at: number | null;
+  created_at: number;
+}
+
+// GET /api/admin/overview
+export interface OverviewSite {
+  id: string;
+  name: string;
+  site_status: SiteStatus;
+  last_heartbeat_at: number | null;
+  devices_total: number;
+  devices_up: number;
+  devices_down: number;
+  devices_unknown: number;
+}
+export interface OverviewResponse {
+  sites: OverviewSite[];
+}
+
+// GET /api/admin/events
+export const eventsQuerySchema = z.object({
+  site_id: uuidSchema.optional(),
+  device_id: uuidSchema.optional(),
+  event: eventTypeSchema.optional(),
+  from: z.coerce.number().pipe(unixMsSchema).optional(),
+  to: z.coerce.number().pipe(unixMsSchema).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  page_size: z.coerce.number().int().min(1).max(500).default(50),
+});
+export type EventsQuery = z.infer<typeof eventsQuerySchema>;
+
+export interface EventRow {
+  id: string;
+  site_id: string;
+  site_name: string | null;
+  device_id: string | null;
+  device_name: string | null;
+  device_ip: string | null;
+  device_type: DeviceType | null;
+  event: EventType;
+  latency_ms: number | null;
+  downtime_sec: number | null;
+  occurred_at: number;
+  received_at: number;
+}
+export interface EventsResponse {
+  items: EventRow[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+
+export interface ApiError {
+  error: string;
+  issues?: unknown;
+}

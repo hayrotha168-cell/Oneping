@@ -205,15 +205,15 @@ Env secrets: `TELEGRAM_BOT_TOKEN`, `JWT_SECRET`. Display times in `Asia/Phnom_Pe
 - **Done when:** `pnpm -r build` passes; Tauri dev window opens.
 
 ### Phase 1 — API + D1
-- [ ] Migration `0001_init.sql`, apply locally with `wrangler d1 migrations apply --local`
-- [ ] Shared Zod schemas + types
-- [ ] Agent auth middleware (hash compare), admin auth (login, JWT cookie)
-- [ ] Agent endpoints: register, config (304 support), events (idempotent), heartbeat
-- [ ] Admin CRUD: sites, devices (bump `config_version`), overview, events list
-- [ ] Telegram lib + test endpoint
-- [ ] `scheduled()` cron `* * * * *` → site offline/online detection (3 min threshold, alert once)
-- [ ] Seed script: 1 admin, 1 site, 5 devices
-- [ ] Vitest tests for each endpoint (use Miniflare/`@cloudflare/vitest-pool-workers`)
+- [x] Migration `0001_init.sql`, apply locally with `wrangler d1 migrations apply --local`
+- [x] Shared Zod schemas + types
+- [x] Agent auth middleware (hash compare), admin auth (login, JWT cookie)
+- [x] Agent endpoints: register, config (304 support), events (idempotent), heartbeat
+- [x] Admin CRUD: sites, devices (bump `config_version`), overview, events list
+- [x] Telegram lib + test endpoint
+- [x] `scheduled()` cron `* * * * *` → site offline/online detection (3 min threshold, alert once)
+- [x] Seed script: 1 admin, 1 site, 5 devices
+- [x] Vitest tests for each endpoint (use Miniflare/`@cloudflare/vitest-pool-workers`)
 - **Done when:** tests pass; curl flow register → config → events → Telegram works locally.
 
 ### Phase 2 — Windows agent

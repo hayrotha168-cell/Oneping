@@ -1,4 +1,4 @@
-﻿name = "netwatch-api"
+name = "netwatch-api"
 main = "src/index.ts"
 compatibility_date = "2026-11-01"
 compatibility_flags = ["nodejs_compat"]
