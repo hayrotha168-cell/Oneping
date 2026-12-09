@@ -26,6 +26,12 @@ export const DEFAULT_SITE_DEVICES = [
   { name: 'Facebook', ip: 'www.facebook.com', type: 'Domain name' },
 ] as const;
 
+/**
+ * The 401 `error` an agent gets once it was disconnected (revoked, or its site deleted).
+ * Agents 0.1.10+ then reset at once; any other 401 waits 5 minutes first.
+ */
+export const AGENT_DISCONNECTED_ERROR = 'Agent disconnected';
+
 export const EVENT_TYPES = ['DOWN', 'UP', 'SITE_OFFLINE', 'SITE_ONLINE'] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 

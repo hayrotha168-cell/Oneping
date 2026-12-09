@@ -20,7 +20,13 @@ pub const MAX_BACKOFF: Duration = Duration::from_secs(300);
 pub const FLUSH_BATCH: usize = 500;
 
 #[derive(Debug)]
-pub struct Unauthorized;
+pub struct Unauthorized {
+    /// The API said this agent was disconnected (revoked, or its site deleted).
+    pub disconnected: bool,
+}
+
+/// The 401 `error` of a disconnected agent (`AGENT_DISCONNECTED_ERROR` in packages/shared).
+pub const AGENT_DISCONNECTED_ERROR: &str = "Agent disconnected";
 impl std::fmt::Display for Unauthorized {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str("agent token rejected (revoked, or site deleted) — register again")
@@ -42,15 +48,22 @@ pub fn normalize_api_url(input: &str) -> Result<String> {
 }
 
 async fn check(res: reqwest::Response) -> Result<reqwest::Response> {
+    #[derive(Deserialize)]
+    struct ApiError {
+        error: String,
+    }
     let status = res.status();
     if status == StatusCode::UNAUTHORIZED {
-        return Err(anyhow!(Unauthorized));
+        let error = res
+            .json::<ApiError>()
+            .await
+            .map(|e| e.error)
+            .unwrap_or_default();
+        return Err(anyhow!(Unauthorized {
+            disconnected: error == AGENT_DISCONNECTED_ERROR
+        }));
     }
     if !status.is_success() && status != StatusCode::NOT_MODIFIED {
-        #[derive(Deserialize)]
-        struct ApiError {
-            error: String,
-        }
         let msg = res
             .json::<ApiError>()
             .await
@@ -74,16 +87,22 @@ pub const RESET_AFTER_REJECTED_MS: i64 = 5 * 60 * 1000;
 
 pub const RESET_NOTICE: &str = "This PC was disconnected: its site was deleted or the agent was removed. Its local data was cleared. Enter an install key to connect it again.";
 
+/// Reset at once when the API says "disconnected"; after 5 minutes of any other rejection.
+fn should_reset(disconnected: bool, rejected_ms: i64) -> bool {
+    disconnected || rejected_ms >= RESET_AFTER_REJECTED_MS
+}
+
 fn note(state: &AgentState, r: &Result<impl Sized>) {
     match r {
         Ok(_) => state.record_success(now_ms()),
         Err(e) if e.is::<Unauthorized>() => {
             state.record_failure(e, true);
-            if state.rejected_for(now_ms()) >= RESET_AFTER_REJECTED_MS {
+            let disconnected = e
+                .downcast_ref::<Unauthorized>()
+                .is_some_and(|u| u.disconnected);
+            if should_reset(disconnected, state.rejected_for(now_ms())) {
                 match state.reset_registration(RESET_NOTICE) {
-                    Ok(()) => eprintln!(
-                        "agent rejected for 5 minutes: reset, waiting for a new install key"
-                    ),
+                    Ok(()) => eprintln!("agent disconnected: reset, waiting for a new install key"),
                     Err(e) => eprintln!("could not reset the agent: {e:#}"),
                 }
             }
@@ -341,6 +360,13 @@ pub async fn run_loops(state: Arc<AgentState>) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn disconnected_resets_at_once_other_rejections_after_five_minutes() {
+        assert!(super::should_reset(true, 0));
+        assert!(!super::should_reset(false, 60_000));
+        assert!(super::should_reset(false, super::RESET_AFTER_REJECTED_MS));
+    }
+
     use super::*;
 
     #[test]

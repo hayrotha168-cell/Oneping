@@ -2,6 +2,7 @@ import type { Context, MiddlewareHandler } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { HTTPException } from 'hono/http-exception';
 import { sign, verify } from 'hono/jwt';
+import { AGENT_DISCONNECTED_ERROR } from '@netwatch/shared';
 import type { AppEnv, SessionUser } from '../types';
 import { sha256Hex, timingSafeEqualStr } from './crypto';
 
@@ -27,7 +28,9 @@ export const agentAuth: MiddlewareHandler<AppEnv> = async (c, next) => {
     .bind(agentId)
     .first<{ id: string; site_id: string; token_hash: string; revoked: number }>();
   const hash = await sha256Hex(token);
-  if (!row || row.revoked || !timingSafeEqualStr(hash, row.token_hash)) unauthorized();
+  // Removed (site deleted) or revoked: say so, so the agent shows its connect form at once.
+  if (!row || row.revoked) unauthorized(AGENT_DISCONNECTED_ERROR);
+  if (!timingSafeEqualStr(hash, row.token_hash)) unauthorized();
 
   c.set('agent', { id: row.id, site_id: row.site_id });
   await next();

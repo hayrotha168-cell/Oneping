@@ -71,7 +71,8 @@ starts from empty tables, and Telegram is stubbed with `mockTelegram()` (spies o
   (Tauri wiring + commands `get_status`, `register`, `default_api_url`).
 - Disconnect: site header PC strip → **Disconnect** (`POST /api/admin/sites/:id/agent/disconnect`) revokes the site's agents,
   sets the site to unknown (no offline alert) and devices to unknown; the agent then self-resets (below).
-- Self-reset (0.1.8+): when the API keeps rejecting the token for 5 min (site deleted / agent revoked), `state.reset_registration`
+- Self-reset (0.1.8+): a revoked or removed agent gets 401 `{error: "Agent disconnected"}` (`AGENT_DISCONNECTED_ERROR`); agents 0.1.10+
+  reset at once on it. Any other 401 resets after 5 min (0.1.8+), so a brief API fault never unregisters a PC. `state.reset_registration`
   clears config, devices and the event queue and the UI shows the connect form with a notice (API URL prefilled).
 - 7-day log (0.1.9+): DB migration v2 `event_log` (device name + IP kept per event), written in `apply_ping_results`,
   purged after 7 days (`LOG_RETENTION_MS`), read by the `get_log` command; the window has Devices | Log (7 days) tabs.

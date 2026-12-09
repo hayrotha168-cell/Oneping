@@ -174,6 +174,7 @@ describe('agent version manager', () => {
       body: { agent_version: '0.1.8', statuses: [] },
     });
     expect(hb.status).toBe(401);
+    expect(await json(hb)).toEqual({ error: 'Agent disconnected' });
     const site = await env.DB.prepare(
       'SELECT site_status, last_heartbeat_at FROM sites WHERE id = ?',
     )
@@ -190,6 +191,14 @@ describe('agent version manager', () => {
       body: { install_key: f.installKey, hostname: 'NEW-PC', version: '0.1.8' },
     });
     expect(reg.status).toBe(201);
+    // A wrong secret for a live agent is a plain 401 (the agent waits before resetting).
+    const { agent_id } = await json<{ agent_id: string }>(reg);
+    const wrong = await call('/api/agent/heartbeat', {
+      token: agent_id + '.wrong',
+      body: { agent_version: '0.1.8', statuses: [] },
+    });
+    expect(wrong.status).toBe(401);
+    expect(await json(wrong)).toEqual({ error: 'Unauthorized' });
     expect(tg.texts()).toEqual([]);
 
     // Another company's site: 404.
