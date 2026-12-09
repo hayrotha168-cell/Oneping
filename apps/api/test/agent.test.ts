@@ -1,4 +1,5 @@
 import { env } from 'cloudflare:test';
+import { siteOnlineMessage } from '../src/lib/telegram';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { AgentConfigResponse, HeartbeatResponse } from '@netwatch/shared';
 import { call, json, mockTelegram, setupSite } from './helpers';
@@ -103,8 +104,8 @@ describe('POST /api/agent/events', () => {
     expect(device).toEqual({ status: 'up', latency_ms: 4 });
 
     expect(tg.texts()).toEqual([
-      '🔴 DEVICE DOWN\nSite: Test Site\nDevice: Router (Router)\nIP: 10.0.0.1\nTime: 2026-01-15 10:00 (Asia/Phnom_Penh)',
-      '🟢 DEVICE RECOVERED\nSite: Test Site\nDevice: Router (Router) — IP 10.0.0.1\nDowntime: 1h 12m',
+      '🏢 Test Site\n🔴 Router (Router) បានដាច់ · 10.0.0.1 · 2026-01-15 10:00 (Asia/Phnom_Penh)\nRouter (Router) is DOWN · 10.0.0.1 · 2026-01-15 10:00 (Asia/Phnom_Penh)',
+      '🏢 Test Site\n🟢 Router (Router) ដំណើរការវិញ · 10.0.0.1 · ដាច់អស់ 1h 12m\nRouter (Router) is back UP · 10.0.0.1 · down for 1h 12m',
     ]);
     expect(String(tg.spy.mock.calls[0]?.[0])).toContain('/bottest-bot-token/sendMessage');
 
@@ -225,7 +226,7 @@ describe('POST /api/agent/heartbeat', () => {
       token: f.token,
       body: { agent_version: '1', statuses: [] },
     });
-    expect(tg.texts()).toEqual(['🟢 SITE ONLINE — Test Site']);
+    expect(tg.texts()).toEqual([siteOnlineMessage('Test Site')]);
     const ev = await env.DB.prepare(
       "SELECT COUNT(*) AS n FROM events WHERE event = 'SITE_ONLINE'",
     ).first<{ n: number }>();

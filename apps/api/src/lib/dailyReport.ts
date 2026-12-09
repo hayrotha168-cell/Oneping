@@ -179,13 +179,14 @@ export async function buildDailyReport(
   const pdf = await w.save();
 
   const day = new Date(to + DISPLAY_OFFSET_MS).toISOString().slice(0, 10);
+  const downText = downSec ? formatDuration(downSec) : '0';
   const caption = [
-    `📊 Daily report — ${site.name}`,
-    `${period} (Phnom Penh)`,
-    `Uptime ${uptimeText} · ${outages} ${outages === 1 ? 'outage' : 'outages'} · ${downSec ? formatDuration(downSec) : '0'} down`,
+    `🏢 ${site.name}`,
+    `📊 របាយការណ៍ប្រចាំថ្ងៃ · ${period} · ដំណើរការ ${uptimeText} · ដាច់ ${outages} ដង · សរុប ${downText}`,
+    `Daily report · ${period} (Phnom Penh) · uptime ${uptimeText} · ${outages} ${outages === 1 ? 'outage' : 'outages'} · ${downText} down`,
     downNow
-      ? `🔴 ${downNow} ${downNow === 1 ? 'device is' : 'devices are'} down now`
-      : '🟢 All devices up now',
+      ? `🔴 ឧបករណ៍ ${downNow} កំពុងដាច់ · ${downNow} ${downNow === 1 ? 'device is' : 'devices are'} down now`
+      : '🟢 ឧបករណ៍ទាំងអស់ដំណើរការ · All devices up now',
   ].join('\n');
   return { pdf, fileName: `OnePing-${slugify(site.name)}-${day}.pdf`, caption };
 }

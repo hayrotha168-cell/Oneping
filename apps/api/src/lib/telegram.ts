@@ -103,33 +103,54 @@ interface DeviceInfo {
   ip: string;
 }
 
+/**
+ * Group messages follow OneRental's style: the site name on top, then one line in Khmer
+ * (with the emoji) and the same line in English, details joined by " · ".
+ */
+export function groupMessage(site: string, km: string, en: string): string {
+  return `🏢 ${site}
+${km}
+${en}`;
+}
+
 export function deviceDownMessage(site: string, d: DeviceInfo, occurredAt: number): string {
-  return [
-    '🔴 DEVICE DOWN',
-    `Site: ${site}`,
-    `Device: ${d.name} (${d.type})`,
-    `IP: ${d.ip}`,
-    `Time: ${formatLocalTime(occurredAt)} (${DISPLAY_TIME_ZONE})`,
-  ].join('\n');
+  const time = `${formatLocalTime(occurredAt)} (${DISPLAY_TIME_ZONE})`;
+  return groupMessage(
+    site,
+    `🔴 ${d.name} (${d.type}) បានដាច់ · ${d.ip} · ${time}`,
+    `${d.name} (${d.type}) is DOWN · ${d.ip} · ${time}`,
+  );
 }
 
 export function deviceUpMessage(site: string, d: DeviceInfo, downtimeSec: number | null): string {
-  return [
-    '🟢 DEVICE RECOVERED',
-    `Site: ${site}`,
-    `Device: ${d.name} (${d.type}) — IP ${d.ip}`,
-    `Downtime: ${downtimeSec == null ? 'unknown' : formatDuration(downtimeSec)}`,
-  ].join('\n');
+  const took = downtimeSec == null ? null : formatDuration(downtimeSec);
+  return groupMessage(
+    site,
+    `🟢 ${d.name} (${d.type}) ដំណើរការវិញ · ${d.ip}${took ? ` · ដាច់អស់ ${took}` : ''}`,
+    `${d.name} (${d.type}) is back UP · ${d.ip}${took ? ` · down for ${took}` : ''}`,
+  );
 }
 
 export function siteOfflineMessage(site: string): string {
-  return `🔴 SITE OFFLINE — ${site}  (no heartbeat for 3+ min)`;
+  return groupMessage(
+    site,
+    '🔴 ទីតាំងនេះដាច់ · Agent មិនបានឆ្លើយតបលើស 3 នាទី — អ៊ីនធឺណិត ឬកុំព្យូទ័រ Agent អាចបានបិទ។',
+    'Site OFFLINE · no heartbeat from the agent for 3+ min — the internet or the agent PC may be down.',
+  );
 }
 
 export function siteOnlineMessage(site: string): string {
-  return `🟢 SITE ONLINE — ${site}`;
+  return groupMessage(
+    site,
+    '🟢 ទីតាំងនេះភ្ជាប់វិញ · Agent កំពុងរាយការណ៍ម្ដងទៀត។',
+    'Site back ONLINE · the agent is reporting again.',
+  );
 }
 
 export function testMessage(site: string): string {
-  return `✅ OnePing test message\nSite: ${site}\nTelegram alerts for this site are working.`;
+  return groupMessage(
+    site,
+    '✅ សារសាកល្បងពី OnePing · ការជូនដំណឹងតាម Telegram សម្រាប់ទីតាំងនេះដំណើរការហើយ។',
+    'OnePing test message · Telegram alerts for this site are working.',
+  );
 }

@@ -1,3 +1,4 @@
+import { siteOfflineMessage, siteOnlineMessage } from '../src/lib/telegram';
 import {
   createExecutionContext,
   createScheduledController,
@@ -38,7 +39,7 @@ describe('scheduled() offline detection', () => {
 
     await runCron(t + 3 * 60_000 + 1);
     await runCron(t + 4 * 60_000); // second run must not re-alert
-    expect(tg.texts()).toEqual(['🔴 SITE OFFLINE — Test Site  (no heartbeat for 3+ min)']);
+    expect(tg.texts()).toEqual([siteOfflineMessage('Test Site')]);
     const site = await env.DB.prepare('SELECT site_status FROM sites WHERE id = ?')
       .bind(f.siteId)
       .first<{ site_status: string }>();
@@ -49,7 +50,7 @@ describe('scheduled() offline detection', () => {
       body: { agent_version: '1', statuses: [] },
     });
     expect(tg.texts()).toHaveLength(2);
-    expect(tg.texts()[1]).toBe('🟢 SITE ONLINE — Test Site');
+    expect(tg.texts()[1]).toBe(siteOnlineMessage('Test Site'));
 
     const { results } = await env.DB.prepare(
       'SELECT event FROM events WHERE site_id = ? AND device_id IS NULL ORDER BY rowid',

@@ -117,7 +117,7 @@ describe('daily report', () => {
     const docs = documents(tg.spy);
     expect(docs).toHaveLength(1);
     expect(docs[0]?.chat).toBe(REPORT_CHAT);
-    expect(docs[0]?.caption).toContain('Daily report — Test Site');
+    expect(docs[0]?.caption).toContain('🏢 Test Site\n📊 ');
     expect(docs[0]?.file.type).toBe('application/pdf');
     expect(docs[0]?.file.name).toMatch(/^OnePing-Test-Site-\d{4}-\d{2}-\d{2}\.pdf$/);
   });
