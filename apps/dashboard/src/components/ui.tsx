@@ -191,8 +191,8 @@ export function Modal({
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
-  /** Wider dialog (e.g. with a map). */
-  wide?: boolean;
+  /** Wider dialog (e.g. with a map); 'xl' for tables. */
+  wide?: boolean | 'xl';
 }) {
   useEffect(() => {
     if (!open) return;
@@ -214,7 +214,7 @@ export function Modal({
         aria-label={title}
         className={cx(
           'animate-pop w-full rounded-xl',
-          wide ? 'max-w-2xl' : 'max-w-md',
+          wide === 'xl' ? 'max-w-5xl' : wide ? 'max-w-2xl' : 'max-w-md',
           ' border border-black/15 bg-neutral-50 shadow-[0_0_80px_rgb(0_0_0/0.12)]',
         )}
       >

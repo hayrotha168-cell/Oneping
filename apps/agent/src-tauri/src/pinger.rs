@@ -117,7 +117,7 @@ const GATEWAY_ADDRESS: &str = "gateway";
 
 /// The PC's current default gateway, preferring IPv4. Read on every ping, so a new router or
 /// DHCP lease is followed without changing the device.
-fn default_gateway() -> Option<IpAddr> {
+pub(crate) fn default_gateway() -> Option<IpAddr> {
     let gw = netdev::get_default_gateway().ok()?;
     gw.ipv4
         .first()
@@ -155,7 +155,7 @@ async fn ping_once(host: String, timeout_ms: u32) -> Option<u32> {
 }
 
 #[cfg(windows)]
-fn ping_blocking(addr: IpAddr, timeout_ms: u32) -> Option<u32> {
+pub(crate) fn ping_blocking(addr: IpAddr, timeout_ms: u32) -> Option<u32> {
     let mut pinger = winping::Pinger::new().ok()?;
     pinger.set_timeout(timeout_ms);
     let mut buf = winping::Buffer::new();
@@ -163,7 +163,7 @@ fn ping_blocking(addr: IpAddr, timeout_ms: u32) -> Option<u32> {
 }
 
 #[cfg(not(windows))]
-fn ping_blocking(_addr: IpAddr, _timeout_ms: u32) -> Option<u32> {
+pub(crate) fn ping_blocking(_addr: IpAddr, _timeout_ms: u32) -> Option<u32> {
     None
 }
 

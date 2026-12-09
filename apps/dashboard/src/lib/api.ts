@@ -1,5 +1,6 @@
 import type {
   AuthProviders,
+  Scan,
   TelegramGroupKind,
   TelegramLinkInfo,
   DefaultDevice,
@@ -157,6 +158,11 @@ export const api = {
     request<void>('DELETE', `${sitePath(siteId)}/devices/${encodeURIComponent(deviceId)}`),
 
   agentVersions: () => request<AgentVersionsResponse>('GET', '/api/admin/agent-versions'),
+  /** null when the site was never scanned (204). */
+  latestScan: async (siteId: string) =>
+    (await request<Scan | undefined>('GET', `${sitePath(siteId)}/scans/latest`)) ?? null,
+  startScan: (siteId: string, range: string | null) =>
+    request<Scan>('POST', `${sitePath(siteId)}/scans`, { range }),
   approveUpdate: (siteIds: string[], version: string) =>
     request<{ updated: number }>('POST', '/api/admin/agent-updates', {
       site_ids: siteIds,

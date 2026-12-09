@@ -27,6 +27,7 @@ import {
 } from '../../components/ui';
 import { useDeviceTypes } from '../../components/DeviceSettings';
 import { DeviceLog } from './DeviceLog';
+import { ScanDialog } from './ScanDialog';
 
 export function useSiteInvalidation(siteId: string) {
   const qc = useQueryClient();
@@ -46,6 +47,7 @@ export function DevicesTab({ site }: { site: Site }) {
   const [editing, setEditing] = useState<Device | 'new' | null>(null);
   const [deleting, setDeleting] = useState<Device | null>(null);
   const [viewing, setViewing] = useState<Device | null>(null);
+  const [scanning, setScanning] = useState(false);
   const invalidate = useSiteInvalidation(site.id);
   const remove = useMutation({
     mutationFn: (d: Device) => api.deleteDevice(site.id, d.id),
@@ -63,7 +65,12 @@ export function DevicesTab({ site }: { site: Site }) {
         <p className="text-sm text-neutral-500">
           {list.length} devices. Changes reach the agent within 60 seconds.
         </p>
-        <Button onClick={() => setEditing('new')}>+ Add device</Button>
+        <div className="flex gap-2">
+          <Button variant="secondary" onClick={() => setScanning(true)}>
+            Scan network
+          </Button>
+          <Button onClick={() => setEditing('new')}>+ Add device</Button>
+        </div>
       </div>
       {devices.isError && <Alert>{errorMessage(devices.error)}</Alert>}
       <Card className="overflow-x-auto">
@@ -153,6 +160,7 @@ export function DevicesTab({ site }: { site: Site }) {
         </table>
       </Card>
 
+      <ScanDialog site={site} open={scanning} onClose={() => setScanning(false)} />
       {viewing && (
         <DeviceLog
           siteId={site.id}

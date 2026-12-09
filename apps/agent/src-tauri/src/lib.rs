@@ -1,6 +1,7 @@
 pub mod db;
 pub mod model;
 pub mod pinger;
+pub mod scan;
 pub mod state;
 pub mod sync;
 mod tray;

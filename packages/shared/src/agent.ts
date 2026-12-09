@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { AgentScanRequest } from './scan';
 import { MAX_EVENT_BATCH, unixMsSchema, uuidSchema } from './common';
 import type { DeviceType } from './common';
 
@@ -75,4 +76,6 @@ export type HeartbeatRequest = z.infer<typeof heartbeatRequestSchema>;
 export interface HeartbeatResponse {
   ok: true;
   config_version: number;
+  /** A network scan to run now (agents 0.1.5+); older agents ignore it. */
+  scan: AgentScanRequest | null;
 }

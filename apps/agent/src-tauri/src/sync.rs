@@ -137,6 +137,9 @@ struct HeartbeatStatus<'a> {
 #[derive(Deserialize)]
 struct HeartbeatResponse {
     config_version: i64,
+    /// A network scan the dashboard asked for (API with scans; absent on older APIs).
+    #[serde(default)]
+    scan: Option<crate::scan::ScanRequest>,
 }
 
 pub async fn heartbeat(state: &Arc<AgentState>) -> Result<()> {
@@ -160,6 +163,9 @@ pub async fn heartbeat(state: &Arc<AgentState>) -> Result<()> {
     let hb: HeartbeatResponse = check(res).await?.json().await?;
     if Some(hb.config_version) != state.config_version() {
         state.config_refresh.notify_one();
+    }
+    if let Some(req) = hb.scan {
+        crate::scan::start(state.clone(), req);
     }
     Ok(())
 }

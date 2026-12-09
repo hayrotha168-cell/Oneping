@@ -169,6 +169,17 @@ starts from empty tables, and Telegram is stubbed with `mockTelegram()` (spies o
 - Address `gateway` = the agent PC's default gateway (`pinger.rs`, netdev), read on every ping.
 - Dashboard: Company page → Device types and Default devices cards (`components/DeviceSettings.tsx`, owners edit).
 
+### Network scan (agent 0.1.5+)
+
+- Devices tab → **Scan network** (`pages/site/ScanDialog.tsx`). `POST /api/admin/sites/:id/scans {range?}` creates a pending
+  scan (`scans` table, migration 0009, last 5 kept); the heartbeat response carries `scan`; the agent reports
+  `POST /api/agent/scans/:id` (running → done/failed). Pending > 3 min or running > 10 min is marked failed.
+- Ranges (`parseScanRange` in `packages/shared/src/scan.ts`, same rules in `scan.rs`): CIDR, `a-b` or one IP, private
+  IPv4 only, ≤ 1024 addresses; empty = the PC's own network (cut to /24 if bigger than /22).
+- Agent `src-tauri/src/scan.rs`: ping sweep (64 at once) + `arp -a` (finds hosts that block ping) + TCP `SCAN_PORTS`
+  - reverse DNS/NetBIOS names. Type guess (`guessDeviceType`) from ports / gateway / name; the dialog maps it to a
+    company type and adds the chosen rows as devices.
+
 ### Logo
 
 - Source art in `assets/brand/` (`oneping-logo.png` original, `oneping-mark.png` emblem, `app-icon.png` = emblem on a white disc).

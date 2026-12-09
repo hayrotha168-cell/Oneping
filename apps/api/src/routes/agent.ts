@@ -14,6 +14,7 @@ import type {
   RegisterResponse,
 } from '@netwatch/shared';
 import { agentAuth } from '../lib/auth';
+import { agentScanRoutes, pendingScanFor } from './scans';
 import { downloadUrl, releases } from '../lib/releases';
 import { generateAgentToken, normalizeInstallKey, sha256Hex } from '../lib/crypto';
 import { insertEvents } from '../lib/events';
@@ -51,6 +52,8 @@ agentRoutes.use('/config', agentAuth);
 agentRoutes.use('/events', agentAuth);
 agentRoutes.use('/heartbeat', agentAuth);
 agentRoutes.use('/update', agentAuth);
+agentRoutes.use('/scans/*', agentAuth);
+agentRoutes.route('/scans', agentScanRoutes);
 
 /**
  * The update this agent may install: the version an owner approved for its site, when it is the
@@ -249,5 +252,9 @@ agentRoutes.post('/heartbeat', async (c) => {
     );
   }
 
-  return c.json<HeartbeatResponse>({ ok: true, config_version: configVersion });
+  return c.json<HeartbeatResponse>({
+    ok: true,
+    config_version: configVersion,
+    scan: await pendingScanFor(db, agent.site_id),
+  });
 });

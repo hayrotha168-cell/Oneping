@@ -26,6 +26,7 @@ import { logoRoutes } from './logos';
 import { dailyReportRoutes } from './dailyReport';
 import { deviceSettingsRoutes } from './deviceSettings';
 import { telegramLinkRoutes } from './telegramLink';
+import { scanRoutes } from './scans';
 import { canonicalType } from '../lib/companySeed';
 import type { AppEnv, DeviceRow, SiteRow } from '../types';
 
@@ -40,6 +41,7 @@ adminRoutes.route('/', logoRoutes);
 adminRoutes.route('/', dailyReportRoutes);
 adminRoutes.route('/', deviceSettingsRoutes);
 adminRoutes.route('/', telegramLinkRoutes);
+adminRoutes.route('/', scanRoutes);
 
 // ---------- Sites ----------
 
