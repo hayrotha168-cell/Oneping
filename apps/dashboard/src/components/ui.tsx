@@ -183,12 +183,15 @@ export function Modal({
   onClose,
   children,
   footer,
+  wide = false,
 }: {
   title: string;
   open: boolean;
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
+  /** Wider dialog (e.g. with a map). */
+  wide?: boolean;
 }) {
   useEffect(() => {
     if (!open) return;
@@ -206,7 +209,11 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="animate-pop w-full max-w-md rounded-xl border border-black/15 bg-neutral-50 shadow-[0_0_80px_rgb(0_0_0/0.12)]"
+        className={cx(
+          'animate-pop w-full rounded-xl',
+          wide ? 'max-w-2xl' : 'max-w-md',
+          ' border border-black/15 bg-neutral-50 shadow-[0_0_80px_rgb(0_0_0/0.12)]',
+        )}
       >
         <div className="flex items-center gap-2 border-b border-black/10 px-5 py-3">
           <span className="h-1.5 w-1.5 rounded-full bg-black" />

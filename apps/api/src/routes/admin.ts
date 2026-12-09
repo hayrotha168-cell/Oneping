@@ -60,8 +60,8 @@ adminRoutes.post('/sites', async (c) => {
   const id = crypto.randomUUID();
   await c.env.DB.prepare(
     `INSERT INTO sites (id, company_id, name, install_key, telegram_chat_id, ping_interval_sec,
-                        ping_timeout_ms, fail_threshold, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                        ping_timeout_ms, fail_threshold, latitude, longitude, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
     .bind(
       id,
@@ -72,6 +72,8 @@ adminRoutes.post('/sites', async (c) => {
       body.ping_interval_sec ?? 30,
       body.ping_timeout_ms ?? 1000,
       body.fail_threshold ?? 3,
+      body.latitude ?? null,
+      body.longitude ?? null,
       Date.now(),
     )
     .run();
@@ -88,6 +90,8 @@ const SITE_FIELDS = [
   'ping_interval_sec',
   'ping_timeout_ms',
   'fail_threshold',
+  'latitude',
+  'longitude',
 ] as const;
 
 adminRoutes.patch('/sites/:id', async (c) => {
@@ -253,7 +257,7 @@ adminRoutes.delete('/sites/:id/devices/:deviceId', async (c) => {
 
 adminRoutes.get('/overview', async (c) => {
   const { results } = await c.env.DB.prepare(
-    `SELECT s.id, s.name, s.site_status, s.last_heartbeat_at,
+    `SELECT s.id, s.name, s.site_status, s.last_heartbeat_at, s.latitude, s.longitude,
             COUNT(d.id) AS devices_total,
             COALESCE(SUM(d.status = 'up'), 0) AS devices_up,
             COALESCE(SUM(d.status = 'down'), 0) AS devices_down,

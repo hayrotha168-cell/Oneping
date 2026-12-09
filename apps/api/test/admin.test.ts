@@ -222,3 +222,56 @@ describe('overview and events', () => {
     expect(bad.status).toBe(400);
   });
 });
+
+describe('site location', () => {
+  it('saves, moves and clears the map pin', async () => {
+    const cookie = await login();
+    const created = await json<Site>(
+      await call('/api/admin/sites', {
+        cookie,
+        body: { name: 'Mapped', latitude: 11.5564, longitude: 104.9282 },
+      }),
+    );
+    expect([created.latitude, created.longitude]).toEqual([11.5564, 104.9282]);
+
+    const moved = await json<Site>(
+      await call(`/api/admin/sites/${created.id}`, {
+        method: 'PATCH',
+        cookie,
+        body: { latitude: 13.3633, longitude: 103.8564 },
+      }),
+    );
+    expect([moved.latitude, moved.longitude]).toEqual([13.3633, 103.8564]);
+
+    const overview = await json<OverviewResponse>(await call('/api/admin/overview', { cookie }));
+    expect(overview.sites[0]).toMatchObject({ latitude: 13.3633, longitude: 103.8564 });
+
+    const cleared = await json<Site>(
+      await call(`/api/admin/sites/${created.id}`, {
+        method: 'PATCH',
+        cookie,
+        body: { latitude: null, longitude: null },
+      }),
+    );
+    expect([cleared.latitude, cleared.longitude]).toEqual([null, null]);
+  });
+
+  it('rejects half a location and out-of-range values', async () => {
+    const cookie = await login();
+    const half = await call('/api/admin/sites', { cookie, body: { name: 'X', latitude: 11.5 } });
+    expect(half.status).toBe(400);
+    const range = await call('/api/admin/sites', {
+      cookie,
+      body: { name: 'X', latitude: 95, longitude: 104 },
+    });
+    expect(range.status).toBe(400);
+    const site = await json<Site>(await call('/api/admin/sites', { cookie, body: { name: 'Y' } }));
+    expect([site.latitude, site.longitude]).toEqual([null, null]);
+    const patchHalf = await call(`/api/admin/sites/${site.id}`, {
+      method: 'PATCH',
+      cookie,
+      body: { longitude: 104 },
+    });
+    expect(patchHalf.status).toBe(400);
+  });
+});

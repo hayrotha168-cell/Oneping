@@ -2,11 +2,12 @@ import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { siteSettingsSchema } from '@netwatch/shared';
-import type { Site } from '@netwatch/shared';
+import type { Site, SiteLocation } from '@netwatch/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { api, errorMessage } from '../../lib/api';
 import { Alert, Button, Card, ConfirmModal, Field, Input } from '../../components/ui';
 import { useSiteInvalidation } from './DevicesTab';
+import { LocationPicker } from '../../components/SiteMap';
 
 const RANGE_MESSAGES: Record<string, string> = {
   ping_interval_sec: 'Enter a whole number from 5 to 3600',
@@ -65,92 +66,95 @@ export function SettingsTab({ site }: { site: Site }) {
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
-      <Card className="p-5">
-        <form className="space-y-4" onSubmit={submit} noValidate>
-          <Field label="Site name" error={fieldErrors.name}>
-            {(id) => (
-              <Input
-                id={id}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                maxLength={120}
-              />
+      <div className="space-y-6">
+        <Card className="p-5">
+          <form className="space-y-4" onSubmit={submit} noValidate>
+            <Field label="Site name" error={fieldErrors.name}>
+              {(id) => (
+                <Input
+                  id={id}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  maxLength={120}
+                />
+              )}
+            </Field>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Field label="Ping interval (s)" hint="5–3600" error={fieldErrors.ping_interval_sec}>
+                {(id) => (
+                  <Input
+                    id={id}
+                    type="number"
+                    min={5}
+                    max={3600}
+                    value={intervalSec}
+                    onChange={(e) => setIntervalSec(e.target.value)}
+                  />
+                )}
+              </Field>
+              <Field label="Ping timeout (ms)" hint="100–10000" error={fieldErrors.ping_timeout_ms}>
+                {(id) => (
+                  <Input
+                    id={id}
+                    type="number"
+                    min={100}
+                    max={10000}
+                    value={timeoutMs}
+                    onChange={(e) => setTimeoutMs(e.target.value)}
+                  />
+                )}
+              </Field>
+              <Field
+                label="Fail threshold"
+                hint="Failed pings in a row before DOWN"
+                error={fieldErrors.fail_threshold}
+              >
+                {(id) => (
+                  <Input
+                    id={id}
+                    type="number"
+                    min={1}
+                    max={20}
+                    value={threshold}
+                    onChange={(e) => setThreshold(e.target.value)}
+                  />
+                )}
+              </Field>
+            </div>
+            {timeoutTooLong && !fieldErrors.ping_timeout_ms && (
+              <Alert tone="info">The timeout is longer than the interval; pings may overlap.</Alert>
             )}
-          </Field>
-          <div className="grid gap-4 sm:grid-cols-3">
-            <Field label="Ping interval (s)" hint="5–3600" error={fieldErrors.ping_interval_sec}>
-              {(id) => (
-                <Input
-                  id={id}
-                  type="number"
-                  min={5}
-                  max={3600}
-                  value={intervalSec}
-                  onChange={(e) => setIntervalSec(e.target.value)}
-                />
-              )}
-            </Field>
-            <Field label="Ping timeout (ms)" hint="100–10000" error={fieldErrors.ping_timeout_ms}>
-              {(id) => (
-                <Input
-                  id={id}
-                  type="number"
-                  min={100}
-                  max={10000}
-                  value={timeoutMs}
-                  onChange={(e) => setTimeoutMs(e.target.value)}
-                />
-              )}
-            </Field>
+            <p className="text-xs text-neutral-500">
+              A device is reported down after about {Number(intervalSec) * Number(threshold) || '—'}{' '}
+              s without replies.
+            </p>
             <Field
-              label="Fail threshold"
-              hint="Failed pings in a row before DOWN"
-              error={fieldErrors.fail_threshold}
+              label="Telegram chat ID"
+              hint="Numeric chat or group ID (e.g. -1001234567890) or @channelname. Leave empty to turn alerts off."
+              error={fieldErrors.telegram_chat_id}
             >
               {(id) => (
                 <Input
                   id={id}
-                  type="number"
-                  min={1}
-                  max={20}
-                  value={threshold}
-                  onChange={(e) => setThreshold(e.target.value)}
+                  value={chatId}
+                  onChange={(e) => setChatId(e.target.value)}
+                  className="font-mono"
                 />
               )}
             </Field>
-          </div>
-          {timeoutTooLong && !fieldErrors.ping_timeout_ms && (
-            <Alert tone="info">The timeout is longer than the interval; pings may overlap.</Alert>
-          )}
-          <p className="text-xs text-neutral-500">
-            A device is reported down after about {Number(intervalSec) * Number(threshold) || '—'} s
-            without replies.
-          </p>
-          <Field
-            label="Telegram chat ID"
-            hint="Numeric chat or group ID (e.g. -1001234567890) or @channelname. Leave empty to turn alerts off."
-            error={fieldErrors.telegram_chat_id}
-          >
-            {(id) => (
-              <Input
-                id={id}
-                value={chatId}
-                onChange={(e) => setChatId(e.target.value)}
-                className="font-mono"
-              />
+            {save.isError && <Alert>{errorMessage(save.error)}</Alert>}
+            {saved && !dirty && (
+              <Alert tone="success">Saved. The agent picks up the change within 60 seconds.</Alert>
             )}
-          </Field>
-          {save.isError && <Alert>{errorMessage(save.error)}</Alert>}
-          {saved && !dirty && (
-            <Alert tone="success">Saved. The agent picks up the change within 60 seconds.</Alert>
-          )}
-          <div className="flex justify-end">
-            <Button type="submit" disabled={save.isPending || !dirty}>
-              {save.isPending ? 'Saving…' : 'Save settings'}
-            </Button>
-          </div>
-        </form>
-      </Card>
+            <div className="flex justify-end">
+              <Button type="submit" disabled={save.isPending || !dirty}>
+                {save.isPending ? 'Saving…' : 'Save settings'}
+              </Button>
+            </div>
+          </form>
+        </Card>
+        <LocationCard site={site} />
+      </div>
 
       <div className="space-y-6">
         <TelegramTest site={site} unsaved={values.telegram_chat_id !== site.telegram_chat_id} />
@@ -229,6 +233,48 @@ function DangerZone({ site }: { site: Site }) {
         onConfirm={() => del.mutate()}
         onClose={() => setOpen(false)}
       />
+    </Card>
+  );
+}
+
+function LocationCard({ site }: { site: Site }) {
+  const [location, setLocation] = useState<SiteLocation>({
+    latitude: site.latitude,
+    longitude: site.longitude,
+  });
+  const [saved, setSaved] = useState(false);
+  const invalidate = useSiteInvalidation(site.id);
+  const save = useMutation({
+    mutationFn: () => api.updateSite(site.id, location),
+    onSuccess: () => {
+      invalidate();
+      setSaved(true);
+    },
+  });
+  const dirty = location.latitude !== site.latitude || location.longitude !== site.longitude;
+  return (
+    <Card className="p-5">
+      <div className="mb-3 font-mono text-xs font-semibold tracking-[0.14em] text-black uppercase">
+        Location
+      </div>
+      <LocationPicker
+        value={location}
+        onChange={(v) => {
+          setLocation(v);
+          setSaved(false);
+        }}
+      />
+      {save.isError && (
+        <div className="mt-3">
+          <Alert>{errorMessage(save.error)}</Alert>
+        </div>
+      )}
+      <div className="mt-3 flex items-center justify-end gap-3">
+        {saved && !dirty && <span className="text-xs text-emerald-700">Saved</span>}
+        <Button disabled={!dirty || save.isPending} onClick={() => save.mutate()}>
+          {save.isPending ? 'Saving…' : 'Save location'}
+        </Button>
+      </div>
     </Card>
   );
 }

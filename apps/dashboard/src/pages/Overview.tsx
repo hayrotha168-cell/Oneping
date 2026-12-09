@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import type { OverviewSite } from '@netwatch/shared';
+import type { OverviewSite, SiteLocation } from '@netwatch/shared';
 import { api, errorMessage } from '../lib/api';
+import { LocationPicker, SitesMap, mapsEnabled } from '../components/SiteMap';
 import { formatLocalTime, timeAgo } from '../lib/format';
 import { PageHeader } from '../components/Layout';
 import {
@@ -76,6 +77,12 @@ export function OverviewPage() {
             Create the first site
           </Button>
         </Card>
+      )}
+
+      {sites.length > 0 && mapsEnabled && (
+        <div className="stagger mb-8" style={staggerStyle(4)}>
+          <SitesMap sites={sites} />
+        </div>
       )}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -201,15 +208,19 @@ function Stat({ label, value, tone }: { label: string; value: number; tone: stri
   );
 }
 
+const NO_LOCATION: SiteLocation = { latitude: null, longitude: null };
+
 function CreateSiteModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [name, setName] = useState('');
+  const [location, setLocation] = useState<SiteLocation>(NO_LOCATION);
   const qc = useQueryClient();
   const navigate = useNavigate();
   const create = useMutation({
-    mutationFn: () => api.createSite({ name }),
+    mutationFn: () => api.createSite({ name, ...location }),
     onSuccess: (site) => {
       void qc.invalidateQueries({ queryKey: ['overview'] });
       setName('');
+      setLocation(NO_LOCATION);
       onClose();
       navigate(`/sites/${site.id}?tab=devices`);
     },
@@ -218,6 +229,7 @@ function CreateSiteModal({ open, onClose }: { open: boolean; onClose: () => void
     <Modal
       open={open}
       title="New site"
+      wide
       onClose={onClose}
       footer={
         <>
@@ -251,6 +263,10 @@ function CreateSiteModal({ open, onClose }: { open: boolean; onClose: () => void
             />
           )}
         </Field>
+        <div className="mt-4 space-y-1.5">
+          <Label>Location</Label>
+          <LocationPicker value={location} onChange={setLocation} />
+        </div>
       </form>
       {create.isError && <Alert>{errorMessage(create.error)}</Alert>}
     </Modal>

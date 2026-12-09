@@ -16,15 +16,36 @@ export const siteSettingsSchema = z.object({
   telegram_chat_id: telegramChatId,
 });
 
-export const createSiteRequestSchema = siteSettingsSchema.partial().extend({
-  name: z.string().trim().min(1).max(120),
+/** Map pin (WGS84). Both null clears it; latitude and longitude always travel together. */
+export const siteLocationSchema = z.object({
+  latitude: z.number().min(-90).max(90).nullable(),
+  longitude: z.number().min(-180).max(180).nullable(),
 });
+export type SiteLocation = z.infer<typeof siteLocationSchema>;
+
+const locationPaired = (v: { latitude?: number | null; longitude?: number | null }) =>
+  (v.latitude ?? null) === null ? (v.longitude ?? null) === null : (v.longitude ?? null) !== null;
+const LOCATION_PAIR_MESSAGE = {
+  message: 'Set both latitude and longitude, or neither',
+  path: ['latitude'],
+};
+
+export const createSiteRequestSchema = siteSettingsSchema
+  .partial()
+  .extend({ name: z.string().trim().min(1).max(120) })
+  .extend(siteLocationSchema.partial().shape)
+  .refine(locationPaired, LOCATION_PAIR_MESSAGE);
 export type CreateSiteRequest = z.infer<typeof createSiteRequestSchema>;
 
 export const updateSiteRequestSchema = siteSettingsSchema
   .extend({ name: z.string().trim().min(1).max(120) })
+  .extend(siteLocationSchema.shape)
   .partial()
-  .refine((v) => Object.keys(v).length > 0, 'No fields to update');
+  .refine((v) => Object.keys(v).length > 0, 'No fields to update')
+  .refine(
+    (v) => (v.latitude === undefined) === (v.longitude === undefined) && locationPaired(v),
+    LOCATION_PAIR_MESSAGE,
+  );
 export type UpdateSiteRequest = z.infer<typeof updateSiteRequestSchema>;
 
 export interface Site {
@@ -41,6 +62,8 @@ export interface Site {
   site_status: SiteStatus;
   /** Agent version an owner approved for this site (see /api/admin/agent-versions). */
   agent_update_to: string | null;
+  latitude: number | null;
+  longitude: number | null;
   created_at: number;
 }
 
@@ -81,6 +104,8 @@ export interface OverviewSite {
   devices_up: number;
   devices_down: number;
   devices_unknown: number;
+  latitude: number | null;
+  longitude: number | null;
 }
 export interface OverviewResponse {
   sites: OverviewSite[];
