@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api, errorMessage, googleSignInUrl, telegramCallbackUrl } from '../lib/api';
 import { ME_KEY } from '../lib/auth';
 import { Alert, Button, Field, Input, Label, LoadingBar, cx } from './ui';
+import { t } from '../lib/i18n';
 
 export function useProviders() {
   return useQuery({ queryKey: ['auth-providers'], queryFn: api.providers, staleTime: Infinity });
@@ -20,14 +21,14 @@ function GoogleMark() {
 }
 
 /** White "Continue with Google" button: a full-page redirect to the Worker's OAuth start. */
-export function GoogleButton({ label = 'Continue with Google' }: { label?: string }) {
+export function GoogleButton({ label }: { label?: string }) {
   return (
     <a
       href={googleSignInUrl}
       className="flex w-full items-center justify-center gap-2.5 rounded-md bg-black px-3.5 py-2 text-sm font-medium text-white transition-all duration-200 hover:bg-neutral-800 hover:shadow-[0_0_24px_rgb(0_0_0/0.18)] active:scale-[0.98]"
     >
       <GoogleMark />
-      {label}
+      {label ?? t('Continue with Google')}
     </a>
   );
 }
@@ -75,12 +76,12 @@ function DevLogin() {
         login.mutate();
       }}
     >
-      <Label className="text-amber-700/80">Dev login · local only</Label>
+      <Label className="text-amber-700/80">{t('Dev login · local only')}</Label>
       <div className="grid grid-cols-2 gap-2">
-        <Field label="Name">
+        <Field label={t('Name')}>
           {(id) => <Input id={id} value={name} onChange={(e) => setName(e.target.value)} />}
         </Field>
-        <Field label="Email">
+        <Field label={t('Email')}>
           {(id) => (
             <Input id={id} type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
           )}
@@ -88,7 +89,7 @@ function DevLogin() {
       </div>
       {login.isError && <Alert>{errorMessage(login.error)}</Alert>}
       <Button type="submit" variant="secondary" className="w-full" disabled={login.isPending}>
-        {login.isPending ? 'Signing in…' : 'Sign in (dev)'}
+        {login.isPending ? t('Signing in…') : t('Sign in (dev)')}
       </Button>
     </form>
   );
@@ -97,7 +98,7 @@ function DevLogin() {
 /** Every configured sign-in method, stacked. */
 export function SignInOptions({ className }: { className?: string }) {
   const providers = useProviders();
-  if (providers.isPending) return <LoadingBar label="Loading" />;
+  if (providers.isPending) return <LoadingBar label={t('Loading')} />;
   if (providers.isError) return <Alert>{errorMessage(providers.error)}</Alert>;
   const p = providers.data;
   const none = !p.google && !p.telegram && !p.dev;
@@ -107,7 +108,7 @@ export function SignInOptions({ className }: { className?: string }) {
       {p.google && p.telegram && (
         <div className="flex items-center gap-3">
           <span className="h-px flex-1 bg-black/10" />
-          <Label>or</Label>
+          <Label>{t('or')}</Label>
           <span className="h-px flex-1 bg-black/10" />
         </div>
       )}
@@ -115,7 +116,7 @@ export function SignInOptions({ className }: { className?: string }) {
       {p.dev && <DevLogin />}
       {none && (
         <Alert tone="info">
-          Sign-in is not set up yet. Configure Google or Telegram on the API (see README).
+          {t('Sign-in is not set up yet. Configure Google or Telegram on the API (see README).')}
         </Alert>
       )}
     </div>

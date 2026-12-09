@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { DISPLAY_TIME_ZONE } from '@netwatch/shared';
 import { api } from '../lib/api';
+import { setLang, t, useLang } from '../lib/i18n';
 import { ME_KEY, useMe } from '../lib/auth';
 import { AgentDownloadButton } from './AgentDownload';
 import { InstallAppBanner } from './InstallApp';
@@ -10,7 +11,7 @@ import { Button, cx } from './ui';
 
 const navCls = ({ isActive }: { isActive: boolean }) =>
   cx(
-    'relative px-3 py-1.5 font-mono text-xs tracking-[0.14em] uppercase transition-colors',
+    'relative px-3 py-1.5 font-mono text-xs tracking-[0.14em] whitespace-nowrap uppercase transition-colors',
     "after:absolute after:inset-x-3 after:-bottom-[13px] after:h-px after:origin-left after:bg-black after:transition-transform after:duration-300 after:content-['']",
     isActive
       ? 'text-black after:scale-x-100'
@@ -67,11 +68,26 @@ function BottomNav() {
             >
               <path d={n.icon} />
             </svg>
-            {n.label}
+            {t(n.label)}
           </NavLink>
         ))}
       </div>
     </nav>
+  );
+}
+
+/** English ⇄ Khmer; shows the language you would switch to. */
+export function LanguageSwitch() {
+  const lang = useLang();
+  return (
+    <button
+      type="button"
+      onClick={() => setLang(lang === 'km' ? 'en' : 'km')}
+      title={lang === 'km' ? t('Switch to English') : 'ប្ដូរទៅភាសាខ្មែរ'}
+      className="rounded-md border border-black/15 px-2 py-1 text-xs text-neutral-700 transition-colors hover:border-black hover:text-black"
+    >
+      {lang === 'km' ? 'EN' : 'ខ្មែរ'}
+    </button>
   );
 }
 
@@ -102,8 +118,8 @@ function Clock() {
   }, []);
   return (
     <span
-      className="hidden font-mono text-xs text-neutral-500 tabular-nums md:inline"
-      title="Phnom Penh time"
+      className="hidden font-mono text-xs whitespace-nowrap text-neutral-500 tabular-nums md:inline"
+      title={t('Phnom Penh time')}
     >
       ICT {clockFmt.format(now)}
     </span>
@@ -134,7 +150,7 @@ export function Layout() {
           <nav className="hidden gap-1 md:flex">
             {NAV.map((n) => (
               <NavLink key={n.to} to={n.to} end={n.end} className={navCls}>
-                {n.label}
+                {t(n.label)}
               </NavLink>
             ))}
           </nav>
@@ -145,18 +161,19 @@ export function Layout() {
               <NavLink
                 to="/company"
                 className="hidden items-center gap-2 text-right leading-tight lg:flex"
-                title={`Signed in as ${me.data.name}`}
+                title={t('Signed in as {name}', { name: me.data.name })}
               >
                 <span>
                   <span className="block text-xs text-neutral-800">{me.data.name}</span>
                   <span className="block font-mono text-[10px] tracking-wider text-neutral-500 uppercase">
-                    {me.data.company.name} · {me.data.role}
+                    {me.data.company.name} · {t(me.data.role)}
                   </span>
                 </span>
               </NavLink>
             )}
+            <LanguageSwitch />
             <Button variant="ghost" onClick={logout} className="px-2 md:px-3.5">
-              Log out
+              {t('Log out')}
             </Button>
           </div>
         </div>

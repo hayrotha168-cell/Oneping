@@ -5,6 +5,7 @@ import { api, errorMessage } from '../../lib/api';
 import { AgentDownloadCard } from '../../components/AgentDownload';
 import { Alert, Button, Card, ConfirmModal, Label } from '../../components/ui';
 import { useSiteInvalidation } from './DevicesTab';
+import { t } from '../../lib/i18n';
 
 const AGENT_API_URL = import.meta.env.VITE_AGENT_API_URL || window.location.origin;
 
@@ -36,7 +37,7 @@ function CopyField({
             });
           }}
         >
-          {copied ? 'Copied' : 'Copy'}
+          {copied ? t('Copied') : t('Copy')}
         </Button>
       </div>
     </div>
@@ -57,13 +58,15 @@ export function InstallTab({ site }: { site: Site }) {
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px]">
       <Card className="space-y-5 p-5">
-        <CopyField label="Install key" value={site.install_key} />
-        <CopyField label="API URL" value={AGENT_API_URL} />
+        <CopyField label={t('Install key')} value={site.install_key} />
+        <CopyField label={t('API URL')} value={AGENT_API_URL} />
         <ol className="space-y-3 text-sm text-neutral-700">
           {[
-            'Download the agent and install it on an always-on Windows PC at the site.',
-            'Open OnePing Agent, enter the API URL and the install key above, then click Register.',
-            'The site turns online here within a minute and the devices start reporting.',
+            t('Download the agent and install it on an always-on Windows PC at the site.'),
+            t(
+              'Open OnePing Agent, enter the API URL and the install key above, then click Register.',
+            ),
+            t('The site turns online here within a minute and the devices start reporting.'),
           ].map((step, i) => (
             <li key={step} className="flex gap-3">
               <span className="grid h-5 w-5 shrink-0 place-items-center rounded border border-black/20 font-mono text-[11px] text-black">
@@ -73,26 +76,29 @@ export function InstallTab({ site }: { site: Site }) {
             </li>
           ))}
         </ol>
-        {rotate.isSuccess && <Alert tone="success">New install key generated.</Alert>}
+        {rotate.isSuccess && <Alert tone="success">{t('New install key generated.')}</Alert>}
       </Card>
       <div className="space-y-6">
         <AgentDownloadCard />
         <Card className="p-5">
-          <h3 className="font-medium text-black">Rotate install key</h3>
+          <h3 className="font-medium text-black">{t('Rotate install key')}</h3>
           <p className="mt-1 text-sm text-neutral-500">
-            Use this if the key was shared with the wrong person. The old key stops working for new
-            installs. Agents that are already registered keep working.
+            {t(
+              'Use this if the key was shared with the wrong person. The old key stops working for new installs. Agents that are already registered keep working.',
+            )}
           </p>
           <Button variant="secondary" className="mt-3" onClick={() => setConfirm(true)}>
-            Rotate key
+            {t('Rotate key')}
           </Button>
         </Card>
       </div>
       <ConfirmModal
         open={confirm}
-        title="Rotate install key"
-        message="Generate a new install key? The current key will stop working for new agent installs."
-        confirmLabel="Rotate key"
+        title={t('Rotate install key')}
+        message={t(
+          'Generate a new install key? The current key will stop working for new agent installs.',
+        )}
+        confirmLabel={t('Rotate key')}
         busy={rotate.isPending}
         error={rotate.isError ? errorMessage(rotate.error) : null}
         onConfirm={() => rotate.mutate()}

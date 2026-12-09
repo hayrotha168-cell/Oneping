@@ -22,6 +22,7 @@ import {
   staggerStyle,
   trackGlow,
 } from '../components/ui';
+import { t } from '../lib/i18n';
 
 export function OverviewPage() {
   const overview = useQuery({
@@ -32,35 +33,35 @@ export function OverviewPage() {
   const [creating, setCreating] = useState(false);
   const sites = overview.data?.sites ?? [];
   const totals = sites.reduce(
-    (t, s) => ({
-      online: t.online + (s.site_status === 'online' ? 1 : 0),
-      offline: t.offline + (s.site_status === 'offline' ? 1 : 0),
-      down: t.down + s.devices_down,
+    (acc, s) => ({
+      online: acc.online + (s.site_status === 'online' ? 1 : 0),
+      offline: acc.offline + (s.site_status === 'offline' ? 1 : 0),
+      down: acc.down + s.devices_down,
     }),
     { online: 0, offline: 0, down: 0 },
   );
 
   return (
     <>
-      <PageHeader title="Network overview" eyebrow="Live · refreshes every 15 s">
-        <Button onClick={() => setCreating(true)}>+ New site</Button>
+      <PageHeader title={t('Network overview')} eyebrow={t('Live · refreshes every 15 s')}>
+        <Button onClick={() => setCreating(true)}>{t('+ New site')}</Button>
       </PageHeader>
 
       {overview.isError && <Alert>{errorMessage(overview.error)}</Alert>}
-      {overview.isPending && <LoadingBar label="Connecting" />}
+      {overview.isPending && <LoadingBar label={t('Connecting')} />}
 
       {sites.length > 0 && (
         <div className="mb-8 grid grid-cols-2 overflow-hidden rounded-xl border border-black/10 bg-black/10 sm:grid-cols-4 [&>*]:bg-neutral-50">
-          <Metric label="Sites" value={sites.length} i={0} />
-          <Metric label="Online" value={totals.online} i={1} tone="up" />
+          <Metric label={t('Sites')} value={sites.length} i={0} />
+          <Metric label={t('Online')} value={totals.online} i={1} tone="up" />
           <Metric
-            label="Offline"
+            label={t('Offline')}
             value={totals.offline}
             i={2}
             tone={totals.offline ? 'down' : undefined}
           />
           <Metric
-            label="Devices down"
+            label={t('Devices down')}
             value={totals.down}
             i={3}
             tone={totals.down ? 'down' : undefined}
@@ -70,13 +71,15 @@ export function OverviewPage() {
 
       {overview.isSuccess && sites.length === 0 && (
         <Card glow className="p-10 text-center">
-          <Label>No sites</Label>
-          <p className="mt-2 text-lg text-black">Nothing is being monitored yet.</p>
+          <Label>{t('No sites')}</Label>
+          <p className="mt-2 text-lg text-black">{t('Nothing is being monitored yet.')}</p>
           <p className="mt-1 text-sm text-neutral-500">
-            Create a site, add its devices, then install the agent with the site's install key.
+            {t(
+              "Create a site, add its devices, then install the agent with the site's install key.",
+            )}
           </p>
           <Button className="mt-5" onClick={() => setCreating(true)}>
-            Create the first site
+            {t('Create the first site')}
           </Button>
         </Card>
       )}
@@ -106,8 +109,8 @@ function useCountUp(target: number, ms = 700): number {
     const start = performance.now();
     const origin = from.current;
     let raf = 0;
-    const step = (t: number) => {
-      const p = Math.min(1, (t - start) / ms);
+    const step = (time: number) => {
+      const p = Math.min(1, (time - start) / ms);
       const eased = 1 - (1 - p) ** 3;
       setValue(Math.round(origin + (target - origin) * eased));
       if (p < 1) raf = requestAnimationFrame(step);
@@ -171,13 +174,13 @@ function SiteCard({ site, i }: { site: OverviewSite; i: number }) {
       </div>
 
       <dl className="mt-5 grid grid-cols-3 gap-px overflow-hidden rounded-lg border border-black/10 bg-black/10 text-center [&>*]:bg-white">
-        <Stat label="Up" value={site.devices_up} tone="text-emerald-600" />
+        <Stat label={t('Up')} value={site.devices_up} tone="text-emerald-600" />
         <Stat
-          label="Down"
+          label={t('Down')}
           value={site.devices_down}
           tone={site.devices_down ? 'text-red-600' : 'text-black'}
         />
-        <Stat label="Unknown" value={site.devices_unknown} tone="text-neutral-500" />
+        <Stat label={t('Unknown')} value={site.devices_unknown} tone="text-neutral-500" />
       </dl>
 
       {/* device health bar */}
@@ -194,10 +197,10 @@ function SiteCard({ site, i }: { site: OverviewSite; i: number }) {
 
       <div className="mt-4 flex items-center justify-between font-mono text-[11px] text-neutral-500">
         <span title={site.last_heartbeat_at ? formatLocalTime(site.last_heartbeat_at) : undefined}>
-          HB {timeAgo(site.last_heartbeat_at)}
+          {t('HB')} {timeAgo(site.last_heartbeat_at)}
         </span>
         <span className="text-neutral-400 transition-all duration-300 group-hover:translate-x-1 group-hover:text-black">
-          OPEN →
+          {t('OPEN →')}
         </span>
       </div>
     </Link>
@@ -250,16 +253,16 @@ export function CreateSiteModal({ open, onClose }: { open: boolean; onClose: () 
   return (
     <Modal
       open={open}
-      title="New site"
+      title={t('New site')}
       wide
       onClose={onClose}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
-            Cancel
+            {t('Cancel')}
           </Button>
           <Button type="submit" form="create-site" disabled={create.isPending || !name.trim()}>
-            {create.isPending ? 'Creating…' : 'Create site'}
+            {create.isPending ? t('Creating…') : t('Create site')}
           </Button>
         </>
       }
@@ -272,8 +275,8 @@ export function CreateSiteModal({ open, onClose }: { open: boolean; onClose: () 
         }}
       >
         <Field
-          label="Site name"
-          hint="Ping interval, timeout, threshold and Telegram can be set afterwards."
+          label={t('Site name')}
+          hint={t('Ping interval, timeout, threshold and Telegram can be set afterwards.')}
         >
           {(id) => (
             <Input
@@ -286,7 +289,7 @@ export function CreateSiteModal({ open, onClose }: { open: boolean; onClose: () 
           )}
         </Field>
         <div className="mt-4 space-y-1.5">
-          <Label>Logo</Label>
+          <Label>{t('Logo')}</Label>
           <LogoPicker
             preview={logo?.url ?? null}
             name={name}
@@ -303,19 +306,21 @@ export function CreateSiteModal({ open, onClose }: { open: boolean; onClose: () 
               className="mt-0.5 h-4 w-4 rounded border-black/10"
             />
             <span>
-              Add the default devices ({defaults.data?.map((d) => d.name).join(', ')}).{' '}
+              {t('Add the default devices ({names}).', {
+                names: defaults.data?.map((d) => d.name).join(', ') ?? '',
+              })}{' '}
               <Link
                 to="/company"
                 className="text-black underline decoration-black/30"
                 onClick={onClose}
               >
-                Edit list
+                {t('Edit list')}
               </Link>
             </span>
           </label>
         )}
         <div className="mt-4 space-y-1.5">
-          <Label>Location</Label>
+          <Label>{t('Location')}</Label>
           <LocationPicker value={location} onChange={setLocation} />
         </div>
       </form>
@@ -338,9 +343,9 @@ function MapCard({ sites }: { sites: OverviewSite[] }) {
   return (
     <div>
       <div className="mb-2 flex items-center justify-between">
-        <Label>Map</Label>
+        <Label>{t('Map')}</Label>
         <Button variant="secondary" onClick={toggle} aria-expanded={!hidden}>
-          {hidden ? 'Show map' : 'Hide map'}
+          {hidden ? t('Show map') : t('Hide map')}
         </Button>
       </div>
       {!hidden && <SitesMap sites={sites} />}

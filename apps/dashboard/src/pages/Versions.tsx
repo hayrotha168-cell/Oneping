@@ -20,6 +20,7 @@ import {
   cx,
   staggerStyle,
 } from '../components/ui';
+import { t } from '../lib/i18n';
 
 const VERSIONS_KEY = ['agent-versions'];
 
@@ -74,10 +75,10 @@ export function VersionsPage() {
 
   return (
     <>
-      <PageHeader title="Agent versions" eyebrow="Version manager">
+      <PageHeader title={t('Agent versions')} eyebrow={t('Version manager')}>
         {isOwner && notForced.length > 0 && (
           <Button variant="secondary" onClick={() => setForcing(notForced)}>
-            Force update all ({notForced.length})
+            {t('Force update all ({n})', { n: notForced.length })}
           </Button>
         )}
         {isOwner && outdated.length > 0 && (
@@ -85,33 +86,38 @@ export function VersionsPage() {
             disabled={approve.isPending}
             onClick={() => approve.mutate({ ids: outdated.map((s) => s.id), force: false })}
           >
-            Update all ({outdated.length})
+            {t('Update all ({n})', { n: outdated.length })}
           </Button>
         )}
       </PageHeader>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[300px_1fr]">
         <Card glow className="h-fit p-5">
-          <Label>Latest release</Label>
+          <Label>{t('Latest release')}</Label>
           {latest ? (
             <>
               <div className="mt-2 font-mono text-3xl font-semibold text-black">
                 v{latest.version}
               </div>
               <div className="mt-1 text-xs text-neutral-500">
-                Built {formatLocalTime(latest.built_at)} · {(latest.size / 1_048_576).toFixed(1)} MB
+                {t('Built')} {formatLocalTime(latest.built_at)} ·{' '}
+                {(latest.size / 1_048_576).toFixed(1)} MB
               </div>
               {latest.notes && (
                 <p className="mt-4 text-sm whitespace-pre-line text-neutral-700">{latest.notes}</p>
               )}
             </>
           ) : (
-            <p className="mt-2 text-sm text-neutral-500">No installer has been published yet.</p>
+            <p className="mt-2 text-sm text-neutral-500">
+              {t('No installer has been published yet.')}
+            </p>
           )}
           <p className="mt-5 border-t border-black/10 pt-4 text-xs text-neutral-500">
             {isOwner
-              ? 'Update: the PC shows a popup and installs when someone there clicks Install now. Force update: the agent installs on its own within about a minute and restarts (agent 0.1.5 or newer).'
-              : 'Only company owners can approve updates.'}
+              ? t(
+                  'Update: the PC shows a popup and installs when someone there clicks Install now. Force update: the agent installs on its own within about a minute and restarts (agent 0.1.5 or newer).',
+                )
+              : t('Only company owners can approve updates.')}
           </p>
         </Card>
 
@@ -121,18 +127,18 @@ export function VersionsPage() {
             <table className="w-full">
               <thead className="border-b border-black/10">
                 <tr>
-                  <Th>Site</Th>
-                  <Th>PC</Th>
-                  <Th>Version</Th>
-                  <Th>Update</Th>
-                  {isOwner && <Th className="text-right">Action</Th>}
+                  <Th>{t('Site')}</Th>
+                  <Th>{t('PC')}</Th>
+                  <Th>{t('Version')}</Th>
+                  <Th>{t('Update')}</Th>
+                  {isOwner && <Th className="text-right">{t('Action')}</Th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-black/5">
                 {sites.length === 0 && (
                   <tr>
                     <Td colSpan={5} className="py-8 text-center text-neutral-500">
-                      No sites yet.
+                      {t('No sites yet.')}
                     </Td>
                   </tr>
                 )}
@@ -154,7 +160,7 @@ export function VersionsPage() {
                       <Td>
                         <div className="font-mono text-xs">{s.hostname ?? '—'}</div>
                         <div className="text-xs text-neutral-500">
-                          seen {timeAgo(s.last_heartbeat_at)}
+                          {t('seen')} {timeAgo(s.last_heartbeat_at)}
                         </div>
                       </Td>
                       <Td className="font-mono">{s.agent_version ? `v${s.agent_version}` : '—'}</Td>
@@ -169,7 +175,7 @@ export function VersionsPage() {
                             state === 'unknown' && 'text-neutral-400',
                           )}
                         >
-                          {STATE_LABEL[state]}
+                          {t(STATE_LABEL[state])}
                           {(state === 'approved' || state === 'forced') &&
                             latest &&
                             ` · v${latest.version}`}
@@ -178,8 +184,10 @@ export function VersionsPage() {
                           s.agent_version &&
                           compareVersions(s.agent_version, FORCE_UPDATE_MIN_AGENT_VERSION) < 0 && (
                             <div className="mt-1 text-xs text-amber-700">
-                              v{s.agent_version} cannot install on its own: the PC still shows the
-                              popup once.
+                              {t(
+                                'v{version} cannot install on its own: the PC still shows the popup once.',
+                                { version: s.agent_version },
+                              )}
                             </div>
                           )}
                       </Td>
@@ -192,12 +200,12 @@ export function VersionsPage() {
                                 disabled={approve.isPending}
                                 onClick={() => approve.mutate({ ids: [s.id], force: false })}
                               >
-                                Update
+                                {t('Update')}
                               </Button>
                             )}
                             {(state === 'outdated' || state === 'approved') && (
                               <Button variant="ghost" onClick={() => setForcing([s])}>
-                                Force update
+                                {t('Force update')}
                               </Button>
                             )}
                             {(state === 'approved' || state === 'forced') && (
@@ -206,7 +214,7 @@ export function VersionsPage() {
                                 disabled={cancel.isPending}
                                 onClick={() => cancel.mutate(s.id)}
                               >
-                                Cancel
+                                {t('Cancel')}
                               </Button>
                             )}
                           </div>
@@ -222,13 +230,22 @@ export function VersionsPage() {
       </div>
       <ConfirmModal
         open={forcing !== null}
-        title="Force update now?"
+        title={t('Force update now?')}
         message={
           forcing && latest
-            ? `${forcing.length === 1 ? forcing[0]?.name : `${forcing.length} sites`}: the agent installs v${latest.version} on its own within about a minute and restarts. Monitoring pauses for about a minute.`
+            ? t(
+                '{who}: the agent installs v{version} on its own within about a minute and restarts. Monitoring pauses for about a minute.',
+                {
+                  who:
+                    forcing.length === 1
+                      ? (forcing[0]?.name ?? '')
+                      : t('{n} sites', { n: forcing.length }),
+                  version: latest.version,
+                },
+              )
             : ''
         }
-        confirmLabel="Force update"
+        confirmLabel={t('Force update')}
         busy={approve.isPending}
         error={approve.isError ? errorMessage(approve.error) : null}
         onConfirm={() => forcing && approve.mutate({ ids: forcing.map((s) => s.id), force: true })}

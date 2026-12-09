@@ -9,6 +9,7 @@ import {
 import type { DefaultDevice, DeviceTypeInfo } from '@netwatch/shared';
 import { api, errorMessage } from '../lib/api';
 import { Alert, Button, Card, Input, Select, Td, Th } from './ui';
+import { t } from '../lib/i18n';
 
 export const DEVICE_TYPES_KEY = ['device-types'];
 export const DEFAULT_DEVICES_KEY = ['default-devices'];
@@ -65,17 +66,17 @@ export function DeviceTypesCard({ isOwner }: { isOwner: boolean }) {
   return (
     <Card className="p-5">
       <CardTitle
-        title="Device types"
+        title={t('Device types')}
         hint={
           isOwner
-            ? 'Used when adding devices. Renaming updates every device of that type.'
-            : 'Only owners can change the list.'
+            ? t('Used when adding devices. Renaming updates every device of that type.')
+            : t('Only owners can change the list.')
         }
       />
       <ul className="divide-y divide-black/5 rounded-lg border border-black/10 bg-white">
-        {(types.data ?? []).map((t) => (
-          <li key={t.name} className="flex items-center gap-2 px-3 py-2 text-sm">
-            {editing?.from === t.name ? (
+        {(types.data ?? []).map((dt) => (
+          <li key={dt.name} className="flex items-center gap-2 px-3 py-2 text-sm">
+            {editing?.from === dt.name ? (
               <form
                 className="flex flex-1 gap-2"
                 onSubmit={(e) => {
@@ -87,48 +88,50 @@ export function DeviceTypesCard({ isOwner }: { isOwner: boolean }) {
                   autoFocus
                   value={editing.to}
                   maxLength={40}
-                  aria-label={`New name for ${t.name}`}
+                  aria-label={t('New name for {name}', { name: dt.name })}
                   onChange={(e) => setEditing({ ...editing, to: e.target.value })}
                   onKeyDown={(e) => e.key === 'Escape' && setEditing(null)}
                 />
                 <Button type="submit" disabled={rename.isPending || !editing.to.trim()}>
-                  Save
+                  {t('Save')}
                 </Button>
                 <Button variant="ghost" onClick={() => setEditing(null)}>
-                  Cancel
+                  {t('Cancel')}
                 </Button>
               </form>
             ) : (
               <>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium text-black">{t.name}</span>
+                  <span className="block truncate font-medium text-black">{dt.name}</span>
                   <span
                     className="block font-mono text-[11px] text-neutral-500"
-                    title="Devices at all sites plus default devices"
+                    title={t('Devices at all sites plus default devices')}
                   >
-                    {t.device_count} {t.device_count === 1 ? 'device' : 'devices'}
+                    {dt.device_count === 1
+                      ? t('1 device')
+                      : t('{n} devices', { n: dt.device_count })}
                   </span>
                 </span>
                 {isOwner && (
                   <>
                     <Button
                       variant="ghost"
-                      onClick={() => setEditing({ from: t.name, to: t.name })}
+                      onClick={() => setEditing({ from: dt.name, to: dt.name })}
                     >
-                      Rename
+                      {t('Rename')}
                     </Button>
                     <Button
                       variant="ghost"
                       className="text-red-600"
-                      disabled={t.device_count > 0 || remove.isPending}
+                      disabled={dt.device_count > 0 || remove.isPending}
                       title={
-                        t.device_count > 0
-                          ? 'In use: change those devices to another type first'
+                        dt.device_count > 0
+                          ? t('In use: change those devices to another type first')
                           : undefined
                       }
-                      onClick={() => remove.mutate(t.name)}
+                      onClick={() => remove.mutate(dt.name)}
                     >
-                      Remove
+                      {t('Remove')}
                     </Button>
                   </>
                 )}
@@ -148,12 +151,12 @@ export function DeviceTypesCard({ isOwner }: { isOwner: boolean }) {
           <Input
             value={adding}
             maxLength={40}
-            placeholder="New type, e.g. UPS or Printer"
-            aria-label="New device type"
+            placeholder={t('New type, e.g. UPS or Printer')}
+            aria-label={t('New device type')}
             onChange={(e) => setAdding(e.target.value)}
           />
           <Button type="submit" variant="secondary" disabled={add.isPending || !adding.trim()}>
-            Add type
+            {t('Add type')}
           </Button>
         </form>
       )}
@@ -200,7 +203,7 @@ export function DefaultDevicesCard({ isOwner }: { isOwner: boolean }) {
   });
 
   const list = rows ?? savedRows;
-  const typeNames = (types.data ?? []).map((t) => t.name);
+  const typeNames = (types.data ?? []).map((dt) => dt.name);
   const dirty =
     saved.data !== undefined &&
     JSON.stringify(list.map(({ name, ip, type }) => [name, ip, type])) !==
@@ -219,9 +222,13 @@ export function DefaultDevicesCard({ isOwner }: { isOwner: boolean }) {
       if (!parsed.success) {
         const field = String(parsed.error.issues[0]?.path[0] ?? 'name');
         errs[r.key] =
-          field === 'ip' ? HOST_MESSAGE : field === 'name' ? 'Enter a name' : 'Pick a type';
+          field === 'ip'
+            ? t(HOST_MESSAGE)
+            : field === 'name'
+              ? t('Enter a name')
+              : t('Pick a type');
       } else if (seen.has(parsed.data.ip)) {
-        errs[r.key] = 'This address is already in the list';
+        errs[r.key] = t('This address is already in the list');
       } else {
         seen.add(parsed.data.ip);
       }
@@ -233,16 +240,19 @@ export function DefaultDevicesCard({ isOwner }: { isOwner: boolean }) {
   return (
     <Card className="p-5">
       <CardTitle
-        title="Default devices for new sites"
-        hint={`Every new site starts with these devices; change them per site afterwards. "${GATEWAY_ADDRESS}" pings the agent PC's own default gateway (agent 0.1.4+).`}
+        title={t('Default devices for new sites')}
+        hint={t(
+          'Every new site starts with these devices; change them per site afterwards. "{gateway}" pings the agent PC\'s own default gateway (agent 0.1.4+).',
+          { gateway: GATEWAY_ADDRESS },
+        )}
       />
       <div className="overflow-x-auto rounded-lg border border-black/10 bg-white">
         <table className="min-w-full divide-y divide-black/10">
           <thead className="bg-black/[0.02]">
             <tr>
-              <Th>Name</Th>
-              <Th>IP address or domain</Th>
-              <Th>Type</Th>
+              <Th>{t('Name')}</Th>
+              <Th>{t('IP address or domain')}</Th>
+              <Th>{t('Type')}</Th>
               {isOwner && <Th />}
             </tr>
           </thead>
@@ -250,7 +260,7 @@ export function DefaultDevicesCard({ isOwner }: { isOwner: boolean }) {
             {list.length === 0 && (
               <tr>
                 <Td colSpan={4} className="py-6 text-center text-neutral-500">
-                  New sites start empty.
+                  {t('New sites start empty.')}
                 </Td>
               </tr>
             )}
@@ -261,7 +271,7 @@ export function DefaultDevicesCard({ isOwner }: { isOwner: boolean }) {
                     <Input
                       value={r.name}
                       maxLength={120}
-                      aria-label="Device name"
+                      aria-label={t('Device name')}
                       onChange={(e) => update(r.key, { name: e.target.value })}
                     />
                   ) : (
@@ -276,7 +286,7 @@ export function DefaultDevicesCard({ isOwner }: { isOwner: boolean }) {
                       className="font-mono"
                       spellCheck={false}
                       autoCapitalize="none"
-                      aria-label="IP address or domain"
+                      aria-label={t('IP address or domain')}
                       onChange={(e) => update(r.key, { ip: e.target.value })}
                     />
                   ) : (
@@ -287,12 +297,12 @@ export function DefaultDevicesCard({ isOwner }: { isOwner: boolean }) {
                   {isOwner ? (
                     <Select
                       value={r.type}
-                      aria-label="Device type"
+                      aria-label={t('Device type')}
                       onChange={(e) => update(r.key, { type: e.target.value })}
                     >
-                      {[...new Set([...typeNames, r.type])].map((t) => (
-                        <option key={t} value={t}>
-                          {t}
+                      {[...new Set([...typeNames, r.type])].map((name) => (
+                        <option key={name} value={name}>
+                          {name}
                         </option>
                       ))}
                     </Select>
@@ -310,7 +320,7 @@ export function DefaultDevicesCard({ isOwner }: { isOwner: boolean }) {
                         setRows(list.filter((x) => x.key !== r.key));
                       }}
                     >
-                      Remove
+                      {t('Remove')}
                     </Button>
                   </Td>
                 )}
@@ -329,7 +339,7 @@ export function DefaultDevicesCard({ isOwner }: { isOwner: boolean }) {
               setRows([...list, toRow({ name: '', ip: '', type: typeNames[0] ?? 'Other' })]);
             }}
           >
-            + Add device
+            {t('+ Add device')}
           </Button>
           <span className="flex-1" />
           {dirty && (
@@ -340,17 +350,19 @@ export function DefaultDevicesCard({ isOwner }: { isOwner: boolean }) {
                 setRows(null);
               }}
             >
-              Undo changes
+              {t('Undo changes')}
             </Button>
           )}
           <Button disabled={!dirty || save.isPending} onClick={submit}>
-            {save.isPending ? 'Saving…' : 'Save default devices'}
+            {save.isPending ? t('Saving…') : t('Save default devices')}
           </Button>
         </div>
       )}
       <div className="mt-3 space-y-2">
         {save.isError && <Alert>{errorMessage(save.error)}</Alert>}
-        {done && !dirty && <Alert tone="success">Saved. New sites start with this list.</Alert>}
+        {done && !dirty && (
+          <Alert tone="success">{t('Saved. New sites start with this list.')}</Alert>
+        )}
       </div>
     </Card>
   );

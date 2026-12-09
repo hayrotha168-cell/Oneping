@@ -1,5 +1,7 @@
 import { DISPLAY_TIME_ZONE, formatDuration, formatLocalTime } from '@netwatch/shared';
 
+import { t } from './i18n';
+
 export { formatDuration, formatLocalTime };
 
 const dayFmt = new Intl.DateTimeFormat('en-CA', {
@@ -15,9 +17,9 @@ export function localDay(days = 0): string {
 }
 
 export function timeAgo(unixMs: number | null, now = Date.now()): string {
-  if (unixMs == null) return 'never';
+  if (unixMs == null) return t('never');
   const s = Math.max(0, Math.round((now - unixMs) / 1000));
-  if (s < 10) return 'just now';
-  if (s < 60) return `${s}s ago`;
-  return `${formatDuration(s)} ago`;
+  if (s < 10) return t('just now');
+  if (s < 60) return t('{s}s ago', { s });
+  return t('{d} ago', { d: formatDuration(s) });
 }

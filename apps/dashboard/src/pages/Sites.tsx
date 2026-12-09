@@ -22,6 +22,7 @@ import {
   staggerStyle,
 } from '../components/ui';
 import { CreateSiteModal } from './Overview';
+import { t } from '../lib/i18n';
 
 const STATUS_LABEL: Record<SiteStatus, string> = {
   online: 'Online',
@@ -63,8 +64,11 @@ export function SitesPage() {
 
   return (
     <>
-      <PageHeader title="Sites" eyebrow={`${all.length} ${all.length === 1 ? 'site' : 'sites'}`}>
-        <Button onClick={() => setCreating(true)}>+ New site</Button>
+      <PageHeader
+        title={t('Sites')}
+        eyebrow={all.length === 1 ? t('1 site') : t('{n} sites', { n: all.length })}
+      >
+        <Button onClick={() => setCreating(true)}>{t('+ New site')}</Button>
       </PageHeader>
 
       {overview.isError && <Alert>{errorMessage(overview.error)}</Alert>}
@@ -76,21 +80,21 @@ export function SitesPage() {
             <div className="w-full sm:w-72">
               <Input
                 value={q}
-                placeholder="Search sites"
-                aria-label="Search sites"
+                placeholder={t('Search sites')}
+                aria-label={t('Search sites')}
                 onChange={(e) => setParam('q', e.target.value)}
               />
             </div>
             <div className="w-44">
               <Select
                 value={status}
-                aria-label="Status"
+                aria-label={t('Status')}
                 onChange={(e) => setParam('status', e.target.value)}
               >
-                <option value="">All statuses</option>
+                <option value="">{t('All statuses')}</option>
                 {SITE_STATUSES.map((s) => (
                   <option key={s} value={s}>
-                    {STATUS_LABEL[s]}
+                    {t(STATUS_LABEL[s])}
                   </option>
                 ))}
               </Select>
@@ -100,7 +104,7 @@ export function SitesPage() {
           <div className="space-y-2 md:hidden">
             {sites.length === 0 && (
               <Card className="px-4 py-8 text-center text-sm text-neutral-500">
-                {all.length === 0 ? 'No sites yet.' : 'No sites match these filters.'}
+                {all.length === 0 ? t('No sites yet.') : t('No sites match these filters.')}
               </Card>
             )}
             {sites.map((s, i) => (
@@ -111,14 +115,14 @@ export function SitesPage() {
             <table className="w-full">
               <thead className="border-b border-black/10">
                 <tr>
-                  <Th>Site</Th>
-                  <Th>Status</Th>
-                  <Th className="text-right">Up</Th>
-                  <Th className="text-right">Down</Th>
-                  <Th className="text-right">Unknown</Th>
-                  <Th>Last heartbeat</Th>
-                  <Th>Agent</Th>
-                  <Th>Location</Th>
+                  <Th>{t('Site')}</Th>
+                  <Th>{t('Status')}</Th>
+                  <Th className="text-right">{t('Up')}</Th>
+                  <Th className="text-right">{t('Down')}</Th>
+                  <Th className="text-right">{t('Unknown')}</Th>
+                  <Th>{t('Last heartbeat')}</Th>
+                  <Th>{t('Agent')}</Th>
+                  <Th>{t('Location')}</Th>
                   <Th />
                 </tr>
               </thead>
@@ -128,17 +132,17 @@ export function SitesPage() {
                     <Td colSpan={9} className="py-10 text-center text-neutral-500">
                       {all.length === 0 ? (
                         <>
-                          No sites yet.{' '}
+                          {t('No sites yet.')}{' '}
                           <button
                             type="button"
                             className="font-medium text-black underline"
                             onClick={() => setCreating(true)}
                           >
-                            Create the first site
+                            {t('Create the first site')}
                           </button>
                         </>
                       ) : (
-                        'No sites match these filters.'
+                        t('No sites match these filters.')
                       )}
                     </Td>
                   </tr>
@@ -181,21 +185,25 @@ function SiteCard({ site: s, i, onOpen }: { site: OverviewSite; i: number; onOpe
         <div className="mt-3 grid grid-cols-3 gap-2 border-t border-black/5 pt-3 text-center font-mono">
           <div>
             <div className="text-lg text-emerald-700">{s.devices_up}</div>
-            <div className="text-[10px] tracking-wider text-neutral-500 uppercase">Up</div>
+            <div className="text-[10px] tracking-wider text-neutral-500 uppercase">{t('Up')}</div>
           </div>
           <div>
             <div className={cx('text-lg', s.devices_down ? 'text-red-600' : 'text-black')}>
               {s.devices_down}
             </div>
-            <div className="text-[10px] tracking-wider text-neutral-500 uppercase">Down</div>
+            <div className="text-[10px] tracking-wider text-neutral-500 uppercase">{t('Down')}</div>
           </div>
           <div>
             <div className="text-lg text-neutral-500">{s.devices_unknown}</div>
-            <div className="text-[10px] tracking-wider text-neutral-500 uppercase">Unknown</div>
+            <div className="text-[10px] tracking-wider text-neutral-500 uppercase">
+              {t('Unknown')}
+            </div>
           </div>
         </div>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-neutral-500">
-          <span className="font-mono">Heartbeat {timeAgo(s.last_heartbeat_at)}</span>
+          <span className="font-mono">
+            {t('Heartbeat')} {timeAgo(s.last_heartbeat_at)}
+          </span>
           <AgentVersionTag siteId={s.id} compact />
         </div>
       </Card>
@@ -256,7 +264,7 @@ function SiteRow({ site: s, i, onOpen }: { site: OverviewSite; i: number; onOpen
           <span className="text-xs text-neutral-400">—</span>
         )}
       </Td>
-      <Td className="text-right font-mono text-xs text-neutral-500">OPEN →</Td>
+      <Td className="text-right font-mono text-xs text-neutral-500">{t('OPEN →')}</Td>
     </tr>
   );
 }

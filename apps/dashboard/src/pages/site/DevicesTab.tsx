@@ -28,6 +28,7 @@ import {
 import { useDeviceTypes } from '../../components/DeviceSettings';
 import { DeviceLog } from './DeviceLog';
 import { ScanDialog } from './ScanDialog';
+import { t } from '../../lib/i18n';
 
 export function useSiteInvalidation(siteId: string) {
   const qc = useQueryClient();
@@ -89,35 +90,39 @@ export function DevicesTab({ site }: { site: Site }) {
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         {selected.length > 0 ? (
           <div className="flex items-center gap-2 text-sm">
-            <span className="font-medium text-black">{selected.length} selected</span>
+            <span className="font-medium text-black">
+              {t('{n} selected', { n: selected.length })}
+            </span>
             <Button variant="ghost" onClick={() => setChecked(new Set())}>
-              Clear
+              {t('Clear')}
             </Button>
             <Button
               variant="secondary"
               className="border-red-600/40 text-red-600 hover:border-red-600 hover:bg-red-50"
               onClick={() => setBulkDeleting(true)}
             >
-              Delete {selected.length} {selected.length === 1 ? 'device' : 'devices'}
+              {selected.length === 1
+                ? t('Delete 1 device')
+                : t('Delete {n} devices', { n: selected.length })}
             </Button>
           </div>
         ) : (
           <p className="text-sm text-neutral-500">
-            {list.length} devices. Changes reach the agent within 60 seconds.
+            {t('{n} devices. Changes reach the agent within 60 seconds.', { n: list.length })}
           </p>
         )}
         <div className="flex gap-2">
           <Button variant="secondary" onClick={() => setScanning(true)}>
-            Scan network
+            {t('Scan network')}
           </Button>
-          <Button onClick={() => setEditing('new')}>+ Add device</Button>
+          <Button onClick={() => setEditing('new')}>{t('+ Add device')}</Button>
         </div>
       </div>
       {devices.isError && <Alert>{errorMessage(devices.error)}</Alert>}
       <div className="space-y-2 md:hidden">
         {list.length > 1 && (
           <label className="flex items-center justify-end gap-2 text-xs text-neutral-500">
-            Sort
+            {t('Sort')}
             <select
               value={`${sort.key}:${sort.dir}`}
               onChange={(e) => {
@@ -128,7 +133,7 @@ export function DevicesTab({ site }: { site: Site }) {
             >
               {SORT_OPTIONS.map(([key, dir, label]) => (
                 <option key={`${key}:${dir}`} value={`${key}:${dir}`}>
-                  {label}
+                  {t(label)}
                 </option>
               ))}
             </select>
@@ -145,7 +150,7 @@ export function DevicesTab({ site }: { site: Site }) {
           >
             <input
               type="checkbox"
-              aria-label={`Select ${d.name}`}
+              aria-label={t('Select {name}', { name: d.name })}
               checked={checked.has(d.id)}
               onChange={() => toggle(d.id)}
               className="mt-1 h-5 w-5 shrink-0 cursor-pointer accent-black"
@@ -165,26 +170,28 @@ export function DevicesTab({ site }: { site: Site }) {
                 <span className="font-mono">
                   {d.latency_ms != null ? `${d.latency_ms} ms` : '—'}
                 </span>
-                <span>seen {timeAgo(d.last_seen_at)}</span>
+                <span>
+                  {t('seen')} {timeAgo(d.last_seen_at)}
+                </span>
               </div>
             </button>
             <div className="flex shrink-0 flex-col items-end">
               <Button variant="ghost" className="px-2 py-1" onClick={() => setEditing(d)}>
-                Edit
+                {t('Edit')}
               </Button>
               <Button
                 variant="ghost"
                 className="px-2 py-1 text-red-600"
                 onClick={() => setDeleting(d)}
               >
-                Delete
+                {t('Delete')}
               </Button>
             </div>
           </Card>
         ))}
         {devices.isSuccess && list.length === 0 && (
           <Card className="px-4 py-8 text-center text-sm text-neutral-500">
-            No devices yet. Add the routers, switches, NVRs and cameras to monitor.
+            {t('No devices yet. Add the routers, switches, NVRs and cameras to monitor.')}
           </Card>
         )}
       </div>
@@ -195,7 +202,7 @@ export function DevicesTab({ site }: { site: Site }) {
               <Th className="w-8">
                 <input
                   type="checkbox"
-                  aria-label="Select all devices"
+                  aria-label={t('Select all devices')}
                   checked={allChecked}
                   ref={(el) => {
                     if (el) el.indeterminate = selected.length > 0 && !allChecked;
@@ -209,19 +216,19 @@ export function DevicesTab({ site }: { site: Site }) {
               </Th>
               <Th className="w-8" />
               <SortTh col="name" sort={sort} onSort={changeSort}>
-                Name
+                {t('Name')}
               </SortTh>
               <SortTh col="ip" sort={sort} onSort={changeSort}>
-                Address
+                {t('Address')}
               </SortTh>
               <SortTh col="type" sort={sort} onSort={changeSort}>
-                Type
+                {t('Type')}
               </SortTh>
               <SortTh col="latency" sort={sort} onSort={changeSort} right>
-                Latency
+                {t('Latency')}
               </SortTh>
-              <Th>Last seen</Th>
-              <Th className="text-right">Actions</Th>
+              <Th>{t('Last seen')}</Th>
+              <Th className="text-right">{t('Actions')}</Th>
             </tr>
           </thead>
           <tbody className="divide-y divide-black/5">
@@ -230,7 +237,7 @@ export function DevicesTab({ site }: { site: Site }) {
                 key={d.id}
                 style={staggerStyle(i)}
                 onClick={() => setViewing(d)}
-                title="Show this device's log"
+                title={t("Show this device's log")}
                 className={cx(
                   'stagger cursor-pointer transition-colors hover:bg-black/[0.03]',
                   !d.enabled && 'opacity-50',
@@ -240,7 +247,7 @@ export function DevicesTab({ site }: { site: Site }) {
                 <Td>
                   <input
                     type="checkbox"
-                    aria-label={`Select ${d.name}`}
+                    aria-label={t('Select {name}', { name: d.name })}
                     checked={checked.has(d.id)}
                     onChange={() => toggle(d.id)}
                     onClick={(e) => e.stopPropagation()}
@@ -253,7 +260,9 @@ export function DevicesTab({ site }: { site: Site }) {
                 <Td className="font-medium text-black">
                   {d.name}
                   {!d.enabled && (
-                    <span className="ml-2 text-xs font-normal text-neutral-500">(disabled)</span>
+                    <span className="ml-2 text-xs font-normal text-neutral-500">
+                      ({t('disabled')})
+                    </span>
                   )}
                 </Td>
                 <Td className="font-mono text-xs text-neutral-800">{d.ip}</Td>
@@ -274,7 +283,7 @@ export function DevicesTab({ site }: { site: Site }) {
                       setViewing(d);
                     }}
                   >
-                    Log
+                    {t('Log')}
                   </Button>
                   <Button
                     variant="ghost"
@@ -283,7 +292,7 @@ export function DevicesTab({ site }: { site: Site }) {
                       setEditing(d);
                     }}
                   >
-                    Edit
+                    {t('Edit')}
                   </Button>
                   <Button
                     variant="ghost"
@@ -293,7 +302,7 @@ export function DevicesTab({ site }: { site: Site }) {
                       setDeleting(d);
                     }}
                   >
-                    Delete
+                    {t('Delete')}
                   </Button>
                 </Td>
               </tr>
@@ -301,7 +310,7 @@ export function DevicesTab({ site }: { site: Site }) {
             {devices.isSuccess && list.length === 0 && (
               <tr>
                 <Td colSpan={8} className="py-8 text-center text-neutral-500">
-                  No devices yet. Add the routers, switches, NVRs and cameras to monitor.
+                  {t('No devices yet. Add the routers, switches, NVRs and cameras to monitor.')}
                 </Td>
               </tr>
             )}
@@ -326,21 +335,25 @@ export function DevicesTab({ site }: { site: Site }) {
       )}
       <ConfirmModal
         open={bulkDeleting}
-        title={`Delete ${selected.length} ${selected.length === 1 ? 'device' : 'devices'}`}
+        title={
+          selected.length === 1
+            ? t('Delete 1 device')
+            : t('Delete {n} devices', { n: selected.length })
+        }
         message={
           <>
-            Delete{' '}
+            {t('Delete')}{' '}
             <strong>
               {selected
                 .slice(0, 5)
                 .map((d) => d.name)
                 .join(', ')}
-              {selected.length > 5 && ` and ${selected.length - 5} more`}
+              {selected.length > 5 && t(' and {n} more', { n: selected.length - 5 })}
             </strong>
-            ? The agent stops pinging them. Their past events stay in the log.
+            {t('? The agent stops pinging them. Their past events stay in the log.')}
           </>
         }
-        confirmLabel={`Delete ${selected.length}`}
+        confirmLabel={t('Delete {n}', { n: selected.length })}
         busy={removeMany.isPending}
         error={removeMany.isError ? errorMessage(removeMany.error) : null}
         onConfirm={() => removeMany.mutate(selected.map((d) => d.id))}
@@ -351,14 +364,14 @@ export function DevicesTab({ site }: { site: Site }) {
       />
       <ConfirmModal
         open={deleting !== null}
-        title="Delete device"
+        title={t('Delete device')}
         message={
           <>
-            Delete <strong>{deleting?.name}</strong> ({deleting?.ip})? The agent stops pinging it.
-            Its past events stay in the log.
+            {t('Delete')} <strong>{deleting?.name}</strong> ({deleting?.ip}){' '}
+            {t('? The agent stops pinging it. Its past events stay in the log.')}
           </>
         }
-        confirmLabel="Delete device"
+        confirmLabel={t('Delete device')}
         busy={remove.isPending}
         error={remove.isError ? errorMessage(remove.error) : null}
         onConfirm={() => deleting && remove.mutate(deleting)}
@@ -383,7 +396,7 @@ function DeviceModal({
   const [name, setName] = useState(device?.name ?? '');
   const [ip, setIp] = useState(device?.ip ?? '');
   const types = useDeviceTypes();
-  const typeNames = (types.data ?? []).map((t) => t.name);
+  const typeNames = (types.data ?? []).map((dt) => dt.name);
   const [chosenType, setType] = useState<string | null>(device?.type ?? null);
   // New devices default to the first type once the list has loaded.
   const type = chosenType ?? typeNames[0] ?? 'Other';
@@ -414,7 +427,7 @@ function DeviceModal({
       const errs: Record<string, string> = {};
       for (const issue of parsed.error.issues) {
         const key = String(issue.path[0] ?? '');
-        errs[key] ??= key === 'ip' ? HOST_MESSAGE : issue.message;
+        errs[key] ??= key === 'ip' ? t(HOST_MESSAGE) : issue.message;
       }
       setFieldErrors(errs);
       return;
@@ -426,35 +439,35 @@ function DeviceModal({
   return (
     <Modal
       open
-      title={device ? 'Edit device' : 'Add device'}
+      title={device ? t('Edit device') : t('Add device')}
       onClose={onClose}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
-            Cancel
+            {t('Cancel')}
           </Button>
           <Button type="submit" form="device-form" disabled={save.isPending}>
-            {save.isPending ? 'Saving…' : device ? 'Save' : 'Add device'}
+            {save.isPending ? t('Saving…') : device ? t('Save') : t('Add device')}
           </Button>
         </>
       }
     >
       <form id="device-form" className="space-y-4" onSubmit={submit} noValidate>
-        <Field label="Name" error={fieldErrors.name}>
+        <Field label={t('Name')} error={fieldErrors.name}>
           {(id) => (
             <Input
               id={id}
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Main router"
+              placeholder={t('Main router')}
               autoFocus
               maxLength={120}
             />
           )}
         </Field>
         <Field
-          label="IP address or domain"
-          hint="e.g. 192.168.1.1, google.com, or gateway (the agent PC's default gateway)"
+          label={t('IP address or domain')}
+          hint={t("e.g. 192.168.1.1, google.com, or gateway (the agent PC's default gateway)")}
           error={fieldErrors.ip}
         >
           {(id) => (
@@ -462,7 +475,7 @@ function DeviceModal({
               id={id}
               value={ip}
               onChange={(e) => setIp(e.target.value)}
-              placeholder="192.168.1.1 or google.com"
+              placeholder={t('192.168.1.1 or google.com')}
               className="font-mono"
               autoCapitalize="none"
               spellCheck={false}
@@ -470,12 +483,12 @@ function DeviceModal({
           )}
         </Field>
         <OldAgentNote siteId={siteId} address={ip} />
-        <Field label="Type">
+        <Field label={t('Type')}>
           {(id) => (
             <Select id={id} value={type} onChange={(e) => setType(e.target.value)}>
-              {[...new Set([...typeNames, type])].map((t) => (
-                <option key={t} value={t}>
-                  {t}
+              {[...new Set([...typeNames, type])].map((name) => (
+                <option key={name} value={name}>
+                  {name}
                 </option>
               ))}
             </Select>
@@ -488,7 +501,7 @@ function DeviceModal({
             onChange={(e) => setEnabled(e.target.checked)}
             className="h-4 w-4 rounded border-black/10"
           />
-          Monitor this device
+          {t('Monitor this device')}
         </label>
       </form>
       {save.isError && <Alert>{errorMessage(save.error)}</Alert>}
@@ -504,8 +517,10 @@ function OldAgentNote({ siteId, address }: { siteId: string; address: string }) 
   if (!isName || !agent || compareVersions(agent, HOSTNAME_MIN_AGENT_VERSION) >= 0) return null;
   return (
     <Alert tone="info">
-      This site's agent is version {agent}. Domain names need agent {HOSTNAME_MIN_AGENT_VERSION} or
-      newer; until the PC is updated (Versions page) this device will show as down.
+      {t(
+        "This site's agent is version {agent}. Domain names need agent {min} or newer; until the PC is updated (Versions page) this device will show as down.",
+        { agent, min: HOSTNAME_MIN_AGENT_VERSION },
+      )}
     </Alert>
   );
 }
@@ -547,7 +562,7 @@ function ipv4Number(ip: string): number | null {
   let n = 0;
   for (const p of parts) {
     const v = Number(p);
-    if (!/^d{1,3}$/.test(p) || v > 255) return null;
+    if (!/^\d{1,3}$/.test(p) || v > 255) return null;
     n = n * 256 + v;
   }
   return n;

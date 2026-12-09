@@ -5,6 +5,7 @@ import { useMe } from '../lib/auth';
 import { SignInOptions } from '../components/SignIn';
 import { Alert, Label, LoadingBar } from '../components/ui';
 import { AuthShell } from './Login';
+import { t } from '../lib/i18n';
 
 /**
  * /join/:token — shows the invite, stores it in a short-lived cookie (POST .../use), then offers
@@ -31,29 +32,32 @@ export function JoinPage() {
 
   return (
     <AuthShell command="auth --join">
-      {invite.isPending && <LoadingBar label="Checking invite" />}
+      {invite.isPending && <LoadingBar label={t('Checking invite')} />}
       {invite.isError && (
         <div className="space-y-4">
           <Alert>{errorMessage(invite.error)}</Alert>
           <Link to="/login" className="block text-center text-sm text-neutral-600 hover:text-black">
-            Go to sign in →
+            {t('Go to sign in →')}
           </Link>
         </div>
       )}
       {invite.data && (
         <>
-          <Label>Invitation</Label>
-          <h1 className="mt-1 text-lg font-semibold text-black">Join {invite.data.company_name}</h1>
+          <Label>{t('Invitation')}</Label>
+          <h1 className="mt-1 text-lg font-semibold text-black">
+            {t('Join {company}', { company: invite.data.company_name })}
+          </h1>
           <p className="mt-1 mb-5 text-sm text-neutral-500">
-            You will join as <span className="text-black">{invite.data.role}</span>. Sign in to
-            accept.
+            {t('You will join as {role}. Sign in to accept.', { role: t(invite.data.role) })}
           </p>
           {me.data ? (
             <Alert tone="info">
-              You are signed in as {me.data.name} ({me.data.company.name}). Log out first to accept
-              this invite with another account.{' '}
+              {t(
+                'You are signed in as {name} ({company}). Log out first to accept this invite with another account.',
+                { name: me.data.name, company: me.data.company.name },
+              )}{' '}
               <Link to="/" className="text-black underline">
-                Open the dashboard
+                {t('Open the dashboard')}
               </Link>
             </Alert>
           ) : (

@@ -213,6 +213,14 @@ starts from empty tables, and Telegram is stubbed with `mockTelegram()` (spies o
   `CACHE` in sw.js when its rules change. `InstallAppBanner` offers Install (Android) or the Add to Home Screen hint (iPhone).
   The Claude browser pane cannot register service workers; test in Chrome.
 
+### Language (English / Khmer)
+
+- Header (and sign-in pages) **ខ្មែរ / EN** switch, saved in localStorage `oneping.lang`. `src/lib/i18n.ts`: `t('English text', {vars})` looks the
+  text up in `src/lib/km.ts` (keyed by the English text, `{name}` placeholders); a missing entry shows English and warns
+  `[i18n] no Khmer` in the dev console. Switching re-mounts `<App>` (`Root` in main.tsx), so plain `t()` calls work anywhere.
+- New UI text: wrap it in `t()` and add the Khmer to `km.ts`. API error messages, user data and brand words stay as they are.
+- Khmer fonts are in the font stacks (Khmer UI / Noto Sans Khmer); `:lang(km)` drops letter-spacing and bumps 10–11 px labels.
+
 ### UI theme
 
 White background, black text, "terminal" style (`src/index.css`): dot-grid background, mono uppercase labels

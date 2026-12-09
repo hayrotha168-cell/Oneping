@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { compareVersions } from '@netwatch/shared';
 import { api, errorMessage } from '../lib/api';
 import { Button, ConfirmModal, cx } from './ui';
+import { t } from '../lib/i18n';
 
 export const AGENT_VERSIONS_KEY = ['agent-versions'];
 
@@ -29,7 +30,9 @@ export function AgentVersionTag({
   if (!q.data) return null;
   if (!site?.agent_version) {
     return (
-      <span className="font-mono text-xs text-neutral-400">{compact ? '—' : 'No agent yet'}</span>
+      <span className="font-mono text-xs text-neutral-400">
+        {compact ? '—' : t('No agent yet')}
+      </span>
     );
   }
   const behind = !!latest && compareVersions(site.agent_version, latest) < 0;
@@ -41,7 +44,7 @@ export function AgentVersionTag({
       title={site.hostname ? `PC: ${site.hostname}` : undefined}
       className="inline-flex items-center gap-1.5 font-mono text-xs whitespace-nowrap text-neutral-600 hover:text-black"
     >
-      {compact ? `v${site.agent_version}` : `Agent v${site.agent_version}`}
+      {compact ? `v${site.agent_version}` : t('Agent v{version}', { version: site.agent_version })}
       {behind && (
         <span
           className={cx(
@@ -49,7 +52,11 @@ export function AgentVersionTag({
             updating ? 'bg-black text-white' : 'bg-amber-500/15 text-amber-800',
           )}
         >
-          {updating ? (site.update_force ? 'Forced' : 'Updating') : `v${latest} available`}
+          {updating
+            ? site.update_force
+              ? t('Forced')
+              : t('Updating')
+            : t('v{version} available', { version: latest ?? '' })}
         </span>
       )}
     </Link>
@@ -67,13 +74,17 @@ export function AgentPcInfo({ siteId }: { siteId: string }) {
   const oldAgent = compareVersions(site.agent_version, LOCAL_IP_MIN_AGENT_VERSION) < 0;
   return (
     <div className="mb-6 flex flex-wrap gap-x-10 gap-y-3 rounded-lg border border-black/10 bg-white/70 px-4 py-3">
-      <PcFact label="PC name" value={site.hostname} />
+      <PcFact label={t('PC name')} value={site.hostname} />
       <PcFact
-        label="PC IP"
+        label={t('PC IP')}
         value={site.local_ip}
-        missing={oldAgent ? `needs agent v${LOCAL_IP_MIN_AGENT_VERSION}` : undefined}
+        missing={
+          oldAgent
+            ? t('needs agent v{version}', { version: LOCAL_IP_MIN_AGENT_VERSION })
+            : undefined
+        }
       />
-      <PcFact label="Public IP" value={site.public_ip} />
+      <PcFact label={t('Public IP')} value={site.public_ip} />
       <DisconnectAgent siteId={siteId} hostname={site.hostname} />
     </div>
   );
@@ -105,22 +116,27 @@ function DisconnectAgent({ siteId, hostname }: { siteId: string; hostname: strin
         className="border-red-600/40 text-red-600 hover:border-red-600 hover:bg-red-50"
         onClick={() => setOpen(true)}
       >
-        Disconnect
+        {t('Disconnect')}
       </Button>
       <ConfirmModal
         open={open}
-        title="Disconnect agent"
+        title={t('Disconnect agent')}
         message={
           <>
-            Disconnect <strong>{hostname ?? 'this PC'}</strong> from this site? It stops monitoring
-            right away and the site shows Awaiting agent (no offline alert).{' '}
+            {t('Disconnect')} <strong>{hostname ?? t('this PC')}</strong>{' '}
+            {t(
+              'from this site? It stops monitoring right away and the site shows Awaiting agent (no offline alert).',
+            )}{' '}
             {selfResets
-              ? 'Within 5 minutes the agent clears its data and shows the connect form.'
-              : `Its agent (v${version ?? '?'}) cannot reset itself: it shows Rejected until OnePing is reinstalled on that PC.`}{' '}
-            To connect a PC again, use the install key on the Install tab.
+              ? t('Soon after, the agent clears its data and shows the connect form.')
+              : t(
+                  'Its agent (v{version}) cannot reset itself: it shows Rejected until OnePing is reinstalled on that PC.',
+                  { version: version ?? '?' },
+                )}{' '}
+            {t('To connect a PC again, use the install key on the Install tab.')}
           </>
         }
-        confirmLabel="Disconnect"
+        confirmLabel={t('Disconnect')}
         busy={disconnect.isPending}
         error={disconnect.isError ? errorMessage(disconnect.error) : null}
         onConfirm={() => disconnect.mutate()}
@@ -151,7 +167,7 @@ function PcFact({
       {value ? (
         <button
           type="button"
-          title="Copy"
+          title={t('Copy')}
           onClick={() =>
             void navigator.clipboard?.writeText(value).then(() => {
               setCopied(true);
@@ -161,7 +177,7 @@ function PcFact({
           className="mt-0.5 font-mono text-sm text-black hover:underline"
         >
           {value}
-          {copied && <span className="ml-2 text-xs text-neutral-500">copied</span>}
+          {copied && <span className="ml-2 text-xs text-neutral-500">{t('copied')}</span>}
         </button>
       ) : (
         <div className="mt-0.5 font-mono text-sm text-neutral-400">{missing ?? '—'}</div>
@@ -178,7 +194,7 @@ export function AgentPcLine({ siteId }: { siteId: string }) {
   return (
     <div
       className="mt-0.5 font-mono text-[11px] whitespace-nowrap text-neutral-500"
-      title={site.public_ip ? `Public IP ${site.public_ip}` : undefined}
+      title={site.public_ip ? `${t('Public IP')} ${site.public_ip}` : undefined}
     >
       {site.hostname}
       {site.local_ip && ` · ${site.local_ip}`}

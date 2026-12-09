@@ -6,6 +6,7 @@ import { App } from './App';
 import { ApiError } from './lib/api';
 import { ME_KEY } from './lib/auth';
 import { registerServiceWorker } from './components/InstallApp';
+import { useLang } from './lib/i18n';
 import './index.css';
 
 registerServiceWorker();
@@ -30,6 +31,12 @@ const queryClient: QueryClient = new QueryClient({
   },
 });
 
+/** Re-mounts the app when the language changes, so every text is drawn again (data stays cached). */
+function Root() {
+  const lang = useLang();
+  return <App key={lang} />;
+}
+
 const root = document.getElementById('root');
 if (!root) throw new Error('#root not found');
 
@@ -37,7 +44,7 @@ createRoot(root).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
-        <App />
+        <Root />
       </BrowserRouter>
     </QueryClientProvider>
   </StrictMode>,

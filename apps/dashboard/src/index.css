@@ -2,9 +2,12 @@
 
 /* OnePing — monochrome "terminal" theme: white background, black text; red/green appear only for status. */
 @theme {
-  --font-sans: 'Inter', 'Segoe UI Variable', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-sans:
+    'Inter', 'Segoe UI Variable', 'Segoe UI', 'Khmer UI', 'Noto Sans Khmer', 'Khmer Sangam MN',
+    system-ui, -apple-system, sans-serif;
   --font-mono:
-    'JetBrains Mono', 'Cascadia Code', 'Cascadia Mono', Consolas, ui-monospace, monospace;
+    'JetBrains Mono', 'Cascadia Code', 'Cascadia Mono', Consolas, 'Khmer UI', 'Noto Sans Khmer',
+    'Khmer Sangam MN', ui-monospace, monospace;
 
   --animate-rise: rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
   --animate-fade: fade 0.3s ease-out both;
@@ -158,4 +161,13 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* Khmer: letter-spacing breaks up Khmer clusters, and tiny label sizes are hard to read. */
+:lang(km) [class*='tracking-'] {
+  letter-spacing: 0;
+}
+:lang(km) .text-\[10px\],
+:lang(km) .text-\[11px\] {
+  font-size: 12px;
 }

@@ -6,6 +6,7 @@ import { MapContainer, Marker, Popup, TileLayer, useMap, useMapEvents } from 're
 import type { OverviewSite, SiteLocation, SiteStatus } from '@netwatch/shared';
 import { siteLogoUrl } from '../lib/api';
 import { Button, Input } from './ui';
+import { t } from '../lib/i18n';
 
 // OpenStreetMap: no API key. Tile and search use follow the OSM usage policies (light use only).
 const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
@@ -97,13 +98,15 @@ export function LocationPicker({
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-500">
         <span className="font-mono">
-          {has ? `${value.latitude}, ${value.longitude}` : 'Click the map to drop a pin (optional)'}
+          {has
+            ? `${value.latitude}, ${value.longitude}`
+            : t('Click the map to drop a pin (optional)')}
         </span>
         <span className="flex gap-1">
           <MyLocationButton onFound={jump} />
           {has && (
             <Button variant="ghost" onClick={() => onChange({ latitude: null, longitude: null })}>
-              Clear pin
+              {t('Clear pin')}
             </Button>
           )}
         </span>
@@ -150,10 +153,10 @@ function AddressSearch({ onFound }: { onFound: (lat: number, lng: number) => voi
         onFound(Number(hit.lat), Number(hit.lon));
         setNote(hit.display_name);
       } else {
-        setNote('Not found');
+        setNote(t('Not found'));
       }
     } catch {
-      setNote('Search is unavailable');
+      setNote(t('Search is unavailable'));
     } finally {
       setBusy(false);
     }
@@ -163,7 +166,7 @@ function AddressSearch({ onFound }: { onFound: (lat: number, lng: number) => voi
       <div className="flex gap-2">
         <Input
           value={q}
-          placeholder="Search an address or place in Cambodia"
+          placeholder={t('Search an address or place in Cambodia')}
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter') {
@@ -173,7 +176,7 @@ function AddressSearch({ onFound }: { onFound: (lat: number, lng: number) => voi
           }}
         />
         <Button variant="secondary" onClick={() => void search()} disabled={busy}>
-          {busy ? 'Finding…' : 'Find'}
+          {busy ? t('Finding…') : t('Find')}
         </Button>
       </div>
       {note && <p className="truncate text-xs text-neutral-500">{note}</p>}
@@ -200,7 +203,7 @@ function MyLocationButton({ onFound }: { onFound: (lat: number, lng: number) => 
         );
       }}
     >
-      {busy ? 'Locating…' : 'My location'}
+      {busy ? t('Locating…') : t('My location')}
     </Button>
   );
 }
@@ -240,16 +243,20 @@ export function SitesMap({ sites, height = 360 }: { sites: OverviewSite[]; heigh
             <Popup>
               <div className="space-y-1 font-sans text-xs text-neutral-700">
                 <div className="text-sm font-semibold text-black">{s.name}</div>
-                <div className="font-mono uppercase">{s.site_status}</div>
+                <div className="font-mono uppercase">{t(s.site_status)}</div>
                 <div>
-                  {s.devices_up} up · {s.devices_down} down · {s.devices_total} total
+                  {t('{up} up · {down} down · {total} total', {
+                    up: s.devices_up,
+                    down: s.devices_down,
+                    total: s.devices_total,
+                  })}
                 </div>
                 <button
                   type="button"
                   className="mt-1 font-medium text-black underline"
                   onClick={() => navigate(`/sites/${s.id}`)}
                 >
-                  Open site →
+                  {t('Open site →')}
                 </button>
               </div>
             </Popup>
@@ -260,7 +267,7 @@ export function SitesMap({ sites, height = 360 }: { sites: OverviewSite[]; heigh
       {pinned.length === 0 && (
         <div className="pointer-events-none absolute inset-x-0 bottom-3 z-[1000] text-center">
           <span className="rounded-md bg-white/90 px-2 py-1 text-xs text-neutral-600 shadow">
-            No site has a location yet — set one in a site's Settings.
+            {t("No site has a location yet — set one in a site's Settings.")}
           </span>
         </div>
       )}
@@ -294,7 +301,7 @@ function Legend() {
       {(['online', 'offline', 'unknown'] as const).map((s) => (
         <span key={s} className="flex items-center gap-1.5">
           <span className="h-2 w-2 rounded-full" style={{ background: STATUS_COLOR[s] }} />
-          {s}
+          {t(s)}
         </span>
       ))}
     </div>

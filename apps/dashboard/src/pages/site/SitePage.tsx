@@ -10,6 +10,7 @@ import { EventsView } from '../../components/EventsView';
 import { DevicesTab } from './DevicesTab';
 import { InstallTab } from './InstallTab';
 import { SettingsTab } from './SettingsTab';
+import { t } from '../../lib/i18n';
 
 const TABS = [
   ['devices', 'Devices'],
@@ -22,20 +23,20 @@ type Tab = (typeof TABS)[number][0];
 export function SitePage() {
   const { id = '' } = useParams();
   const [params, setParams] = useSearchParams();
-  const tab = (TABS.find(([t]) => t === params.get('tab'))?.[0] ?? 'devices') as Tab;
+  const tab = (TABS.find(([k]) => k === params.get('tab'))?.[0] ?? 'devices') as Tab;
   const site = useQuery({
     queryKey: ['site', id],
     queryFn: () => api.site(id),
     refetchInterval: 15_000,
   });
 
-  if (site.isPending) return <LoadingBar label="Loading site" />;
+  if (site.isPending) return <LoadingBar label={t('Loading site')} />;
   if (site.isError) {
     return (
       <div className="space-y-3">
         <Alert>{errorMessage(site.error)}</Alert>
         <Link to="/" className="font-mono text-xs text-neutral-600 hover:text-black">
-          ← Back to overview
+          {t('← Back to overview')}
         </Link>
       </div>
     );
@@ -48,10 +49,10 @@ export function SitePage() {
         to="/sites"
         className="mb-3 inline-block font-mono text-[11px] tracking-[0.14em] text-neutral-500 uppercase transition-colors hover:text-black"
       >
-        ← Sites
+        ← {t('Sites')}
       </Link>
       <PageHeader
-        eyebrow="Site"
+        eyebrow={t('Site')}
         title={
           <span className="flex items-center gap-3">
             <SiteLogo siteId={s.id} version={s.logo_updated_at} name={s.name} size={44} />
@@ -64,7 +65,7 @@ export function SitePage() {
           className="font-mono text-xs text-neutral-500"
           title={s.last_heartbeat_at ? formatLocalTime(s.last_heartbeat_at) : undefined}
         >
-          Last heartbeat {timeAgo(s.last_heartbeat_at)} · config v{s.config_version}
+          {t('Last heartbeat')} {timeAgo(s.last_heartbeat_at)} · config v{s.config_version}
         </span>
       </PageHeader>
       <AgentPcInfo siteId={s.id} />
@@ -86,7 +87,7 @@ export function SitePage() {
                 : 'border-transparent text-neutral-500 hover:border-black/30 hover:text-neutral-800',
             )}
           >
-            {label}
+            {t(label)}
           </button>
         ))}
       </div>

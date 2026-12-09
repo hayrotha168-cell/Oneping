@@ -7,6 +7,7 @@ import { formatLocalTime, timeAgo } from '../../lib/format';
 import { Alert, Button, Input, Modal, Select, Td, Th, cx } from '../../components/ui';
 import { useDeviceTypes } from '../../components/DeviceSettings';
 import { useSiteInvalidation } from './DevicesTab';
+import { t } from '../../lib/i18n';
 
 /** Short labels for the ports the agent checks. */
 const PORT_LABELS: Record<number, string> = {
@@ -93,10 +94,10 @@ export function ScanDialog({
 
   // Per-row choices, keyed by IP; defaults come from the scan.
   const [edits, setEdits] = useState<Record<string, RowEdit>>({});
-  const typeNames = useMemo(() => (types.data ?? []).map((t) => t.name), [types.data]);
+  const typeNames = useMemo(() => (types.data ?? []).map((dt) => dt.name), [types.data]);
   const matchType = (guess: string) =>
-    typeNames.find((t) => t.toLowerCase() === guess.toLowerCase()) ??
-    typeNames.find((t) => t.toLowerCase() === 'other') ??
+    typeNames.find((n) => n.toLowerCase() === guess.toLowerCase()) ??
+    typeNames.find((n) => n.toLowerCase() === 'other') ??
     typeNames[0] ??
     'Other';
   const rowOf = (h: ScanHostResult): RowEdit =>
@@ -130,14 +131,14 @@ export function ScanDialog({
 
   return (
     <Modal
-      title="Scan network"
+      title={t('Scan network')}
       open={open}
       onClose={onClose}
       wide="xl"
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
-            Close
+            {t('Close')}
           </Button>
           {scan?.status === 'done' && (
             <Button
@@ -145,28 +146,32 @@ export function ScanDialog({
               onClick={() => add.mutate(chosen)}
             >
               {add.isPending
-                ? 'Adding…'
-                : `Add ${chosen.length || ''} ${chosen.length === 1 ? 'device' : 'devices'}`.replace(
-                    '  ',
-                    ' ',
-                  )}
+                ? t('Adding…')
+                : chosen.length === 0
+                  ? t('Add devices')
+                  : chosen.length === 1
+                    ? t('Add 1 device')
+                    : t('Add {n} devices', { n: chosen.length })}
             </Button>
           )}
         </>
       }
     >
       <p className="text-sm text-neutral-500">
-        The agent at this site pings every address, reads the PC&apos;s ARP table, and checks common
-        ports to guess each device&apos;s type. Only private addresses are scanned.
+        {t(
+          "The agent at this site pings every address, reads the PC's ARP table, and checks common ports to guess each device's type. Only private addresses are scanned.",
+        )}
       </p>
       {tooOld && (
         <Alert tone="info">
-          This site&apos;s agent is version {agentVersion}. Scanning needs agent{' '}
-          {SCAN_MIN_AGENT_VERSION} or newer: update it on the Versions page first.
+          {t(
+            "This site's agent is version {agent}. Scanning needs agent {min} or newer: update it on the Versions page first.",
+            { agent: agentVersion ?? '', min: SCAN_MIN_AGENT_VERSION },
+          )}
         </Alert>
       )}
       {!agentVersion && versions.isSuccess && (
-        <Alert tone="info">No agent has connected for this site yet.</Alert>
+        <Alert tone="info">{t('No agent has connected for this site yet.')}</Alert>
       )}
 
       <form className="flex flex-wrap items-start gap-2" onSubmit={submit} noValidate>
@@ -174,17 +179,17 @@ export function ScanDialog({
           <Input
             value={range}
             onChange={(e) => setRange(e.target.value)}
-            placeholder="Auto: the agent PC's network"
-            aria-label="Range to scan"
+            placeholder={t("Auto: the agent PC's network")}
+            aria-label={t('Range to scan')}
             className="font-mono"
             spellCheck={false}
           />
           <p className={cx('mt-1 text-xs', rangeError ? 'text-red-600' : 'text-neutral-500')}>
-            {rangeError ?? 'Or a range: 192.168.1.0/24, 192.168.1.10-50 (up to 1,024 addresses)'}
+            {rangeError ?? t('Or a range: 192.168.1.0/24, 192.168.1.10-50 (up to 1,024 addresses)')}
           </p>
         </div>
         <Button type="submit" disabled={busy || start.isPending || !agentVersion}>
-          {busy ? 'Scanning…' : scan ? 'Scan again' : 'Start scan'}
+          {busy ? t('Scanning…') : scan ? t('Scan again') : t('Start scan')}
         </Button>
       </form>
       {start.isError && <Alert>{errorMessage(start.error)}</Alert>}
@@ -196,7 +201,7 @@ export function ScanDialog({
         <>
           {hosts.length === 0 ? (
             <p className="py-4 text-center text-sm text-neutral-500">
-              Nothing answered in this range.
+              {t('Nothing answered in this range.')}
             </p>
           ) : (
             <div className="max-h-[50vh] overflow-auto rounded-lg border border-black/10 bg-white">
@@ -206,7 +211,7 @@ export function ScanDialog({
                     <Th className="w-8">
                       <input
                         type="checkbox"
-                        aria-label="Select all new devices"
+                        aria-label={t('Select all new devices')}
                         checked={allChosen}
                         disabled={newHosts.length === 0}
                         onChange={(e) =>
@@ -220,10 +225,10 @@ export function ScanDialog({
                       />
                     </Th>
                     <Th>IP</Th>
-                    <Th>Name</Th>
-                    <Th>Type</Th>
+                    <Th>{t('Name')}</Th>
+                    <Th>{t('Type')}</Th>
                     <Th>MAC</Th>
-                    <Th>Ports</Th>
+                    <Th>{t('Ports')}</Th>
                     <Th className="text-right">Ping</Th>
                   </tr>
                 </thead>
@@ -237,7 +242,7 @@ export function ScanDialog({
                           {!added && (
                             <input
                               type="checkbox"
-                              aria-label={`Add ${h.ip}`}
+                              aria-label={t('Add {ip}', { ip: h.ip })}
                               checked={r.selected}
                               onChange={(e) => setRow(h, { selected: e.target.checked })}
                             />
@@ -247,18 +252,20 @@ export function ScanDialog({
                           {h.ip}
                           {h.is_gateway && (
                             <span className="ml-1.5 rounded bg-black/5 px-1 py-0.5 text-[10px] text-neutral-600 uppercase">
-                              gateway
+                              {t('gateway')}
                             </span>
                           )}
                         </Td>
                         <Td>
                           {added ? (
-                            <span className="font-mono text-[11px] uppercase">Already added</span>
+                            <span className="font-mono text-[11px] uppercase">
+                              {t('Already added')}
+                            </span>
                           ) : (
                             <Input
                               value={r.name}
                               maxLength={120}
-                              aria-label={`Name for ${h.ip}`}
+                              aria-label={t('Name for {ip}', { ip: h.ip })}
                               onChange={(e) => setRow(h, { name: e.target.value, selected: true })}
                               className="h-8 min-w-[160px] py-1"
                             />
@@ -271,15 +278,15 @@ export function ScanDialog({
                             <div>
                               <Select
                                 value={r.type}
-                                aria-label={`Type for ${h.ip}`}
+                                aria-label={t('Type for {ip}', { ip: h.ip })}
                                 onChange={(e) =>
                                   setRow(h, { type: e.target.value, selected: true })
                                 }
                                 className="h-8 py-1"
                               >
-                                {[...new Set([...typeNames, r.type])].map((t) => (
-                                  <option key={t} value={t}>
-                                    {t}
+                                {[...new Set([...typeNames, r.type])].map((name) => (
+                                  <option key={name} value={name}>
+                                    {name}
                                   </option>
                                 ))}
                               </Select>
@@ -311,8 +318,10 @@ export function ScanDialog({
                         </Td>
                         <Td className="text-right font-mono text-xs whitespace-nowrap">
                           {h.latency_ms === null ? (
-                            <span title="Did not answer ping; found through ARP or an open port">
-                              no ping
+                            <span
+                              title={t('Did not answer ping; found through ARP or an open port')}
+                            >
+                              {t('no ping')}
                             </span>
                           ) : (
                             `${h.latency_ms} ms`
@@ -327,8 +336,9 @@ export function ScanDialog({
           )}
           {add.isSuccess && (
             <Alert tone="success">
-              Added {add.data} {add.data === 1 ? 'device' : 'devices'}. The agent starts pinging
-              them within a minute.
+              {t('Added {n} device(s). The agent starts pinging them within a minute.', {
+                n: add.data,
+              })}
             </Alert>
           )}
           {add.isError && <Alert>{errorMessage(add.error)}</Alert>}
@@ -339,18 +349,18 @@ export function ScanDialog({
 }
 
 function ScanStatusLine({ scan }: { scan: Scan }) {
-  const where = scan.network ?? scan.range ?? "the agent PC's network";
+  const where = scan.network ?? scan.range ?? t("the agent PC's network");
   const line =
     scan.status === 'pending'
-      ? `Waiting for the agent to start the scan (it checks in about once a minute)…`
+      ? t('Waiting for the agent to start the scan (it checks in about once a minute)…')
       : scan.status === 'running'
-        ? `Scanning ${where}… usually under a minute.`
+        ? t('Scanning {where}… usually under a minute.', { where })
         : scan.status === 'done'
-          ? `Found ${scan.hosts.length} ${scan.hosts.length === 1 ? 'device' : 'devices'} on ${where} · ${
+          ? `${t('Found {n} device(s) on {where}', { n: scan.hosts.length, where })} · ${
               scan.finished_at ? formatLocalTime(scan.finished_at) : ''
             } (${scan.finished_at ? timeAgo(scan.finished_at) : ''})`
           : null;
-  if (scan.status === 'failed') return <Alert>{scan.error ?? 'The scan failed.'}</Alert>;
+  if (scan.status === 'failed') return <Alert>{scan.error ?? t('The scan failed.')}</Alert>;
   return (
     <p className="flex items-center gap-2 font-mono text-xs text-neutral-600">
       {(scan.status === 'pending' || scan.status === 'running') && (

@@ -13,6 +13,7 @@ import {
   StatusDot,
   cx,
 } from '../../components/ui';
+import { t } from '../../lib/i18n';
 
 const PAGE_SIZE = 25;
 const WEEK_MS = 7 * 86_400_000;
@@ -56,7 +57,7 @@ export function DeviceLog({
     <Modal
       open
       wide
-      title={`Device log · ${d.name}`}
+      title={t('Device log · {name}', { name: d.name })}
       onClose={onClose}
       footer={
         <>
@@ -64,10 +65,10 @@ export function DeviceLog({
             to={`/sites/${siteId}?tab=events&device_id=${d.id}`}
             className="mr-auto self-center font-mono text-xs tracking-wide text-black uppercase underline decoration-black/30 hover:decoration-black"
           >
-            All events · filters & export →
+            {t('All events · filters & export →')}
           </Link>
           <Button variant="secondary" onClick={onClose}>
-            Close
+            {t('Close')}
           </Button>
         </>
       }
@@ -76,7 +77,7 @@ export function DeviceLog({
         <span className="flex items-center gap-2">
           <StatusDot status={d.enabled ? d.status : 'unknown'} />
           <span className="font-medium text-black capitalize">
-            {d.enabled ? d.status : 'disabled'}
+            {d.enabled ? t(d.status) : t('disabled')}
           </span>
         </span>
         <span className="font-mono text-xs text-neutral-800">{d.ip}</span>
@@ -88,19 +89,22 @@ export function DeviceLog({
           className="text-neutral-600"
           title={d.last_seen_at ? formatLocalTime(d.last_seen_at) : undefined}
         >
-          seen {timeAgo(d.last_seen_at)}
+          {t('seen')} {timeAgo(d.last_seen_at)}
         </span>
       </div>
 
       <div className="grid grid-cols-3 gap-2">
-        <WeekStat label="Uptime · 7 d" value={uptime == null ? '…' : `${uptime.toFixed(2)}%`} />
         <WeekStat
-          label="Outages · 7 d"
+          label={t('Uptime · 7 d')}
+          value={uptime == null ? '…' : `${uptime.toFixed(2)}%`}
+        />
+        <WeekStat
+          label={t('Outages · 7 d')}
           value={week.isSuccess ? String(outages) : '…'}
           tone={outages ? 'text-red-600' : undefined}
         />
         <WeekStat
-          label="Downtime · 7 d"
+          label={t('Downtime · 7 d')}
           value={week.isSuccess ? (downSec ? formatDuration(downSec) : '0') : '…'}
         />
       </div>
@@ -111,7 +115,7 @@ export function DeviceLog({
         <div className="max-h-[45vh] overflow-y-auto rounded-lg border border-black/10 bg-white">
           {items.length === 0 ? (
             <p className="px-4 py-8 text-center text-sm text-neutral-500">
-              No events yet. Events appear when the device goes down or comes back up.
+              {t('No events yet. Events appear when the device goes down or comes back up.')}
             </p>
           ) : (
             <ol className="divide-y divide-black/5">
@@ -120,9 +124,9 @@ export function DeviceLog({
                   <EventBadge event={e.event} />
                   <span className="flex-1 text-neutral-700">
                     {e.event === 'UP' && e.downtime_sec != null
-                      ? `Back up after ${formatDuration(e.downtime_sec)}`
+                      ? t('Back up after {d}', { d: formatDuration(e.downtime_sec) })
                       : e.event === 'DOWN'
-                        ? 'Stopped answering pings'
+                        ? t('Stopped answering pings')
                         : ''}
                     {e.latency_ms != null && (
                       <span className="ml-2 font-mono text-xs text-neutral-500">
@@ -147,7 +151,9 @@ export function DeviceLog({
                 disabled={log.isFetchingNextPage}
                 onClick={() => void log.fetchNextPage()}
               >
-                {log.isFetchingNextPage ? 'Loading…' : `Load more (${items.length} of ${total})`}
+                {log.isFetchingNextPage
+                  ? t('Loading…')
+                  : t('Load more ({n} of {total})', { n: items.length, total })}
               </Button>
             </div>
           )}

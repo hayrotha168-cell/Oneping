@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { LOGO_MAX_BYTES } from '@netwatch/shared';
 import { siteLogoUrl } from '../lib/api';
 import { Button, cx } from './ui';
+import { t } from '../lib/i18n';
 
 /** A site's logo, or its initials when it has none. */
 export function SiteLogo({
@@ -56,7 +57,7 @@ const LOGO_PX = 256;
  * Re-encoding also turns SVG or GIF uploads into a plain raster image.
  */
 export async function prepareLogo(file: File): Promise<Blob> {
-  if (!file.type.startsWith('image/')) throw new Error('Choose an image file');
+  if (!file.type.startsWith('image/')) throw new Error(t('Choose an image file'));
   const url = URL.createObjectURL(file);
   try {
     const img = new Image();
@@ -72,12 +73,12 @@ export async function prepareLogo(file: File): Promise<Blob> {
     const blob = await new Promise<Blob | null>((resolve) =>
       canvas.toBlob(resolve, 'image/webp', 0.9),
     );
-    if (!blob) throw new Error('Could not read this image');
+    if (!blob) throw new Error(t('Could not read this image'));
     if (blob.size > LOGO_MAX_BYTES)
-      throw new Error('This image is too detailed; try a simpler one');
+      throw new Error(t('This image is too detailed; try a simpler one'));
     return blob;
   } catch (e) {
-    throw e instanceof Error && e.message !== '' ? e : new Error('Could not read this image');
+    throw e instanceof Error && e.message !== '' ? e : new Error(t('Could not read this image'));
   } finally {
     URL.revokeObjectURL(url);
   }
@@ -114,16 +115,16 @@ export function LogoPicker({
       <div className="space-y-1.5">
         <div className="flex gap-2">
           <Button variant="secondary" disabled={busy} onClick={() => input.current?.click()}>
-            {preview ? 'Change logo' : 'Upload logo'}
+            {preview ? t('Change logo') : t('Upload logo')}
           </Button>
           {preview && onRemove && (
             <Button variant="ghost" disabled={busy} onClick={onRemove}>
-              Remove
+              {t('Remove')}
             </Button>
           )}
         </div>
         <p className="text-xs text-neutral-500">
-          {error ?? 'PNG, JPG or WebP. Resized to 256 px. Optional.'}
+          {error ?? t('PNG, JPG or WebP. Resized to 256 px. Optional.')}
         </p>
       </div>
       <input
@@ -137,7 +138,7 @@ export function LogoPicker({
           if (!file) return;
           setError(null);
           prepareLogo(file).then(onPick, (err: unknown) =>
-            setError(err instanceof Error ? err.message : 'Could not read this image'),
+            setError(err instanceof Error ? err.message : t('Could not read this image')),
           );
         }}
       />

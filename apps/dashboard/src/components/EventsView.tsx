@@ -18,6 +18,7 @@ import {
   Th,
   linkButtonCls,
 } from './ui';
+import { t } from '../lib/i18n';
 
 export const PAGE_SIZE = 50;
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -103,12 +104,12 @@ export function EventsView({ fixedSiteId }: { fixedSiteId?: string }) {
     <div className="space-y-4">
       <Card className="flex flex-wrap items-end gap-3 p-3">
         {!fixedSiteId && (
-          <Filter label="Site">
+          <Filter label={t('Site')}>
             <Select
               value={filters.site_id}
               onChange={(e) => update({ site_id: e.target.value, device_id: '' })}
             >
-              <option value="">All sites</option>
+              <option value="">{t('All sites')}</option>
               {sites.data?.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
@@ -117,14 +118,14 @@ export function EventsView({ fixedSiteId }: { fixedSiteId?: string }) {
             </Select>
           </Filter>
         )}
-        <Filter label="Device">
+        <Filter label={t('Device')}>
           <Select
             value={filters.device_id}
             onChange={(e) => update({ device_id: e.target.value })}
             disabled={!filters.site_id}
-            title={filters.site_id ? undefined : 'Pick a site first'}
+            title={filters.site_id ? undefined : t('Pick a site first')}
           >
-            <option value="">All devices</option>
+            <option value="">{t('All devices')}</option>
             {devices.data?.map((d) => (
               <option key={d.id} value={d.id}>
                 {d.name} ({d.ip})
@@ -132,17 +133,17 @@ export function EventsView({ fixedSiteId }: { fixedSiteId?: string }) {
             ))}
           </Select>
         </Filter>
-        <Filter label="Event">
+        <Filter label={t('Event')}>
           <Select value={filters.event ?? ''} onChange={(e) => update({ event: e.target.value })}>
-            <option value="">All events</option>
-            {EVENT_TYPES.map((t) => (
-              <option key={t} value={t}>
-                {t}
+            <option value="">{t('All events')}</option>
+            {EVENT_TYPES.map((ev) => (
+              <option key={ev} value={ev}>
+                {t(ev)}
               </option>
             ))}
           </Select>
         </Filter>
-        <Filter label="From">
+        <Filter label={t('From')}>
           <Input
             type="date"
             value={filters.from}
@@ -150,7 +151,7 @@ export function EventsView({ fixedSiteId }: { fixedSiteId?: string }) {
             onChange={(e) => update({ from: e.target.value })}
           />
         </Filter>
-        <Filter label="To">
+        <Filter label={t('To')}>
           <Input
             type="date"
             value={filters.to}
@@ -163,27 +164,27 @@ export function EventsView({ fixedSiteId }: { fixedSiteId?: string }) {
             variant="ghost"
             onClick={() => update({ site_id: '', device_id: '', event: '', from: '', to: '' })}
           >
-            Clear
+            {t('Clear')}
           </Button>
         )}
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <DownloadLink
             href={exportUrl(exportFilters, 'xlsx')}
-            title="Events and Summary (uptime %) sheets"
+            title={t('Events and Summary (uptime %) sheets')}
           >
-            Download Excel
+            {t('Download Excel')}
           </DownloadLink>
           <DownloadLink
             href={exportUrl(exportFilters, 'csv')}
-            title="Events with the current filters"
+            title={t('Events with the current filters')}
           >
             CSV
           </DownloadLink>
           <DownloadLink
             href={exportUrl(exportFilters, 'csv', 'summary')}
-            title="Per-device down count, downtime and uptime %"
+            title={t('Per-device down count, downtime and uptime %')}
           >
-            Summary CSV
+            {t('Summary CSV')}
           </DownloadLink>
         </div>
       </Card>
@@ -195,7 +196,7 @@ export function EventsView({ fixedSiteId }: { fixedSiteId?: string }) {
           <div key={e.id} className="flex items-start justify-between gap-3 px-3 py-2.5">
             <div className="min-w-0">
               <div className="truncate text-sm text-black">
-                {e.device_id === null ? 'Site' : (e.device_name ?? 'deleted device')}
+                {e.device_id === null ? t('Site') : (e.device_name ?? t('deleted device'))}
                 {e.device_ip && (
                   <span className="ml-2 font-mono text-xs text-neutral-500">{e.device_ip}</span>
                 )}
@@ -217,7 +218,7 @@ export function EventsView({ fixedSiteId }: { fixedSiteId?: string }) {
         ))}
         {events.isSuccess && total === 0 && (
           <div className="px-3 py-8 text-center text-sm text-neutral-500">
-            No events{hasFilters ? ' match these filters' : ' yet'}.
+            {hasFilters ? t('No events match these filters.') : t('No events yet.')}
           </div>
         )}
         {events.isPending && <LoadingBar />}
@@ -226,12 +227,12 @@ export function EventsView({ fixedSiteId }: { fixedSiteId?: string }) {
         <table className="min-w-full divide-y divide-black/10">
           <thead className="bg-black/[0.02]">
             <tr>
-              <Th>Time (Phnom Penh)</Th>
-              {!fixedSiteId && <Th>Site</Th>}
-              <Th>Device</Th>
+              <Th>{t('Time (Phnom Penh)')}</Th>
+              {!fixedSiteId && <Th>{t('Site')}</Th>}
+              <Th>{t('Device')}</Th>
               <Th>IP</Th>
-              <Th>Event</Th>
-              <Th className="text-right">Downtime</Th>
+              <Th>{t('Event')}</Th>
+              <Th className="text-right">{t('Downtime')}</Th>
             </tr>
           </thead>
           <tbody className="divide-y divide-black/5">
@@ -241,7 +242,7 @@ export function EventsView({ fixedSiteId }: { fixedSiteId?: string }) {
             {events.isSuccess && total === 0 && (
               <tr>
                 <Td colSpan={fixedSiteId ? 5 : 6} className="py-8 text-center text-neutral-500">
-                  No events{hasFilters ? ' match these filters' : ' yet'}.
+                  {hasFilters ? t('No events match these filters.') : t('No events yet.')}
                 </Td>
               </tr>
             )}
@@ -257,26 +258,22 @@ export function EventsView({ fixedSiteId }: { fixedSiteId?: string }) {
       </Card>
 
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-neutral-600">
-        <span>
-          {first}–{last} of {total}
-        </span>
+        <span>{t('{first}–{last} of {total}', { first, last, total })}</span>
         <div className="flex items-center gap-2">
           <Button
             variant="secondary"
             disabled={filters.page <= 1}
             onClick={() => update({ page: String(filters.page - 1) })}
           >
-            Previous
+            {t('Previous')}
           </Button>
-          <span>
-            Page {Math.min(filters.page, pages)} of {pages}
-          </span>
+          <span>{t('Page {page} of {pages}', { page: Math.min(filters.page, pages), pages })}</span>
           <Button
             variant="secondary"
             disabled={filters.page >= pages}
             onClick={() => update({ page: String(filters.page + 1) })}
           >
-            Next
+            {t('Next')}
           </Button>
         </div>
       </div>
@@ -316,12 +313,14 @@ function EventRowView({ e, showSite }: { e: EventRow; showSite: boolean }) {
       <Td className="font-mono text-xs whitespace-nowrap text-neutral-600 tabular-nums">
         {formatLocalTime(e.occurred_at)}
       </Td>
-      {showSite && <Td>{e.site_name ?? <span className="text-neutral-400">deleted site</span>}</Td>}
+      {showSite && (
+        <Td>{e.site_name ?? <span className="text-neutral-400">{t('deleted site')}</span>}</Td>
+      )}
       <Td>
         {siteLevel ? (
-          <span className="text-neutral-400">— site —</span>
+          <span className="text-neutral-400">— {t('site')} —</span>
         ) : (
-          (e.device_name ?? <span className="text-neutral-400">deleted device</span>)
+          (e.device_name ?? <span className="text-neutral-400">{t('deleted device')}</span>)
         )}
       </Td>
       <Td className="font-mono">{e.device_ip ?? ''}</Td>

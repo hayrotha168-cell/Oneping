@@ -12,6 +12,7 @@ import { LogoPicker } from '../../components/SiteLogo';
 import { dailyReportUrl, siteLogoUrl } from '../../lib/api';
 import { formatLocalTime } from '../../lib/format';
 import { TelegramGroupsCard } from '../../components/TelegramGroups';
+import { t } from '../../lib/i18n';
 
 // Telegram groups are linked from Telegram (TelegramGroupsCard), not typed here.
 const formSchema = siteSettingsSchema.omit({
@@ -60,12 +61,13 @@ export function SettingsTab({ site }: { site: Site }) {
     e.preventDefault();
     setSaved(false);
     const errs: Record<string, string> = {};
-    if (!name.trim()) errs.name = 'Name is required';
+    if (!name.trim()) errs.name = t('Name is required');
     const parsed = formSchema.safeParse(values);
     if (!parsed.success) {
       for (const issue of parsed.error.issues) {
         const key = String(issue.path[0]);
-        errs[key] ??= RANGE_MESSAGES[key] ?? issue.message;
+        const range = RANGE_MESSAGES[key];
+        errs[key] ??= range ? t(range) : issue.message;
       }
     }
     setFieldErrors(errs);
@@ -79,7 +81,7 @@ export function SettingsTab({ site }: { site: Site }) {
       <div className="space-y-6">
         <Card className="p-5">
           <form className="space-y-4" onSubmit={submit} noValidate>
-            <Field label="Site name" error={fieldErrors.name}>
+            <Field label={t('Site name')} error={fieldErrors.name}>
               {(id) => (
                 <Input
                   id={id}
@@ -90,7 +92,11 @@ export function SettingsTab({ site }: { site: Site }) {
               )}
             </Field>
             <div className="grid gap-4 sm:grid-cols-3">
-              <Field label="Ping interval (s)" hint="5–3600" error={fieldErrors.ping_interval_sec}>
+              <Field
+                label={t('Ping interval (s)')}
+                hint="5–3600"
+                error={fieldErrors.ping_interval_sec}
+              >
                 {(id) => (
                   <Input
                     id={id}
@@ -102,7 +108,11 @@ export function SettingsTab({ site }: { site: Site }) {
                   />
                 )}
               </Field>
-              <Field label="Ping timeout (ms)" hint="100–10000" error={fieldErrors.ping_timeout_ms}>
+              <Field
+                label={t('Ping timeout (ms)')}
+                hint="100–10000"
+                error={fieldErrors.ping_timeout_ms}
+              >
                 {(id) => (
                   <Input
                     id={id}
@@ -115,8 +125,8 @@ export function SettingsTab({ site }: { site: Site }) {
                 )}
               </Field>
               <Field
-                label="Fail threshold"
-                hint="Failed pings in a row before DOWN"
+                label={t('Fail threshold')}
+                hint={t('Failed pings in a row before DOWN')}
                 error={fieldErrors.fail_threshold}
               >
                 {(id) => (
@@ -132,16 +142,19 @@ export function SettingsTab({ site }: { site: Site }) {
               </Field>
             </div>
             {timeoutTooLong && !fieldErrors.ping_timeout_ms && (
-              <Alert tone="info">The timeout is longer than the interval; pings may overlap.</Alert>
+              <Alert tone="info">
+                {t('The timeout is longer than the interval; pings may overlap.')}
+              </Alert>
             )}
             <p className="text-xs text-neutral-500">
-              A device is reported down after about {Number(intervalSec) * Number(threshold) || '—'}{' '}
-              s without replies.
+              {t('A device is reported down after about {s} s without replies.', {
+                s: Number(intervalSec) * Number(threshold) || '—',
+              })}
             </p>
             <div className="grid gap-4 sm:grid-cols-[160px_1fr] sm:items-end">
               <Field
-                label="Report time"
-                hint="Phnom Penh time; covers the 24 h before"
+                label={t('Report time')}
+                hint={t('Phnom Penh time; covers the 24 h before')}
                 error={fieldErrors.report_time}
               >
                 {(id) => (
@@ -159,11 +172,13 @@ export function SettingsTab({ site }: { site: Site }) {
             </div>
             {save.isError && <Alert>{errorMessage(save.error)}</Alert>}
             {saved && !dirty && (
-              <Alert tone="success">Saved. The agent picks up the change within 60 seconds.</Alert>
+              <Alert tone="success">
+                {t('Saved. The agent picks up the change within 60 seconds.')}
+              </Alert>
             )}
             <div className="flex justify-end">
               <Button type="submit" disabled={save.isPending || !dirty}>
-                {save.isPending ? 'Saving…' : 'Save settings'}
+                {save.isPending ? t('Saving…') : t('Save settings')}
               </Button>
             </div>
           </form>
@@ -186,14 +201,15 @@ function TelegramTest({ site }: { site: Site }) {
   const test = useMutation({ mutationFn: () => api.telegramTest(site.id) });
   return (
     <Card className="p-5">
-      <h3 className="font-medium text-black">Alert log test</h3>
+      <h3 className="font-medium text-black">{t('Alert log test')}</h3>
       <p className="mt-1 text-sm text-neutral-500">
         {site.telegram_chat_id ? (
           <>
-            Sends a test message to <span className="font-mono">{site.telegram_chat_id}</span>.
+            {t('Sends a test message to')}{' '}
+            <span className="font-mono">{site.telegram_chat_id}</span>.
           </>
         ) : (
-          'Link an alert log group first.'
+          t('Link an alert log group first.')
         )}
       </p>
       <Button
@@ -202,10 +218,10 @@ function TelegramTest({ site }: { site: Site }) {
         disabled={!site.telegram_chat_id || test.isPending}
         onClick={() => test.mutate()}
       >
-        {test.isPending ? 'Sending…' : 'Send test message'}
+        {test.isPending ? t('Sending…') : t('Send test message')}
       </Button>
       <div className="mt-3">
-        {test.isSuccess && <Alert tone="success">Sent. Check the Telegram chat.</Alert>}
+        {test.isSuccess && <Alert tone="success">{t('Sent. Check the Telegram chat.')}</Alert>}
         {test.isError && <Alert>{errorMessage(test.error)}</Alert>}
       </div>
     </Card>
@@ -226,23 +242,23 @@ function DangerZone({ site }: { site: Site }) {
   });
   return (
     <Card className="border-red-500/30 p-5">
-      <h3 className="font-medium text-red-600">Delete site</h3>
+      <h3 className="font-medium text-red-600">{t('Delete site')}</h3>
       <p className="mt-1 text-sm text-neutral-500">
-        Removes the site, its devices and its agents. The agent at the site stops syncing.
+        {t('Removes the site, its devices and its agents. The agent at the site stops syncing.')}
       </p>
       <Button variant="danger" className="mt-3" onClick={() => setOpen(true)}>
-        Delete site
+        {t('Delete site')}
       </Button>
       <ConfirmModal
         open={open}
-        title="Delete site"
+        title={t('Delete site')}
         message={
           <>
-            Permanently delete <strong>{site.name}</strong>, its devices and its registered agents?
-            This cannot be undone.
+            {t('Permanently delete')} <strong>{site.name}</strong>{' '}
+            {t(', its devices and its registered agents? This cannot be undone.')}
           </>
         }
-        confirmLabel="Delete site"
+        confirmLabel={t('Delete site')}
         busy={del.isPending}
         error={del.isError ? errorMessage(del.error) : null}
         onConfirm={() => del.mutate()}
@@ -270,7 +286,7 @@ function LocationCard({ site }: { site: Site }) {
   return (
     <Card className="p-5">
       <div className="mb-3 font-mono text-xs font-semibold tracking-[0.14em] text-black uppercase">
-        Location
+        {t('Location')}
       </div>
       <LocationPicker
         value={location}
@@ -285,9 +301,9 @@ function LocationCard({ site }: { site: Site }) {
         </div>
       )}
       <div className="mt-3 flex items-center justify-end gap-3">
-        {saved && !dirty && <span className="text-xs text-emerald-700">Saved</span>}
+        {saved && !dirty && <span className="text-xs text-emerald-700">{t('Saved')}</span>}
         <Button disabled={!dirty || save.isPending} onClick={() => save.mutate()}>
-          {save.isPending ? 'Saving…' : 'Save location'}
+          {save.isPending ? t('Saving…') : t('Save location')}
         </Button>
       </div>
     </Card>
@@ -310,7 +326,7 @@ function LogoCard({ site }: { site: Site }) {
   return (
     <Card className="p-5">
       <div className="mb-3 font-mono text-xs font-semibold tracking-[0.14em] text-black uppercase">
-        Logo
+        {t('Logo')}
       </div>
       <LogoPicker
         preview={site.logo_updated_at ? siteLogoUrl(site.id, site.logo_updated_at) : null}
@@ -333,40 +349,41 @@ function DailyReportCard({ site, unsaved }: { site: Site; unsaved: boolean }) {
   const on = site.telegram_report_chat_id !== null;
   return (
     <Card className="p-5">
-      <h3 className="font-medium text-black">Daily report (PDF)</h3>
+      <h3 className="font-medium text-black">{t('Daily report (PDF)')}</h3>
       <p className="mt-1 text-sm text-neutral-500">
         {on ? (
           <>
-            Every day at <span className="font-mono text-black">{site.report_time}</span> to{' '}
-            <span className="font-mono">{site.telegram_report_chat_id}</span>: uptime per device,
-            outages and the event list for the 24 hours before.
+            {t('Every day at')} <span className="font-mono text-black">{site.report_time}</span>{' '}
+            {t('to')} <span className="font-mono">{site.telegram_report_chat_id}</span>:{' '}
+            {t('uptime per device, outages and the event list for the 24 hours before.')}
           </>
         ) : (
-          'Off. Link a Telegram report group to send it every day.'
+          t('Off. Link a Telegram report group to send it every day.')
         )}
       </p>
       {on && (
         <p className="mt-2 font-mono text-[11px] text-neutral-500 uppercase">
-          Last sent: {site.last_report_at ? formatLocalTime(site.last_report_at) : 'not yet'}
+          {t('Last sent:')}{' '}
+          {site.last_report_at ? formatLocalTime(site.last_report_at) : t('not yet')}
         </p>
       )}
       {unsaved && (
-        <p className="mt-1 text-xs text-amber-700">Save settings to apply the new time.</p>
+        <p className="mt-1 text-xs text-amber-700">{t('Save settings to apply the new time.')}</p>
       )}
       <div className="mt-3 flex flex-wrap gap-2">
         <Button variant="secondary" disabled={!on || send.isPending} onClick={() => send.mutate()}>
-          {send.isPending ? 'Sending…' : 'Send report now'}
+          {send.isPending ? t('Sending…') : t('Send report now')}
         </Button>
         <a
           href={dailyReportUrl(site.id)}
           download
           className="inline-flex items-center rounded-lg px-3 py-2 text-sm font-medium text-black underline decoration-black/30 hover:decoration-black"
         >
-          Download PDF
+          {t('Download PDF')}
         </a>
       </div>
       <div className="mt-3">
-        {send.isSuccess && <Alert tone="success">Sent. Check the report group.</Alert>}
+        {send.isSuccess && <Alert tone="success">{t('Sent. Check the report group.')}</Alert>}
         {send.isError && <Alert>{errorMessage(send.error)}</Alert>}
       </div>
     </Card>

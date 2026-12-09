@@ -21,6 +21,7 @@ import {
   cx,
   staggerStyle,
 } from '../components/ui';
+import { t } from '../lib/i18n';
 
 const PROVIDER_LABEL: Record<string, string> = {
   google: 'Google',
@@ -34,7 +35,7 @@ export function CompanyPage() {
   const isOwner = me.data.role === 'owner';
   return (
     <>
-      <PageHeader title={me.data.company.name} eyebrow="Company" />
+      <PageHeader title={me.data.company.name} eyebrow={t('Company')} />
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_340px]">
         <div className="space-y-6">
           <Members me={me.data} />
@@ -88,7 +89,7 @@ function CompanyName({ name }: { name: string }) {
   });
   return (
     <Card className="p-5">
-      <SectionTitle title="Company name" />
+      <SectionTitle title={t('Company name')} />
       <form
         className="flex gap-2"
         onSubmit={(e) => {
@@ -98,7 +99,7 @@ function CompanyName({ name }: { name: string }) {
       >
         <Input value={value} maxLength={120} onChange={(e) => setValue(e.target.value)} />
         <Button type="submit" disabled={save.isPending || !value.trim() || value.trim() === name}>
-          Save
+          {t('Save')}
         </Button>
       </form>
       {save.isError && (
@@ -135,8 +136,8 @@ function Members({ me }: { me: Me }) {
     <Card className="overflow-hidden">
       <div className="p-5 pb-2">
         <SectionTitle
-          title="Members"
-          hint="Owners manage the team and company; members manage sites and devices."
+          title={t('Members')}
+          hint={t('Owners manage the team and company; members manage sites and devices.')}
         />
       </div>
       {members.isError && <Alert>{errorMessage(members.error)}</Alert>}
@@ -149,10 +150,10 @@ function Members({ me }: { me: Me }) {
         <table className="min-w-full divide-y divide-black/10">
           <thead>
             <tr>
-              <Th className="pl-5">Name</Th>
-              <Th>Sign-in</Th>
-              <Th>Role</Th>
-              <Th>Last login</Th>
+              <Th className="pl-5">{t('Name')}</Th>
+              <Th>{t('Sign-in')}</Th>
+              <Th>{t('Role')}</Th>
+              <Th>{t('Last login')}</Th>
               {isOwner && <Th />}
             </tr>
           </thead>
@@ -170,7 +171,7 @@ function Members({ me }: { me: Me }) {
                       <div className="font-medium text-black">
                         {m.name}
                         {m.id === me.id && (
-                          <span className="ml-2 text-xs text-neutral-500">you</span>
+                          <span className="ml-2 text-xs text-neutral-500">{t('you')}</span>
                         )}
                       </div>
                       {m.email && <div className="text-xs text-neutral-500">{m.email}</div>}
@@ -198,11 +199,11 @@ function Members({ me }: { me: Me }) {
                       disabled={setRole.isPending}
                       onChange={(e) => setRole.mutate({ id: m.id, role: e.target.value as Role })}
                     >
-                      <option value="owner">Owner</option>
-                      <option value="member">Member</option>
+                      <option value="owner">{t('Owner')}</option>
+                      <option value="member">{t('Member')}</option>
                     </Select>
                   ) : (
-                    <span className="font-mono text-xs tracking-wider uppercase">{m.role}</span>
+                    <span className="font-mono text-xs tracking-wider uppercase">{t(m.role)}</span>
                   )}
                 </Td>
                 <Td className="text-xs text-neutral-500">
@@ -213,7 +214,7 @@ function Members({ me }: { me: Me }) {
                 {isOwner && (
                   <Td className="text-right">
                     <Button variant="ghost" className="text-red-600" onClick={() => setRemoving(m)}>
-                      Remove
+                      {t('Remove')}
                     </Button>
                   </Td>
                 )}
@@ -225,14 +226,14 @@ function Members({ me }: { me: Me }) {
       {members.isPending && <LoadingBar />}
       <ConfirmModal
         open={removing !== null}
-        title="Remove member"
+        title={t('Remove member')}
         message={
           <>
-            Remove <strong>{removing?.name}</strong> from the company? They are signed out and lose
-            access to all sites.
+            {t('Remove')} <strong>{removing?.name}</strong>{' '}
+            {t('from the company? They are signed out and lose access to all sites.')}
           </>
         }
-        confirmLabel="Remove"
+        confirmLabel={t('Remove')}
         busy={remove.isPending}
         error={remove.isError ? errorMessage(remove.error) : null}
         onConfirm={() => removing && remove.mutate(removing.id)}
@@ -267,18 +268,18 @@ function Invites() {
   return (
     <Card className="p-5">
       <SectionTitle
-        title="Invite people"
-        hint="Send the link to a teammate. It works once and expires after 7 days."
+        title={t('Invite people')}
+        hint={t('Send the link to a teammate. It works once and expires after 7 days.')}
       />
       <div className="flex flex-wrap items-center gap-2">
         <div className="w-32">
           <Select value={role} onChange={(e) => setRole(e.target.value as Role)}>
-            <option value="member">Member</option>
-            <option value="owner">Owner</option>
+            <option value="member">{t('Member')}</option>
+            <option value="owner">{t('Owner')}</option>
           </Select>
         </div>
         <Button onClick={() => create.mutate()} disabled={create.isPending}>
-          {create.isPending ? 'Creating…' : 'Create invite link'}
+          {create.isPending ? t('Creating…') : t('Create invite link')}
         </Button>
       </div>
       {create.isError && (
@@ -288,7 +289,9 @@ function Invites() {
       )}
       {created && (
         <div className="animate-pop mt-4 rounded-lg border border-black/30 bg-black/[0.04] p-3">
-          <Label>New {created.role} invite · copy it now, it is shown once</Label>
+          <Label>
+            {t('New {role} invite · copy it now, it is shown once', { role: t(created.role) })}
+          </Label>
           <div className="mt-2 flex gap-2">
             <code className="flex-1 truncate rounded-md border border-black/10 bg-white px-3 py-2 font-mono text-xs text-black select-all">
               {created.url}
@@ -299,7 +302,7 @@ function Invites() {
                 void navigator.clipboard.writeText(created.url).then(() => setCopied(true))
               }
             >
-              {copied ? 'Copied' : 'Copy'}
+              {copied ? t('Copied') : t('Copy')}
             </Button>
           </div>
         </div>
@@ -309,10 +312,13 @@ function Invites() {
           {invites.data?.map((inv) => (
             <li key={inv.id} className="flex items-center gap-3 py-2.5 text-sm">
               <span className="rounded border border-black/15 px-1.5 py-0.5 font-mono text-[10px] tracking-wider text-neutral-700 uppercase">
-                {inv.role}
+                {t(inv.role)}
               </span>
               <span className="flex-1 text-neutral-600">
-                by {inv.created_by_name ?? 'someone'} · expires {formatLocalTime(inv.expires_at)}
+                {t('by {name} · expires {time}', {
+                  name: inv.created_by_name ?? t('someone'),
+                  time: formatLocalTime(inv.expires_at),
+                })}
               </span>
               <Button
                 variant="ghost"
@@ -320,7 +326,7 @@ function Invites() {
                 disabled={revoke.isPending}
                 onClick={() => revoke.mutate(inv.id)}
               >
-                Revoke
+                {t('Revoke')}
               </Button>
             </li>
           ))}
@@ -344,8 +350,8 @@ function SignInMethods({ me }: { me: Me }) {
   return (
     <Card className="p-5">
       <SectionTitle
-        title="Your sign-in methods"
-        hint="Link both to sign in with either. Keep at least one."
+        title={t('Your sign-in methods')}
+        hint={t('Link both to sign in with either. Keep at least one.')}
       />
       <ul className="space-y-2">
         {me.identities.map((i) => (
@@ -363,7 +369,7 @@ function SignInMethods({ me }: { me: Me }) {
               disabled={unlink.isPending}
               onClick={() => unlink.mutate(i.provider)}
             >
-              Unlink
+              {t('Unlink')}
             </Button>
           </li>
         ))}
@@ -375,8 +381,8 @@ function SignInMethods({ me }: { me: Me }) {
       )}
       {(canLinkGoogle || telegramBot) && (
         <div className="mt-4 space-y-3 border-t border-black/10 pt-4">
-          <Label>Link another</Label>
-          {canLinkGoogle && <GoogleButton label="Link Google account" />}
+          <Label>{t('Link another')}</Label>
+          {canLinkGoogle && <GoogleButton label={t('Link Google account')} />}
           {telegramBot && <TelegramLogin bot={telegramBot} />}
         </div>
       )}

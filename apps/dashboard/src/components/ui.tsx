@@ -9,6 +9,7 @@ import type {
   SelectHTMLAttributes,
 } from 'react';
 import type { DeviceStatus, EventType, SiteStatus } from '@netwatch/shared';
+import { t } from '../lib/i18n';
 
 export function cx(...parts: (string | false | null | undefined)[]): string {
   return parts.filter(Boolean).join(' ');
@@ -155,14 +156,14 @@ export function Alert({
 }
 
 /** Thin indeterminate bar for loading states. */
-export function LoadingBar({ label = 'Loading' }: { label?: string }) {
+export function LoadingBar({ label }: { label?: string }) {
   return (
     <div role="status" className="flex items-center gap-3 py-6">
       <div className="relative h-px w-40 overflow-hidden bg-black/10">
         <div className="animate-sweep absolute inset-y-0 w-1/3 bg-black" />
       </div>
       <Label>
-        {label}
+        {label ?? t('Loading')}
         <span className="animate-blink">_</span>
       </Label>
     </div>
@@ -261,10 +262,10 @@ export function ConfirmModal({
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={busy}>
-            Cancel
+            {t('Cancel')}
           </Button>
           <Button variant="danger" onClick={onConfirm} disabled={busy}>
-            {busy ? 'Working…' : confirmLabel}
+            {busy ? t('Working…') : confirmLabel}
           </Button>
         </>
       }
@@ -287,8 +288,8 @@ export function StatusDot({ status }: { status: DeviceStatus | SiteStatus }) {
   const live = status !== 'unknown';
   return (
     <span
-      title={status}
-      aria-label={status}
+      title={t(status)}
+      aria-label={t(status)}
       className={cx(
         'inline-block h-2 w-2 shrink-0 rounded-full',
         live && 'ping-ring',
@@ -305,7 +306,7 @@ const siteBadge: Record<SiteStatus, string> = {
 };
 
 export function SiteStatusBadge({ status }: { status: SiteStatus }) {
-  const label = status === 'unknown' ? 'awaiting agent' : status;
+  const label = status === 'unknown' ? t('awaiting agent') : t(status);
   return (
     <span
       className={cx(
@@ -334,7 +335,7 @@ export function EventBadge({ event }: { event: EventType }) {
         eventBadge[event],
       )}
     >
-      {event}
+      {t(event)}
     </span>
   );
 }

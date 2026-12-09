@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Button } from './ui';
+import { t } from '../lib/i18n';
 
 const CHECK_EVERY_MS = 5 * 60 * 1000;
 /** "Later" hides the prompt for this long before asking again. */
@@ -45,8 +46,8 @@ export function UpdatePrompt() {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!snoozedUntil) return;
-    const t = window.setTimeout(() => setNow(Date.now()), snoozedUntil - Date.now() + 100);
-    return () => window.clearTimeout(t);
+    const id = window.setTimeout(() => setNow(Date.now()), snoozedUntil - Date.now() + 100);
+    return () => window.clearTimeout(id);
   }, [snoozedUntil]);
 
   if (!available || now < snoozedUntil) return null;
@@ -58,13 +59,15 @@ export function UpdatePrompt() {
     >
       <div className="flex items-center gap-2 font-mono text-[11px] tracking-[0.14em] text-neutral-500 uppercase">
         <span className="ping-ring relative h-1.5 w-1.5 rounded-full bg-black text-black" />
-        Update
+        {t('Update')}
       </div>
       <h2 id="update-title" className="mt-1.5 font-semibold text-black">
-        A new version of OnePing is available
+        {t('A new version of OnePing is available')}
       </h2>
       <p className="mt-1 text-sm text-neutral-600">
-        Reload to get the latest features and fixes. Unsaved changes on this page will be lost.
+        {t(
+          'Reload to get the latest features and fixes. Unsaved changes on this page will be lost.',
+        )}
       </p>
       <div className="mt-4 flex justify-end gap-2">
         <Button
@@ -75,10 +78,10 @@ export function UpdatePrompt() {
             setNow(Date.now());
           }}
         >
-          Later
+          {t('Later')}
         </Button>
         <Button autoFocus onClick={() => window.location.reload()}>
-          Reload now
+          {t('Reload now')}
         </Button>
       </div>
     </div>

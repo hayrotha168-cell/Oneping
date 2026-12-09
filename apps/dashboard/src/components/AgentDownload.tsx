@@ -3,6 +3,7 @@ import { DOWNLOADS_PATH, fetchAgentRelease } from '../lib/api';
 import type { AgentRelease } from '../lib/api';
 import { formatLocalTime } from '../lib/format';
 import { Card, Label, cx, linkButtonCls } from './ui';
+import { t } from '../lib/i18n';
 
 export function useAgentRelease() {
   return useQuery({
@@ -49,11 +50,14 @@ export function AgentDownloadButton({ compact = false }: { compact?: boolean }) 
     <a
       href={fileUrl(file)}
       download
-      title={`OnePing Agent ${release.data.version} for Windows, ZIP (${formatSize(file.size)})`}
+      title={t('OnePing Agent {version} for Windows, ZIP ({size})', {
+        version: release.data.version,
+        size: formatSize(file.size),
+      })}
       className={cx(linkButtonCls, compact && 'px-2.5 py-1 font-mono text-xs tracking-wider')}
     >
       <DownloadIcon />
-      {compact ? 'AGENT' : 'Download agent'}
+      {compact ? 'AGENT' : t('Download agent')}
     </a>
   );
 }
@@ -65,7 +69,7 @@ export function AgentDownloadCard() {
     <Card glow className="overflow-hidden p-5">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <Label>Windows agent</Label>
+          <Label>{t('Windows agent')}</Label>
           <h3 className="mt-1 text-lg font-semibold text-black">
             OnePing Agent
             {release.data && (
@@ -78,12 +82,12 @@ export function AgentDownloadCard() {
         <MonitorGlyph />
       </div>
 
-      {release.isPending && <p className="mt-4 text-sm text-neutral-500">Checking…</p>}
+      {release.isPending && <p className="mt-4 text-sm text-neutral-500">{t('Checking…')}</p>}
       {release.isSuccess && !release.data && (
         <p className="mt-4 text-sm text-neutral-600">
-          No installer published yet. Run{' '}
+          {t('No installer published yet. Run')}{' '}
           <code className="font-mono text-neutral-800">pnpm --filter @netwatch/agent release</code>{' '}
-          and redeploy.
+          {t('and redeploy.')}
         </p>
       )}
       {release.data && <ReleaseFiles release={release.data} />}
@@ -93,10 +97,10 @@ export function AgentDownloadCard() {
 
 function ReleaseFiles({ release }: { release: AgentRelease }) {
   const label = {
-    exe: 'Setup (.exe) — recommended',
-    msi: 'MSI — for IT / Group Policy',
-    compact: 'Compact ZIP — setup + instructions',
-    zip: 'Full ZIP — both installers + instructions',
+    exe: t('Setup (.exe) — recommended'),
+    msi: t('MSI — for IT / Group Policy'),
+    compact: t('Compact ZIP — setup + instructions'),
+    zip: t('Full ZIP — both installers + instructions'),
   };
   return (
     <>
@@ -125,11 +129,11 @@ function ReleaseFiles({ release }: { release: AgentRelease }) {
           <dd className="text-neutral-700">{release.api_url}</dd>
         </div>
         <div className="flex gap-2">
-          <dt>BUILT</dt>
+          <dt>{t('BUILT')}</dt>
           <dd className="text-neutral-700">{formatLocalTime(release.built_at)}</dd>
         </div>
         {release.files[0] && (
-          <div className="flex gap-2" title="SHA-256 of the setup.exe">
+          <div className="flex gap-2" title={t('SHA-256 of the setup.exe')}>
             <dt>SHA256</dt>
             <dd className="truncate text-neutral-600">{release.files[0].sha256}</dd>
           </div>

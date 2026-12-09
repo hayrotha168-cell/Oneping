@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Button } from './ui';
+import { t } from '../lib/i18n';
 
 /** Chrome/Edge/Android: the browser's install prompt, kept until we show it. */
 interface BeforeInstallPromptEvent extends Event {
@@ -61,11 +62,11 @@ export function InstallAppBanner() {
     <div className="mb-5 flex items-center gap-3 rounded-lg border border-black/10 bg-white/80 p-3 md:hidden">
       <img src="/icon-192.png" alt="" className="h-10 w-10 rounded-lg border border-black/10" />
       <div className="min-w-0 flex-1 text-sm">
-        <div className="font-medium text-black">Install OnePing</div>
+        <div className="font-medium text-black">{t('Install OnePing')}</div>
         <div className="text-xs text-neutral-500">
           {prompt
-            ? 'Open it from your home screen like an app.'
-            : 'Tap Share, then "Add to Home Screen".'}
+            ? t('Open it from your home screen like an app.')
+            : t('Tap Share, then "Add to Home Screen".')}
         </div>
       </div>
       {prompt && (
@@ -76,12 +77,12 @@ export function InstallAppBanner() {
             void prompt.userChoice.then(() => setPrompt(null));
           }}
         >
-          Install
+          {t('Install')}
         </Button>
       )}
       <button
         type="button"
-        aria-label="Close"
+        aria-label={t('Close')}
         onClick={close}
         className="px-1 text-lg leading-none text-neutral-400 hover:text-black"
       >

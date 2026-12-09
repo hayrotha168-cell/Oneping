@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import type { Site, TelegramGroupInfo, TelegramGroupKind } from '@netwatch/shared';
 import { api, errorMessage } from '../lib/api';
 import { Alert, Button, Card, ConfirmModal, cx } from './ui';
+import { t } from '../lib/i18n';
 
 const GROUPS: {
   kind: TelegramGroupKind;
@@ -14,13 +15,13 @@ const GROUPS: {
     kind: 'alerts',
     title: 'Alert log group',
     command: '/connect',
-    hint: () => 'DOWN / UP alerts and site offline / online messages.',
+    hint: () => t('DOWN / UP alerts and site offline / online messages.'),
   },
   {
     kind: 'report',
     title: 'Report group',
     command: '/report',
-    hint: (site) => `The daily PDF report at ${site.report_time} (Phnom Penh).`,
+    hint: (site) => t('The daily PDF report at {time} (Phnom Penh).', { time: site.report_time }),
   },
 ];
 
@@ -54,11 +55,12 @@ export function TelegramGroupsCard({ site, onChange }: { site: Site; onChange: (
   return (
     <Card className="p-5">
       <h2 className="font-mono text-xs font-semibold tracking-[0.14em] text-black uppercase">
-        Telegram groups
+        {t('Telegram groups')}
       </h2>
       <p className="mt-1 text-sm text-neutral-500">
-        Messages come in Khmer and English. One group can be both the alert log and the report
-        group.
+        {t(
+          'Messages come in Khmer and English. One group can be both the alert log and the report group.',
+        )}
       </p>
       {info.isError && (
         <div className="mt-3">
@@ -68,7 +70,9 @@ export function TelegramGroupsCard({ site, onChange }: { site: Site; onChange: (
       {data && !data.webhook_ready && (
         <div className="mt-3">
           <Alert tone="info">
-            Linking from Telegram works on the live site only (it needs https and the bot token).
+            {t(
+              'Linking from Telegram works on the live site only (it needs https and the bot token).',
+            )}
           </Alert>
         </div>
       )}
@@ -123,12 +127,12 @@ function GroupRow(props: {
       props.onDisconnected();
     },
   });
-  const bot = props.bot ? `@${props.bot}` : 'the OnePing bot';
+  const bot = props.bot ? `@${props.bot}` : t('the OnePing bot');
 
   return (
     <section className="p-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="font-medium text-black">{props.title}</h3>
+        <h3 className="font-medium text-black">{t(props.title)}</h3>
         <span
           className={cx(
             'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-mono text-[11px] font-semibold uppercase',
@@ -141,7 +145,7 @@ function GroupRow(props: {
               group.connected ? 'bg-emerald-500' : 'bg-neutral-400',
             )}
           />
-          {group.connected ? 'Connected' : 'Not connected'}
+          {group.connected ? t('Connected') : t('Not connected')}
         </span>
       </div>
       <p className="mt-1 text-sm text-neutral-500">{props.hint}</p>
@@ -151,24 +155,24 @@ function GroupRow(props: {
           <span className="text-sm text-neutral-700">
             {group.title ? (
               <>
-                Group: <span className="font-medium text-black">{group.title}</span>
+                {t('Group:')} <span className="font-medium text-black">{group.title}</span>
               </>
             ) : (
               <>
-                Chat ID: <span className="font-mono">{props.chatId}</span>
+                {t('Chat ID:')} <span className="font-mono">{props.chatId}</span>
               </>
             )}
           </span>
           <span className="flex-1" />
           <Button variant="danger" onClick={() => setConfirm(true)}>
-            Disconnect group
+            {t('Disconnect group')}
           </Button>
         </div>
       ) : (
         <>
           <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-sm text-neutral-700">
             <li>
-              Add{' '}
+              {t('Add')}{' '}
               {props.bot ? (
                 <a
                   href={`https://t.me/${props.bot}?startgroup=true`}
@@ -181,9 +185,9 @@ function GroupRow(props: {
               ) : (
                 bot
               )}{' '}
-              to your Telegram group.
+              {t('to your Telegram group.')}
             </li>
-            <li>Send this message in the group:</li>
+            <li>{t('Send this message in the group:')}</li>
           </ol>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <code className="rounded-lg bg-black/[0.03] px-3 py-2 font-mono text-[15px] text-black ring-1 ring-black/10">
@@ -195,28 +199,33 @@ function GroupRow(props: {
                 void navigator.clipboard?.writeText(props.command).then(() => setCopied(true))
               }
             >
-              {copied ? 'Copied' : 'Copy'}
+              {copied ? t('Copied') : t('Copy')}
             </Button>
             <Button variant="ghost" disabled={props.checking} onClick={props.onCheck}>
-              {props.checking ? 'Checking…' : 'Check again'}
+              {props.checking ? t('Checking…') : t('Check again')}
             </Button>
           </div>
           <p className="mt-2 text-xs text-neutral-500">
-            The bot answers in the group when it is linked. This page updates by itself.
+            {t('The bot answers in the group when it is linked. This page updates by itself.')}
           </p>
         </>
       )}
 
       <ConfirmModal
         open={confirm}
-        title={`Disconnect the ${props.title.toLowerCase()}?`}
+        title={
+          props.kind === 'alerts'
+            ? t('Disconnect the alert log group?')
+            : t('Disconnect the report group?')
+        }
         message={
           (props.kind === 'alerts'
-            ? 'Alerts for this site stop until a group is linked again.'
-            : 'The daily report stops until a group is linked again.') +
-          ' The code changes, so send the new one to link a group.'
+            ? t('Alerts for this site stop until a group is linked again.')
+            : t('The daily report stops until a group is linked again.')) +
+          ' ' +
+          t('The code changes, so send the new one to link a group.')
         }
-        confirmLabel="Disconnect"
+        confirmLabel={t('Disconnect')}
         busy={disconnect.isPending}
         error={disconnect.isError ? errorMessage(disconnect.error) : null}
         onConfirm={() => disconnect.mutate()}
