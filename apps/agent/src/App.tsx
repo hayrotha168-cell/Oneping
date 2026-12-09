@@ -72,8 +72,8 @@ function RegisterScreen({ onRegistered }: { onRegistered: (s: StatusView) => voi
 
   return (
     <main className="register">
-      <h1>NetWatch Agent</h1>
-      <p className="muted">Connect this PC to your NetWatch dashboard.</p>
+      <h1>OnePing Agent</h1>
+      <p className="muted">Connect this PC to your OnePing dashboard.</p>
       <form onSubmit={submit}>
         <label>
           API URL
@@ -112,7 +112,7 @@ function StatusScreen({ status }: { status: StatusView }) {
     <main className="status">
       <header>
         <div>
-          <h1>{status.site_name ?? 'NetWatch Agent'}</h1>
+          <h1>{status.site_name ?? 'OnePing Agent'}</h1>
           <p className="muted">{status.api_url}</p>
         </div>
         <span className="muted">v{status.version}</span>

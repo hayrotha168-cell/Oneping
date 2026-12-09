@@ -44,7 +44,7 @@ export function AgentDownloadButton({ compact = false }: { compact?: boolean }) 
     <a
       href={fileUrl(exe)}
       download
-      title={`NetWatch Agent ${release.data.version} for Windows (${formatSize(exe.size)})`}
+      title={`OnePing Agent ${release.data.version} for Windows (${formatSize(exe.size)})`}
       className={cx(linkButtonCls, compact && 'px-2.5 py-1 font-mono text-xs tracking-wider')}
     >
       <DownloadIcon />
@@ -62,7 +62,7 @@ export function AgentDownloadCard() {
         <div>
           <Label>Windows agent</Label>
           <h3 className="mt-1 text-lg font-semibold text-white">
-            NetWatch Agent
+            OnePing Agent
             {release.data && (
               <span className="ml-2 font-mono text-sm font-normal text-neutral-400">
                 v{release.data.version}

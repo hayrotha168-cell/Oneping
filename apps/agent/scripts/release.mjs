@@ -3,7 +3,7 @@
 //   pnpm --filter @netwatch/agent release            (API URL defaults to production)
 //   pnpm --filter @netwatch/agent release -- --skip-build   (only re-stage the last build)
 // NETWATCH_API_URL overrides the API URL baked into the agent.
-// Output: apps/dashboard/public/downloads/{NetWatch-Agent-Setup.exe, NetWatch-Agent.msi, agent.json}
+// Output: apps/dashboard/public/downloads/{OnePing-Agent-Setup.exe, OnePing-Agent.msi, agent.json}
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
@@ -27,7 +27,7 @@ const { version } = JSON.parse(
 );
 
 if (!process.argv.includes('--skip-build')) {
-  console.log(`Building NetWatch Agent ${version} for ${apiUrl}…`);
+  console.log(`Building OnePing Agent ${version} for ${apiUrl}…`);
   const res = spawnSync('pnpm tauri build', {
     cwd: agentDir,
     stdio: 'inherit',
@@ -37,7 +37,7 @@ if (!process.argv.includes('--skip-build')) {
   if (res.status !== 0) process.exit(res.status ?? 1);
 }
 
-/** The bundle for this version; Tauri names it e.g. "NetWatch Agent_0.1.0_x64-setup.exe". */
+/** The bundle for this version; Tauri names it e.g. "OnePing Agent_0.1.0_x64-setup.exe". */
 function find(sub, suffix) {
   const dir = join(bundleDir, sub);
   const name = readdirSync(dir).find((f) => f.includes(`_${version}_`) && f.endsWith(suffix));
@@ -46,8 +46,8 @@ function find(sub, suffix) {
 }
 
 const files = [
-  { src: find('nsis', '-setup.exe'), name: 'NetWatch-Agent-Setup.exe', kind: 'exe' },
-  { src: find('msi', '.msi'), name: 'NetWatch-Agent.msi', kind: 'msi' },
+  { src: find('nsis', '-setup.exe'), name: 'OnePing-Agent-Setup.exe', kind: 'exe' },
+  { src: find('msi', '.msi'), name: 'OnePing-Agent.msi', kind: 'msi' },
 ];
 
 mkdirSync(outDir, { recursive: true });

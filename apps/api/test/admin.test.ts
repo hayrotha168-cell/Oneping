@@ -140,7 +140,7 @@ describe('telegram-test', () => {
       cookie: f.cookie,
     });
     expect(res.status).toBe(200);
-    expect(tg.texts()[0]).toContain('NetWatch test message');
+    expect(tg.texts()[0]).toContain('OnePing test message');
     const body = JSON.parse(String((tg.spy.mock.calls[0]?.[1] as RequestInit).body)) as {
       chat_id: string;
     };

@@ -1,7 +1,7 @@
 [package]
 name = "netwatch-agent"
 version = "0.1.0"
-description = "NetWatch site agent"
+description = "OnePing site agent"
 edition = "2024"
 
 [lib]

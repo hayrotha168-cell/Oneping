@@ -23,7 +23,7 @@ export function Logo({ className }: { className?: string }) {
         <span className="ping-ring h-1.5 w-1.5 rounded-full bg-white text-white" />
       </span>
       <span className="font-mono text-sm font-semibold tracking-[0.3em] text-white">
-        NETWATCH<span className="animate-blink">_</span>
+        ONEPING<span className="animate-blink">_</span>
       </span>
     </span>
   );
@@ -71,7 +71,7 @@ export function Layout() {
       <div className="bg-grid" />
       <header className="sticky top-0 z-40 border-b border-white/10 bg-black/70 backdrop-blur-xl">
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-8 px-4">
-          <NavLink to="/" aria-label="NetWatch home">
+          <NavLink to="/" aria-label="OnePing home">
             <Logo />
           </NavLink>
           <nav className="flex gap-1">

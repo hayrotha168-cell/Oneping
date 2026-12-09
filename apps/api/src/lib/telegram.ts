@@ -102,5 +102,5 @@ export function siteOnlineMessage(site: string): string {
 }
 
 export function testMessage(site: string): string {
-  return `✅ NetWatch test message\nSite: ${site}\nTelegram alerts for this site are working.`;
+  return `✅ OnePing test message\nSite: ${site}\nTelegram alerts for this site are working.`;
 }

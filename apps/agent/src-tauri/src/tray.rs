@@ -48,7 +48,7 @@ pub fn create<R: Runtime>(app: &AppHandle<R>, state: Arc<AgentState>) -> tauri::
     let menu = Menu::with_items(app, &[&open, &status, &quit])?;
 
     let mut builder = TrayIconBuilder::with_id("main")
-        .tooltip("NetWatch Agent")
+        .tooltip("OnePing Agent")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
@@ -77,7 +77,7 @@ pub fn create<R: Runtime>(app: &AppHandle<R>, state: Arc<AgentState>) -> tauri::
             let text = status_text(&state);
             let _ = status.set_text(&text);
             let _ = tray.set_tooltip(Some(format!(
-                "NetWatch Agent\n{}",
+                "OnePing Agent\n{}",
                 text.trim_start_matches("Status: ")
             )));
             tokio::time::sleep(Duration::from_secs(5)).await;

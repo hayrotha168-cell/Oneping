@@ -92,7 +92,7 @@ describe('GET /api/admin/reports/export', () => {
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toContain('text/csv');
     expect(res.headers.get('content-disposition')).toBe(
-      'attachment; filename="netwatch-test-site-events-2026-01-15_2026-01-15.csv"',
+      'attachment; filename="oneping-test-site-events-2026-01-15_2026-01-15.csv"',
     );
     const bytes = new Uint8Array(await res.arrayBuffer());
     expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]); // UTF-8 BOM for Excel

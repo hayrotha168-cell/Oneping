@@ -1,4 +1,8 @@
-# NetWatch
+# OnePing
+
+Product name **OnePing** (shown in the dashboard, agent, alerts and installers). The codebase keeps the
+codename `netwatch` for package names, the Worker, D1, env vars and the agent identifier `com.netwatch.agent`
+(changing that would move the agent's local data); do not rename those.
 
 Multi-site device monitoring. Windows agent (Tauri 2 + Rust) pings devices at each client site and
 syncs to a Cloudflare Worker API (Hono + D1). The same Worker serves the React dashboard as static

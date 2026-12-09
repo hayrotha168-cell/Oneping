@@ -1,6 +1,6 @@
 @import 'tailwindcss';
 
-/* NetWatch — monochrome "terminal" theme. Black & white; red/green appear only for status. */
+/* OnePing — monochrome "terminal" theme. Black & white; red/green appear only for status. */
 @theme {
   --font-sans: 'Inter', 'Segoe UI Variable', 'Segoe UI', system-ui, -apple-system, sans-serif;
   --font-mono:

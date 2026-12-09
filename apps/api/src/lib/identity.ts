@@ -68,7 +68,7 @@ export async function completeSignIn(c: Context<AppEnv>, p: ExternalProfile): Pr
   if (known) {
     if (current && current.id !== known.id) {
       throw new SignInError(
-        `This ${PROVIDER_NAMES[p.provider]} account already belongs to another NetWatch user`,
+        `This ${PROVIDER_NAMES[p.provider]} account already belongs to another OnePing user`,
       );
     }
     if (invite && invite.company_id !== known.company_id) {

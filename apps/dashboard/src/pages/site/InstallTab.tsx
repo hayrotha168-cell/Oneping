@@ -62,7 +62,7 @@ export function InstallTab({ site }: { site: Site }) {
         <ol className="space-y-3 text-sm text-neutral-300">
           {[
             'Download the agent and install it on an always-on Windows PC at the site.',
-            'Open NetWatch Agent, enter the API URL and the install key above, then click Register.',
+            'Open OnePing Agent, enter the API URL and the install key above, then click Register.',
             'The site turns online here within a minute and the devices start reporting.',
           ].map((step, i) => (
             <li key={step} className="flex gap-3">

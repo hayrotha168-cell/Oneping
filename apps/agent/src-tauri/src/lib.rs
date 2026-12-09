@@ -95,7 +95,7 @@ pub fn run() {
         })
         .run(tauri::generate_context!());
     if let Err(err) = result {
-        eprintln!("error while running NetWatch agent: {err}");
+        eprintln!("error while running OnePing agent: {err}");
         std::process::exit(1);
     }
 }

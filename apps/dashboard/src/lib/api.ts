@@ -55,7 +55,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
   } catch {
-    throw new ApiError(0, 'Cannot reach the NetWatch API');
+    throw new ApiError(0, 'Cannot reach the OnePing API');
   }
   if (res.status === 204) return undefined as T;
   const data = (await res.json().catch(() => null)) as T & { error?: string; issues?: Issue[] };

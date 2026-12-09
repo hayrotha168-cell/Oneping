@@ -1,4 +1,4 @@
-# NetWatch
+# OnePing
 
 Multi-site device monitoring. A small Windows agent at each client site pings the site's devices
 (routers, switches, NVRs, cameras, servers) and reports to a Cloudflare Worker. The Worker keeps the
@@ -26,13 +26,13 @@ You need a dashboard account and an always-on Windows 10/11 PC on the site's net
 1. **Create the site.** In the dashboard, click **+ New site**, enter its name, then add its devices
    (name, IP address, type) on the **Devices** tab.
 2. **Alerts (optional).** On the **Settings** tab, enter the Telegram chat or group ID that should
-   receive alerts, save, then click **Send test message**. Add the NetWatch bot to the group first.
+   receive alerts, save, then click **Send test message**. Add the OnePing bot to the group first.
 3. **Download the agent.** Open the site's **Install** tab and download **Setup (.exe)**. The MSI
    is for IT departments that deploy software by Group Policy. The header's **AGENT** button gets
    the same setup file.
 4. **Install it on the site PC.** Run the setup. Windows SmartScreen may warn because the installer
    is not code-signed yet: click **More info → Run anyway**.
-5. **Register.** NetWatch Agent opens after installing. The API URL is already filled in
+5. **Register.** OnePing Agent opens after installing. The API URL is already filled in
    (`https://oneping.1dev.biz`). Paste the **install key** from the Install tab and click
    **Register**.
 6. **Check.** Within a minute the site shows **ONLINE** in the dashboard and its devices turn up or
