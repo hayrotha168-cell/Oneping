@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import {
+  AGENT_UPDATE_GRACE_MS,
   agentEventsRequestSchema,
   compareVersions,
   heartbeatRequestSchema,
@@ -52,6 +53,7 @@ agentRoutes.use('/config', agentAuth);
 agentRoutes.use('/events', agentAuth);
 agentRoutes.use('/heartbeat', agentAuth);
 agentRoutes.use('/update', agentAuth);
+agentRoutes.use('/updating', agentAuth);
 agentRoutes.use('/scans/*', agentAuth);
 agentRoutes.route('/scans', agentScanRoutes);
 
@@ -82,6 +84,7 @@ agentRoutes.get('/update', async (c) => {
     releases.latest(c.env),
   ]);
   const target = site?.agent_update_to;
+  const forced = site?.agent_update_force === 1;
   const exe = latest?.files.find((f) => f.kind === 'exe');
   if (
     !target ||
@@ -92,14 +95,30 @@ agentRoutes.get('/update', async (c) => {
   ) {
     return c.body(null, 204);
   }
+  // A forced update installs right after this check (agents 0.1.5 do not call /updating).
+  if (forced) await markUpdating(c.env.DB, site_id);
   return c.json<AgentUpdateResponse>({
     version: latest.version,
     url: downloadUrl(c.env, exe),
     signature: exe.signature,
     notes: latest.notes ?? '',
     pub_date: new Date(latest.built_at).toISOString(),
-    force: site.agent_update_force === 1,
+    force: forced,
   });
+});
+
+/** Holds the site-offline alert while this agent installs an update and restarts. */
+async function markUpdating(db: D1Database, siteId: string) {
+  await db
+    .prepare('UPDATE sites SET agent_updating_until = ? WHERE id = ?')
+    .bind(Date.now() + AGENT_UPDATE_GRACE_MS, siteId)
+    .run();
+}
+
+/** Agents 0.1.6+ call this right before installing an update. */
+agentRoutes.post('/updating', async (c) => {
+  await markUpdating(c.env.DB, c.get('agent').site_id);
+  return c.body(null, 204);
 });
 
 agentRoutes.get('/config', async (c) => {

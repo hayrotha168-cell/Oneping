@@ -60,6 +60,53 @@ describe('scheduled() offline detection', () => {
     expect(results.map((r) => r.event)).toEqual(['SITE_OFFLINE', 'SITE_ONLINE']);
   });
 
+  it('holds the offline alert while the agent installs an update', async () => {
+    const f = await setupSite();
+    const tg = mockTelegram();
+    await call('/api/agent/heartbeat', {
+      token: f.token,
+      body: { agent_version: '0.1.5', statuses: [] },
+    });
+    const res = await call('/api/agent/updating', { method: 'POST', token: f.token });
+    expect(res.status).toBe(204);
+    const row = await env.DB.prepare(
+      'SELECT last_heartbeat_at AS t, agent_updating_until AS u FROM sites WHERE id = ?',
+    )
+      .bind(f.siteId)
+      .first<{ t: number; u: number }>();
+    const t = row?.t ?? 0;
+    const until = row?.u ?? 0;
+    expect(until - t).toBeGreaterThanOrEqual(10 * 60_000);
+
+    await runCron(t + 5 * 60_000); // restarting: no alert
+    expect(tg.texts()).toEqual([]);
+
+    // Back on the new version within the window: nothing was ever sent.
+    await call('/api/agent/heartbeat', {
+      token: f.token,
+      body: { agent_version: '0.1.6', statuses: [] },
+    });
+    expect(tg.texts()).toEqual([]);
+  });
+
+  it('alerts offline once the update window passes without the agent coming back', async () => {
+    const f = await setupSite();
+    const tg = mockTelegram();
+    await call('/api/agent/heartbeat', {
+      token: f.token,
+      body: { agent_version: '0.1.5', statuses: [] },
+    });
+    await call('/api/agent/updating', { method: 'POST', token: f.token });
+    const row = await env.DB.prepare('SELECT agent_updating_until AS u FROM sites WHERE id = ?')
+      .bind(f.siteId)
+      .first<{ u: number }>();
+    const until = row?.u ?? 0;
+    await runCron(until - 1);
+    expect(tg.texts()).toEqual([]);
+    await runCron(until + 1);
+    expect(tg.texts()).toEqual([siteOfflineMessage('Test Site')]);
+  });
+
   it('ignores sites that never sent a heartbeat', async () => {
     await setupSite();
     const tg = mockTelegram();

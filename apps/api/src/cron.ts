@@ -5,16 +5,19 @@ import { sendTelegram, sendTelegramDocument, siteOfflineMessage } from './lib/te
 import type { SiteRow } from './types';
 
 /**
- * Marks online sites with a stale heartbeat as offline. The conditional UPDATE means each
+ * Marks online sites with a stale heartbeat as offline, except while their agent installs an
+ * update (`agent_updating_until`; afterwards the alert goes out if it still has not come back).
+ * The conditional UPDATE means each
  * outage is alerted exactly once; the next heartbeat flips the site back online.
  */
 export async function detectOfflineSites(env: Env, now: number): Promise<string[]> {
   const { results } = await env.DB.prepare(
     `UPDATE sites SET site_status = 'offline'
-      WHERE site_status = 'online' AND last_heartbeat_at IS NOT NULL AND last_heartbeat_at < ?
+      WHERE site_status = 'online' AND last_heartbeat_at IS NOT NULL AND last_heartbeat_at < ?1
+        AND (agent_updating_until IS NULL OR agent_updating_until <= ?2)
       RETURNING id, name, telegram_chat_id`,
   )
-    .bind(now - SITE_OFFLINE_AFTER_MS)
+    .bind(now - SITE_OFFLINE_AFTER_MS, now)
     .all<Pick<SiteRow, 'id' | 'name' | 'telegram_chat_id'>>();
 
   for (const site of results) {

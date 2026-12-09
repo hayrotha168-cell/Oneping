@@ -107,7 +107,7 @@ pub async fn update_loop<R: Runtime>(
         match check(&app, &state).await {
             Ok(Some(update)) if is_forced(&update) => {
                 *lock(&updates.pending) = Some(update);
-                if let Err(e) = install(&app, &updates).await {
+                if let Err(e) = install(&app, &state, &updates).await {
                     eprintln!("forced update failed: {e:#}");
                 }
             }
@@ -132,10 +132,18 @@ pub async fn update_loop<R: Runtime>(
 
 /// Downloads, verifies and runs the installer. On Windows the installer closes this app and
 /// starts the new version when it finishes.
-pub async fn install<R: Runtime>(app: &AppHandle<R>, updates: &Updates) -> Result<()> {
+pub async fn install<R: Runtime>(
+    app: &AppHandle<R>,
+    state: &AgentState,
+    updates: &Updates,
+) -> Result<()> {
     let update = updates
         .take()
         .ok_or_else(|| anyhow!("no update is waiting"))?;
+    // Best effort: without it the update still installs, the site may just alert offline.
+    if let Err(e) = crate::sync::announce_update(state).await {
+        eprintln!("could not announce the update: {e:#}");
+    }
     update
         .download_and_install(|_, _| {}, || {})
         .await

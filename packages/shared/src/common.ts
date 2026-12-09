@@ -42,6 +42,8 @@ export const MAX_EVENT_BATCH = 500;
 
 /** A site with no heartbeat for this long is reported offline. */
 export const SITE_OFFLINE_AFTER_MS = 3 * 60 * 1000;
+/** An agent installing an update gets this long before its site is reported offline. */
+export const AGENT_UPDATE_GRACE_MS = 10 * 60 * 1000;
 
 export const uuidSchema = z.uuid();
 export const ipSchema = z.union([z.ipv4(), z.ipv6()]);

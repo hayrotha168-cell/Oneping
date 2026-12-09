@@ -54,6 +54,7 @@ export interface SiteRow {
   site_status: SiteStatus;
   agent_update_to: string | null;
   agent_update_force: number;
+  agent_updating_until: number | null;
   latitude: number | null;
   longitude: number | null;
   logo_updated_at: number | null;

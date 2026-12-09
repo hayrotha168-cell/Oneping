@@ -1,3 +1,4 @@
+import { env } from 'cloudflare:test';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { compareVersions } from '@netwatch/shared';
 import type {
@@ -116,6 +117,11 @@ describe('agent version manager', () => {
     expect((await beat('0.1.5')).update_now).toBe(true);
     const offer = await call('/api/agent/update?current=0.1.5', { token: f.token });
     expect(await json<AgentUpdateResponse>(offer)).toMatchObject({ version: '0.2.0', force: true });
+    // The forced offer installs at once: the offline alert waits for the restart.
+    const site = await env.DB.prepare('SELECT agent_updating_until AS u FROM sites WHERE id = ?')
+      .bind(f.siteId)
+      .first<{ u: number | null }>();
+    expect(site?.u).toBeGreaterThan(Date.now());
     // Once on the new version there is nothing left to do.
     expect((await beat('0.2.0')).update_now).toBe(false);
 

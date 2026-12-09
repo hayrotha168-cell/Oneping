@@ -39,9 +39,14 @@ fn snooze_update(updates: UpdateState<'_>) {
 
 /// "Install now": on success the app restarts into the new version and never returns.
 #[tauri::command]
-async fn install_update(app: tauri::AppHandle, updates: UpdateState<'_>) -> Result<(), String> {
+async fn install_update(
+    app: tauri::AppHandle,
+    state: AppState<'_>,
+    updates: UpdateState<'_>,
+) -> Result<(), String> {
+    let state = state.inner().clone();
     let updates = updates.inner().clone();
-    update::install(&app, &updates)
+    update::install(&app, &state, &updates)
         .await
         .map_err(|e| format!("{e:#}"))
 }

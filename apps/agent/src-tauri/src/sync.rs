@@ -145,6 +145,20 @@ struct HeartbeatResponse {
     update_now: bool,
 }
 
+/// Tells the API an update is about to install, so the restart does not raise a site-offline
+/// alert.
+pub async fn announce_update(state: &AgentState) -> Result<()> {
+    let creds = creds(state)?;
+    let res = state
+        .http
+        .post(url(&creds.api_url, "/api/agent/updating"))
+        .bearer_auth(&creds.token)
+        .send()
+        .await?;
+    check(res).await?;
+    Ok(())
+}
+
 pub async fn heartbeat(state: &Arc<AgentState>) -> Result<()> {
     let creds = creds(state)?;
     let views = state.device_views();
