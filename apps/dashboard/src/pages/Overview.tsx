@@ -83,7 +83,7 @@ export function OverviewPage() {
 
       {sites.length > 0 && (
         <div className="stagger mb-8" style={staggerStyle(4)}>
-          <SitesMap sites={sites} />
+          <MapCard sites={sites} />
         </div>
       )}
 
@@ -321,5 +321,29 @@ export function CreateSiteModal({ open, onClose }: { open: boolean; onClose: () 
       </form>
       {create.isError && <Alert>{errorMessage(create.error)}</Alert>}
     </Modal>
+  );
+}
+
+const MAP_HIDDEN_KEY = 'oneping.overview.mapHidden';
+
+/** The sites map with a Hide / Show button; the choice is remembered in this browser. */
+function MapCard({ sites }: { sites: OverviewSite[] }) {
+  const [hidden, setHidden] = useState(() => localStorage.getItem(MAP_HIDDEN_KEY) === '1');
+  const toggle = () => {
+    const next = !hidden;
+    setHidden(next);
+    if (next) localStorage.setItem(MAP_HIDDEN_KEY, '1');
+    else localStorage.removeItem(MAP_HIDDEN_KEY);
+  };
+  return (
+    <div>
+      <div className="mb-2 flex items-center justify-between">
+        <Label>Map</Label>
+        <Button variant="secondary" onClick={toggle} aria-expanded={!hidden}>
+          {hidden ? 'Show map' : 'Hide map'}
+        </Button>
+      </div>
+      {!hidden && <SitesMap sites={sites} />}
+    </div>
   );
 }
