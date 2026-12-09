@@ -57,7 +57,12 @@ export function DevicesTab({ site }: { site: Site }) {
     },
   });
 
-  const list = useMemo(() => devices.data ?? [], [devices.data]);
+  const [sort, setSort] = useState<DeviceSort>(loadSort);
+  const changeSort = (next: DeviceSort) => {
+    setSort(next);
+    localStorage.setItem(SORT_KEY, JSON.stringify(next));
+  };
+  const list = useMemo(() => sortDevices(devices.data ?? [], sort), [devices.data, sort]);
   // Checked rows; ids of devices that no longer exist drop out on their own.
   const [checked, setChecked] = useState<Set<string>>(new Set());
   const selected = list.filter((d) => checked.has(d.id));
@@ -110,6 +115,25 @@ export function DevicesTab({ site }: { site: Site }) {
       </div>
       {devices.isError && <Alert>{errorMessage(devices.error)}</Alert>}
       <div className="space-y-2 md:hidden">
+        {list.length > 1 && (
+          <label className="flex items-center justify-end gap-2 text-xs text-neutral-500">
+            Sort
+            <select
+              value={`${sort.key}:${sort.dir}`}
+              onChange={(e) => {
+                const [key, dir] = e.target.value.split(':') as [SortKey, SortDir];
+                changeSort({ key, dir });
+              }}
+              className="rounded-md border border-black/15 bg-white px-2 py-1 text-sm text-black"
+            >
+              {SORT_OPTIONS.map(([key, dir, label]) => (
+                <option key={`${key}:${dir}`} value={`${key}:${dir}`}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {list.map((d) => (
           <Card
             key={d.id}
@@ -184,10 +208,18 @@ export function DevicesTab({ site }: { site: Site }) {
                 />
               </Th>
               <Th className="w-8" />
-              <Th>Name</Th>
-              <Th>Address</Th>
-              <Th>Type</Th>
-              <Th className="text-right">Latency</Th>
+              <SortTh col="name" sort={sort} onSort={changeSort}>
+                Name
+              </SortTh>
+              <SortTh col="ip" sort={sort} onSort={changeSort}>
+                Address
+              </SortTh>
+              <SortTh col="type" sort={sort} onSort={changeSort}>
+                Type
+              </SortTh>
+              <SortTh col="latency" sort={sort} onSort={changeSort} right>
+                Latency
+              </SortTh>
               <Th>Last seen</Th>
               <Th className="text-right">Actions</Th>
             </tr>
@@ -475,5 +507,110 @@ function OldAgentNote({ siteId, address }: { siteId: string; address: string }) 
       This site's agent is version {agent}. Domain names need agent {HOSTNAME_MIN_AGENT_VERSION} or
       newer; until the PC is updated (Versions page) this device will show as down.
     </Alert>
+  );
+}
+
+type SortKey = 'name' | 'ip' | 'type' | 'latency';
+type SortDir = 'asc' | 'desc';
+interface DeviceSort {
+  key: SortKey;
+  dir: SortDir;
+}
+const SORT_KEY = 'oneping.devices.sort';
+const SORT_OPTIONS: [SortKey, SortDir, string][] = [
+  ['name', 'asc', 'Name A–Z'],
+  ['name', 'desc', 'Name Z–A'],
+  ['ip', 'asc', 'IP low–high'],
+  ['ip', 'desc', 'IP high–low'],
+  ['type', 'asc', 'Type A–Z'],
+  ['type', 'desc', 'Type Z–A'],
+  ['latency', 'asc', 'Latency fastest'],
+  ['latency', 'desc', 'Latency slowest'],
+];
+
+function loadSort(): DeviceSort {
+  try {
+    const v = JSON.parse(localStorage.getItem(SORT_KEY) ?? '') as Partial<DeviceSort>;
+    if (SORT_OPTIONS.some(([k, d]) => k === v.key && d === v.dir)) return v as DeviceSort;
+  } catch {
+    // no saved sort
+  }
+  return { key: 'name', dir: 'asc' };
+}
+
+const text = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
+
+/** IPv4 as a number (10.0.0.9 < 10.0.0.10); null for IPv6, host names and "gateway". */
+function ipv4Number(ip: string): number | null {
+  const parts = ip.split('.');
+  if (parts.length !== 4) return null;
+  let n = 0;
+  for (const p of parts) {
+    const v = Number(p);
+    if (!/^d{1,3}$/.test(p) || v > 255) return null;
+    n = n * 256 + v;
+  }
+  return n;
+}
+
+/** Sorted copy; ties fall back to the name. Devices without a latency stay last either way. */
+function sortDevices(devices: Device[], { key, dir }: DeviceSort): Device[] {
+  const sign = dir === 'asc' ? 1 : -1;
+  const cmp = (a: Device, b: Device): number => {
+    switch (key) {
+      case 'ip': {
+        const x = ipv4Number(a.ip);
+        const y = ipv4Number(b.ip);
+        if (x !== null && y !== null) return sign * (x - y);
+        if (x !== null || y !== null) return x !== null ? -1 : 1; // IPv4 first, then names
+        return sign * text.compare(a.ip, b.ip);
+      }
+      case 'type':
+        return sign * text.compare(a.type, b.type);
+      case 'latency': {
+        if (a.latency_ms == null || b.latency_ms == null) {
+          return a.latency_ms == null ? (b.latency_ms == null ? 0 : 1) : -1;
+        }
+        return sign * (a.latency_ms - b.latency_ms);
+      }
+      default:
+        return sign * text.compare(a.name, b.name);
+    }
+  };
+  return [...devices].sort((a, b) => cmp(a, b) || text.compare(a.name, b.name));
+}
+
+/** A column header that sorts the table (click again to reverse). */
+function SortTh({
+  col,
+  sort,
+  onSort,
+  right,
+  children,
+}: {
+  col: SortKey;
+  sort: DeviceSort;
+  onSort: (s: DeviceSort) => void;
+  right?: boolean;
+  children: string;
+}) {
+  const active = sort.key === col;
+  return (
+    <Th className={right ? 'text-right' : undefined}>
+      <button
+        type="button"
+        aria-sort={active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined}
+        onClick={() => onSort({ key: col, dir: active && sort.dir === 'asc' ? 'desc' : 'asc' })}
+        className={cx(
+          'inline-flex items-center gap-1 uppercase hover:text-black',
+          active && 'text-black',
+        )}
+      >
+        {children}
+        <span aria-hidden className={cx('text-[10px]', !active && 'opacity-30')}>
+          {active && sort.dir === 'desc' ? '▼' : '▲'}
+        </span>
+      </button>
+    </Th>
   );
 }
