@@ -121,6 +121,8 @@ const SITE_FIELDS = [
   'ping_interval_sec',
   'ping_timeout_ms',
   'fail_threshold',
+  'unstable_window',
+  'unstable_fails',
   'offline_alert',
   'latitude',
   'longitude',

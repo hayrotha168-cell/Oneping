@@ -154,6 +154,9 @@ th:first-child {
 .dot.down {
   background: #dc2626;
 }
+.dot.unstable {
+  background: #d97706;
+}
 
 /* Update popup */
 .overlay {
@@ -307,5 +310,9 @@ button.secondary:hover:not(:disabled) {
 }
 .ev-up {
   color: #16a34a;
+  font-weight: 600;
+}
+.ev-unstable {
+  color: #d97706;
   font-weight: 600;
 }

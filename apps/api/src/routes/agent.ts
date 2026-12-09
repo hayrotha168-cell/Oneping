@@ -22,6 +22,7 @@ import { insertEvents } from '../lib/events';
 import { readJson } from '../lib/http';
 import {
   deviceDownMessage,
+  deviceUnstableMessage,
   deviceUpMessage,
   sendTelegram,
   siteOnlineMessage,
@@ -124,13 +125,20 @@ agentRoutes.post('/updating', async (c) => {
 agentRoutes.get('/config', async (c) => {
   const { site_id } = c.get('agent');
   const site = await c.env.DB.prepare(
-    'SELECT name, config_version, ping_interval_sec, ping_timeout_ms, fail_threshold FROM sites WHERE id = ?',
+    `SELECT name, config_version, ping_interval_sec, ping_timeout_ms, fail_threshold,
+            unstable_window, unstable_fails FROM sites WHERE id = ?`,
   )
     .bind(site_id)
     .first<
       Pick<
         SiteRow,
-        'name' | 'config_version' | 'ping_interval_sec' | 'ping_timeout_ms' | 'fail_threshold'
+        | 'name'
+        | 'config_version'
+        | 'ping_interval_sec'
+        | 'ping_timeout_ms'
+        | 'fail_threshold'
+        | 'unstable_window'
+        | 'unstable_fails'
       >
     >();
   if (!site) throw new HTTPException(401, { message: 'Site no longer exists' });
@@ -151,6 +159,8 @@ agentRoutes.get('/config', async (c) => {
       interval: site.ping_interval_sec,
       timeout: site.ping_timeout_ms,
       threshold: site.fail_threshold,
+      unstable_window: site.unstable_window,
+      unstable_fails: Math.min(site.unstable_fails, site.unstable_window),
     },
     devices: results,
   });
@@ -169,7 +179,7 @@ agentRoutes.post('/events', async (c) => {
       id: e.id,
       device_id: e.device_id,
       event: e.event,
-      latency_ms: e.event === 'UP' ? (e.latency_ms ?? null) : null,
+      latency_ms: e.event === 'DOWN' ? null : (e.latency_ms ?? null),
       downtime_sec: e.event === 'UP' ? (e.downtime_sec ?? null) : null,
       occurred_at: e.occurred_at,
     })),
@@ -183,13 +193,13 @@ agentRoutes.post('/events', async (c) => {
     for (const e of fresh) latest.set(e.device_id, e);
     await c.env.DB.prepare(
       `UPDATE devices SET
-         status = CASE json_extract(j.value, '$.event') WHEN 'UP' THEN 'up' ELSE 'down' END,
+         status = CASE json_extract(j.value, '$.event')
+                    WHEN 'UP' THEN 'up' WHEN 'UNSTABLE' THEN 'unstable' ELSE 'down' END,
          latency_ms = CASE json_extract(j.value, '$.event')
-                        WHEN 'UP' THEN json_extract(j.value, '$.latency_ms') ELSE NULL END,
+                        WHEN 'DOWN' THEN NULL ELSE json_extract(j.value, '$.latency_ms') END,
          last_seen_at = CASE json_extract(j.value, '$.event')
-                          WHEN 'UP' THEN max(coalesce(devices.last_seen_at, 0),
-                                             json_extract(j.value, '$.occurred_at'))
-                          ELSE devices.last_seen_at END
+                          WHEN 'DOWN' THEN devices.last_seen_at ELSE max(coalesce(devices.last_seen_at, 0),
+                                             json_extract(j.value, '$.occurred_at')) END
        FROM json_each(?2) AS j
        WHERE devices.site_id = ?1 AND devices.id = json_extract(j.value, '$.device_id')`,
     )
@@ -209,9 +219,9 @@ agentRoutes.post('/events', async (c) => {
       const messages = fresh.flatMap((e) => {
         const d = byId.get(e.device_id);
         if (!d) return [];
-        return e.event === 'DOWN'
-          ? [deviceDownMessage(site.name, d, e.occurred_at)]
-          : [deviceUpMessage(site.name, d, e.downtime_sec ?? null)];
+        if (e.event === 'DOWN') return [deviceDownMessage(site.name, d, e.occurred_at)];
+        if (e.event === 'UNSTABLE') return [deviceUnstableMessage(site.name, d, e.occurred_at)];
+        return [deviceUpMessage(site.name, d, e.downtime_sec ?? null)];
       });
       c.executionCtx.waitUntil(
         (async () => {

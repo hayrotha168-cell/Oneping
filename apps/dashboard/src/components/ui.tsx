@@ -281,6 +281,7 @@ const dotColors: Record<DeviceStatus | SiteStatus, string> = {
   online: 'bg-emerald-500 text-emerald-600 shadow-[0_0_8px_currentColor]',
   down: 'bg-red-500 text-red-600 shadow-[0_0_8px_currentColor]',
   offline: 'bg-red-500 text-red-600 shadow-[0_0_8px_currentColor]',
+  unstable: 'bg-amber-500 text-amber-600 shadow-[0_0_8px_currentColor]',
   unknown: 'bg-neutral-400 text-neutral-400',
 };
 
@@ -324,6 +325,7 @@ const eventBadge: Record<EventType, string> = {
   DOWN: 'border-red-500/40 text-red-700',
   SITE_OFFLINE: 'border-red-500/40 bg-red-500/10 text-red-700',
   UP: 'border-emerald-600/30 text-emerald-700',
+  UNSTABLE: 'border-amber-500/50 text-amber-700',
   SITE_ONLINE: 'border-emerald-600/30 bg-emerald-500/10 text-emerald-700',
 };
 

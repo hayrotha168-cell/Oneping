@@ -96,6 +96,7 @@ impl AgentState {
                     fails: 0,
                     down_since: d.down_since,
                     latency_ms: d.latency_ms,
+                    recent: std::collections::VecDeque::new(),
                 };
                 (d.id, st)
             })
@@ -195,7 +196,7 @@ impl AgentState {
     pub fn apply_ping_results(
         &self,
         results: &HashMap<String, Option<u32>>,
-        threshold: u32,
+        rules: crate::pinger::Rules,
         now: i64,
     ) {
         let mut queued = false;
@@ -215,7 +216,7 @@ impl AgentState {
         for (id, result) in results {
             let st = devices.entry(id.clone()).or_default();
             let before = st.status;
-            if let Some(tr) = st.apply(*result, threshold, now) {
+            if let Some(tr) = st.apply(*result, rules, now) {
                 let ev = tr.into_event(id);
                 if let Err(e) = db.enqueue(&ev, now) {
                     eprintln!("failed to queue event: {e:#}");

@@ -33,11 +33,19 @@ fn status_text(state: &AgentState) -> String {
         .iter()
         .filter(|d| d.status == DeviceStatus::Down)
         .count();
+    let unstable = s
+        .devices
+        .iter()
+        .filter(|d| d.status == DeviceStatus::Unstable)
+        .count();
     let api = if s.connection.api_connected {
         "API connected"
     } else {
         "API offline"
     };
+    if unstable > 0 {
+        return format!("Status: {up} up, {down} down, {unstable} unstable · {api}");
+    }
     format!("Status: {up} up, {down} down · {api}")
 }
 

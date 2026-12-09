@@ -132,6 +132,10 @@ starts from empty tables, and Telegram is stubbed with `mockTelegram()` (spies o
 - **No offline alert during updates** (migration 0011 `sites.agent_updating_until`): agents 0.1.6+ call
   `POST /api/agent/updating` before installing, and a forced `/api/agent/update` offer sets it too (for 0.1.5). The cron
   skips the site-offline alert until then (`AGENT_UPDATE_GRACE_MS`, 10 min); later it alerts as usual.
+- **UNSTABLE** (migration 0014 `sites.unstable_window/unstable_fails`, default 5/2, 0 = off; agent 0.1.11+, `pinger.rs` `Rules`):
+  on a ping that answers, `unstable_fails`+ failures in the last `unstable_window` pings → UNSTABLE event + Telegram 🟡; back UP
+  (no downtime) after `unstable_window` good pings in a row. DOWN still = `fail_threshold` fails in a row (a real outage never
+  passes through UNSTABLE). Device status `unstable` is amber in the dashboard, agent and PDF; reports count only DOWN/UP.
 - **Offline alert switch** (migration 0013 `sites.offline_alert`, default on): Settings → Agent offline alert. Off = the cron and
   heartbeat still flip the site offline/online and log `SITE_OFFLINE`/`SITE_ONLINE`, but send no Telegram message.
 - **Agent PC info** (migration 0012 `agents.public_ip/local_ip`): each heartbeat stores `CF-Connecting-IP` as the public IP and,

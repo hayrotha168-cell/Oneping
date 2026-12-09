@@ -14,6 +14,7 @@ export const RULE = rgb(0.85, 0.85, 0.85);
 export const ZEBRA = rgb(0.965, 0.965, 0.965);
 export const RED = rgb(0.86, 0.15, 0.15);
 export const GREEN = rgb(0.02, 0.59, 0.41);
+export const AMBER = rgb(0.85, 0.47, 0.02);
 
 /**
  * The standard PDF fonts only cover Latin-1 (WinAnsi). Other characters, such as Khmer,

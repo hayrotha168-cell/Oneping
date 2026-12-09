@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { siteSettingsSchema } from '@netwatch/shared';
+import { UNSTABLE_MIN_AGENT_VERSION, siteSettingsSchema } from '@netwatch/shared';
 import type { Site, SiteLocation } from '@netwatch/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { api, errorMessage } from '../../lib/api';
@@ -26,6 +26,8 @@ const RANGE_MESSAGES: Record<string, string> = {
   ping_interval_sec: 'Enter a whole number from 5 to 3600',
   ping_timeout_ms: 'Enter a whole number from 100 to 10000',
   fail_threshold: 'Enter a whole number from 1 to 20',
+  unstable_window: 'Enter a whole number from 2 to 20',
+  unstable_fails: 'Enter a whole number from 0 to 20',
 };
 
 export function SettingsTab({ site }: { site: Site }) {
@@ -33,6 +35,8 @@ export function SettingsTab({ site }: { site: Site }) {
   const [intervalSec, setIntervalSec] = useState(String(site.ping_interval_sec));
   const [timeoutMs, setTimeoutMs] = useState(String(site.ping_timeout_ms));
   const [threshold, setThreshold] = useState(String(site.fail_threshold));
+  const [unstableWindow, setUnstableWindow] = useState(String(site.unstable_window));
+  const [unstableFails, setUnstableFails] = useState(String(site.unstable_fails));
   const [reportTime, setReportTime] = useState(site.report_time);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [saved, setSaved] = useState(false);
@@ -42,6 +46,8 @@ export function SettingsTab({ site }: { site: Site }) {
     ping_interval_sec: Number(intervalSec),
     ping_timeout_ms: Number(timeoutMs),
     fail_threshold: Number(threshold),
+    unstable_window: Number(unstableWindow),
+    unstable_fails: Number(unstableFails),
     report_time: reportTime,
   };
   const dirty =
@@ -49,6 +55,8 @@ export function SettingsTab({ site }: { site: Site }) {
     values.ping_interval_sec !== site.ping_interval_sec ||
     values.ping_timeout_ms !== site.ping_timeout_ms ||
     values.fail_threshold !== site.fail_threshold ||
+    values.unstable_window !== site.unstable_window ||
+    values.unstable_fails !== site.unstable_fails ||
     values.report_time !== site.report_time;
 
   const save = useMutation({
@@ -72,6 +80,12 @@ export function SettingsTab({ site }: { site: Site }) {
         errs[key] ??= range ? t(range) : issue.message;
       }
     }
+    if (
+      !errs.unstable_fails &&
+      !errs.unstable_window &&
+      values.unstable_fails > values.unstable_window
+    )
+      errs.unstable_fails = t('Cannot be more than the pings checked');
     setFieldErrors(errs);
     if (Object.keys(errs).length === 0) save.mutate();
   }
@@ -152,6 +166,52 @@ export function SettingsTab({ site }: { site: Site }) {
               {t('A device is reported down after about {s} s without replies.', {
                 s: Number(intervalSec) * Number(threshold) || '—',
               })}
+            </p>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field
+                label={t('Unstable: pings checked')}
+                hint="2–20"
+                error={fieldErrors.unstable_window}
+              >
+                {(id) => (
+                  <Input
+                    id={id}
+                    type="number"
+                    min={2}
+                    max={20}
+                    value={unstableWindow}
+                    onChange={(e) => setUnstableWindow(e.target.value)}
+                  />
+                )}
+              </Field>
+              <Field
+                label={t('Unstable: failed pings')}
+                hint={t('0 = off')}
+                error={fieldErrors.unstable_fails}
+              >
+                {(id) => (
+                  <Input
+                    id={id}
+                    type="number"
+                    min={0}
+                    max={20}
+                    value={unstableFails}
+                    onChange={(e) => setUnstableFails(e.target.value)}
+                  />
+                )}
+              </Field>
+            </div>
+            <p className="text-xs text-neutral-500">
+              {Number(unstableFails) > 0
+                ? t(
+                    'UNSTABLE when {f} or more of the last {w} pings failed but the device answers again; back UP after {w} good pings in a row. Needs agent {v}+.',
+                    {
+                      f: Number(unstableFails),
+                      w: Number(unstableWindow) || '—',
+                      v: UNSTABLE_MIN_AGENT_VERSION,
+                    },
+                  )
+                : t('UNSTABLE is off for this site.')}
             </p>
             <div className="grid gap-4 sm:grid-cols-[160px_1fr] sm:items-end">
               <Field

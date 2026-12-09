@@ -1,5 +1,5 @@
 // Mirrors `StatusView` in src-tauri/src/state.rs.
-export type DeviceStatus = 'up' | 'down' | 'unknown';
+export type DeviceStatus = 'up' | 'down' | 'unstable' | 'unknown';
 
 export interface DeviceView {
   id: string;
@@ -15,7 +15,7 @@ export interface LogEntry {
   id: string;
   device_name: string;
   ip: string;
-  event: 'DOWN' | 'UP';
+  event: 'DOWN' | 'UP' | 'UNSTABLE';
   latency_ms: number | null;
   downtime_sec: number | null;
   occurred_at: number;

@@ -10,6 +10,16 @@ pub struct Settings {
     pub timeout: u32,
     /// Consecutive failures before a device is DOWN.
     pub threshold: u32,
+    /// Pings looked at for UNSTABLE (API from migration 0014; older cached configs use 5).
+    #[serde(default = "default_unstable_window")]
+    pub unstable_window: u32,
+    /// Failures in that window that make a device UNSTABLE; 0 = off.
+    #[serde(default)]
+    pub unstable_fails: u32,
+}
+
+fn default_unstable_window() -> u32 {
+    5
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -36,6 +46,7 @@ pub struct AgentConfig {
 pub enum DeviceStatus {
     Up,
     Down,
+    Unstable,
     Unknown,
 }
 
@@ -44,6 +55,7 @@ impl DeviceStatus {
         match self {
             Self::Up => "up",
             Self::Down => "down",
+            Self::Unstable => "unstable",
             Self::Unknown => "unknown",
         }
     }
@@ -52,6 +64,7 @@ impl DeviceStatus {
         match s {
             "up" => Self::Up,
             "down" => Self::Down,
+            "unstable" => Self::Unstable,
             _ => Self::Unknown,
         }
     }
@@ -74,6 +87,7 @@ pub struct CachedDevice {
 pub enum EventKind {
     Down,
     Up,
+    Unstable,
 }
 
 /// One entry of `POST /api/agent/events`; also the stored queue payload.
@@ -93,7 +107,7 @@ pub struct LogEntry {
     pub id: String,
     pub device_name: String,
     pub ip: String,
-    /// "DOWN" or "UP".
+    /// "DOWN", "UP" or "UNSTABLE".
     pub event: String,
     pub latency_ms: Option<u32>,
     pub downtime_sec: Option<i64>,

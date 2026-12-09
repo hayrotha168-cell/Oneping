@@ -32,16 +32,19 @@ export const DEFAULT_SITE_DEVICES = [
  */
 export const AGENT_DISCONNECTED_ERROR = 'Agent disconnected';
 
-export const EVENT_TYPES = ['DOWN', 'UP', 'SITE_OFFLINE', 'SITE_ONLINE'] as const;
+export const EVENT_TYPES = ['DOWN', 'UP', 'UNSTABLE', 'SITE_OFFLINE', 'SITE_ONLINE'] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 
-export const DEVICE_STATUSES = ['up', 'down', 'unknown'] as const;
+export const DEVICE_STATUSES = ['up', 'down', 'unstable', 'unknown'] as const;
 export type DeviceStatus = (typeof DEVICE_STATUSES)[number];
 
 export const SITE_STATUSES = ['online', 'offline', 'unknown'] as const;
 export type SiteStatus = (typeof SITE_STATUSES)[number];
 
 export const DISPLAY_TIME_ZONE = 'Asia/Phnom_Penh';
+
+/** First agent version that reports UNSTABLE (older agents only send DOWN/UP). */
+export const UNSTABLE_MIN_AGENT_VERSION = '0.1.11';
 
 /** Max events accepted in one POST /api/agent/events batch. */
 export const MAX_EVENT_BATCH = 500;

@@ -61,7 +61,13 @@ describe('GET /api/agent/config', () => {
     const res = await call('/api/agent/config', { token: f.token });
     expect(res.status).toBe(200);
     const cfg = await json<AgentConfigResponse>(res);
-    expect(cfg.settings).toEqual({ interval: 30, timeout: 1000, threshold: 3 });
+    expect(cfg.settings).toEqual({
+      interval: 30,
+      timeout: 1000,
+      threshold: 3,
+      unstable_window: 5,
+      unstable_fails: 2,
+    });
     expect(cfg.site_name).toBe('Test Site');
     expect(cfg.devices.map((d) => d.id)).toEqual([f.deviceIds[0]]);
 
@@ -115,6 +121,64 @@ describe('POST /api/agent/events', () => {
     expect(tg.texts()).toHaveLength(2);
     const count = await env.DB.prepare('SELECT COUNT(*) AS n FROM events').first<{ n: number }>();
     expect(count?.n).toBe(2);
+  });
+
+  it('stores UNSTABLE, marks the device unstable and alerts it', async () => {
+    const f = await setupSite();
+    const tg = mockTelegram();
+    const t0 = Date.UTC(2026, 0, 15, 3, 0); // 10:00 in Phnom Penh
+    const res = await call('/api/agent/events', {
+      token: f.token,
+      body: {
+        events: [
+          {
+            id: crypto.randomUUID(),
+            device_id: f.deviceIds[0],
+            event: 'UNSTABLE',
+            latency_ms: 12,
+            occurred_at: t0,
+          },
+        ],
+      },
+    });
+    expect(res.status).toBe(200);
+    const device = await env.DB.prepare(
+      'SELECT status, latency_ms, last_seen_at FROM devices WHERE id = ?',
+    )
+      .bind(f.deviceIds[0])
+      .first<{ status: string; latency_ms: number; last_seen_at: number }>();
+    expect(device).toEqual({ status: 'unstable', latency_ms: 12, last_seen_at: t0 });
+    expect(tg.texts()).toEqual([
+      '🏢 Test Site\n🟡 Router (Router) មិនស្ថិរភាព (ping បាត់ខ្លះ) · 10.0.0.1 · 2026-01-15 10:00 (Asia/Phnom_Penh)\nRouter (Router) is UNSTABLE (some pings lost) · 10.0.0.1 · 2026-01-15 10:00 (Asia/Phnom_Penh)',
+    ]);
+    const hb = await call('/api/agent/heartbeat', {
+      token: f.token,
+      body: {
+        agent_version: '0.1.11',
+        statuses: [{ device_id: f.deviceIds[0], status: 'unstable', latency_ms: 9 }],
+      },
+    });
+    expect(hb.status).toBe(200);
+  });
+
+  it('saves the unstable settings and rejects more fails than pings', async () => {
+    const f = await setupSite();
+    const ok = await call(`/api/admin/sites/${f.siteId}`, {
+      method: 'PATCH',
+      cookie: f.cookie,
+      body: { unstable_window: 6, unstable_fails: 3 },
+    });
+    expect(ok.status).toBe(200);
+    expect(await json<{ unstable_window: number; unstable_fails: number }>(ok)).toMatchObject({
+      unstable_window: 6,
+      unstable_fails: 3,
+    });
+    const bad = await call(`/api/admin/sites/${f.siteId}`, {
+      method: 'PATCH',
+      cookie: f.cookie,
+      body: { unstable_window: 3, unstable_fails: 4 },
+    });
+    expect(bad.status).toBe(400);
   });
 
   it('rejects batches over 500 and bad events', async () => {

@@ -247,6 +247,7 @@ impl Db {
         let event = match ev.event {
             crate::model::EventKind::Down => "DOWN",
             crate::model::EventKind::Up => "UP",
+            crate::model::EventKind::Unstable => "UNSTABLE",
         };
         self.conn.execute(
             "INSERT OR IGNORE INTO event_log
@@ -317,6 +318,8 @@ mod tests {
                 interval: 30,
                 timeout: 1000,
                 threshold: 3,
+                unstable_window: 5,
+                unstable_fails: 2,
             },
             devices: ids
                 .iter()

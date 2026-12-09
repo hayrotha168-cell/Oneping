@@ -1,6 +1,6 @@
 //! Ping loop and the per-device up/down state machine.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::net::{IpAddr, ToSocketAddrs};
 use std::sync::Arc;
 use std::time::Duration;
@@ -12,6 +12,17 @@ use crate::state::AgentState;
 
 pub const MAX_CONCURRENT_PINGS: usize = 64;
 
+/// The site's DOWN / UNSTABLE rules (from the config settings).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Rules {
+    /// Consecutive failures before DOWN.
+    pub threshold: u32,
+    /// Pings looked at for UNSTABLE.
+    pub window: u32,
+    /// Failures in the window that make a device UNSTABLE when it answers again; 0 = off.
+    pub unstable_fails: u32,
+}
+
 /// In-memory state of one device. `down_since` is persisted so a restart during an outage
 /// neither re-alerts DOWN nor loses the downtime.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -20,6 +31,8 @@ pub struct DeviceState {
     pub fails: u32,
     pub down_since: Option<i64>,
     pub latency_ms: Option<u32>,
+    /// The last `window` results, oldest first (true = failed).
+    pub recent: VecDeque<bool>,
 }
 
 impl Default for DeviceState {
@@ -29,6 +42,7 @@ impl Default for DeviceState {
             fails: 0,
             down_since: None,
             latency_ms: None,
+            recent: VecDeque::new(),
         }
     }
 }
@@ -37,6 +51,10 @@ impl Default for DeviceState {
 pub enum Transition {
     Down {
         at: i64,
+    },
+    Unstable {
+        at: i64,
+        latency_ms: u32,
     },
     Up {
         at: i64,
@@ -47,30 +65,65 @@ pub enum Transition {
 
 impl DeviceState {
     /// Applies one ping result (`Some(rtt)` on success). Returns an event on state change only:
-    /// - `fails >= threshold` while not down → DOWN
+    /// - `fails >= threshold` in a row while not down → DOWN
     /// - first success while down → UP (with downtime since the DOWN)
+    /// - a success while up with `unstable_fails`+ failures in the last `window` pings → UNSTABLE
+    ///   (checked on a success, so a real outage goes straight to DOWN)
+    /// - unstable → UP once the last `window` pings all succeeded
     /// - unknown → up is silent (agent start-up is not a recovery)
-    pub fn apply(&mut self, result: Option<u32>, threshold: u32, now: i64) -> Option<Transition> {
+    pub fn apply(&mut self, result: Option<u32>, rules: Rules, now: i64) -> Option<Transition> {
+        let window = rules.window.max(1) as usize;
+        self.recent.push_back(result.is_none());
+        while self.recent.len() > window {
+            self.recent.pop_front();
+        }
+        let failed_recently =
+            u32::try_from(self.recent.iter().filter(|f| **f).count()).unwrap_or(u32::MAX);
         match result {
             Some(rtt) => {
                 self.fails = 0;
                 self.latency_ms = Some(rtt);
-                let was_down = self.status == DeviceStatus::Down;
-                self.status = DeviceStatus::Up;
-                if was_down {
-                    let downtime_sec = self.down_since.take().map(|t| ((now - t).max(0)) / 1000);
-                    return Some(Transition::Up {
-                        at: now,
-                        latency_ms: rtt,
-                        downtime_sec,
-                    });
+                match self.status {
+                    DeviceStatus::Down => {
+                        self.status = DeviceStatus::Up;
+                        // A fresh start: the outage's failures do not count towards UNSTABLE.
+                        self.recent.clear();
+                        let downtime_sec =
+                            self.down_since.take().map(|t| ((now - t).max(0)) / 1000);
+                        Some(Transition::Up {
+                            at: now,
+                            latency_ms: rtt,
+                            downtime_sec,
+                        })
+                    }
+                    DeviceStatus::Unstable => {
+                        if self.recent.len() >= window && failed_recently == 0 {
+                            self.status = DeviceStatus::Up;
+                            return Some(Transition::Up {
+                                at: now,
+                                latency_ms: rtt,
+                                downtime_sec: None,
+                            });
+                        }
+                        None
+                    }
+                    DeviceStatus::Up | DeviceStatus::Unknown => {
+                        if rules.unstable_fails > 0 && failed_recently >= rules.unstable_fails {
+                            self.status = DeviceStatus::Unstable;
+                            return Some(Transition::Unstable {
+                                at: now,
+                                latency_ms: rtt,
+                            });
+                        }
+                        self.status = DeviceStatus::Up;
+                        None
+                    }
                 }
-                None
             }
             None => {
                 self.fails = self.fails.saturating_add(1);
                 self.latency_ms = None;
-                if self.status != DeviceStatus::Down && self.fails >= threshold.max(1) {
+                if self.status != DeviceStatus::Down && self.fails >= rules.threshold.max(1) {
                     self.status = DeviceStatus::Down;
                     self.down_since = Some(now);
                     return Some(Transition::Down { at: now });
@@ -90,6 +143,14 @@ impl Transition {
                 device_id: device_id.into(),
                 event: EventKind::Down,
                 latency_ms: None,
+                downtime_sec: None,
+                occurred_at: at,
+            },
+            Self::Unstable { at, latency_ms } => QueuedEvent {
+                id,
+                device_id: device_id.into(),
+                event: EventKind::Unstable,
+                latency_ms: Some(latency_ms),
                 downtime_sec: None,
                 occurred_at: at,
             },
@@ -186,7 +247,12 @@ pub async fn ping_round(state: &Arc<AgentState>) {
             results.insert(id, r);
         }
     }
-    state.apply_ping_results(&results, cfg.settings.threshold, now_ms());
+    let rules = Rules {
+        threshold: cfg.settings.threshold,
+        window: cfg.settings.unstable_window,
+        unstable_fails: cfg.settings.unstable_fails,
+    };
+    state.apply_ping_results(&results, rules, now_ms());
 }
 
 pub async fn ping_loop(state: Arc<AgentState>) {
@@ -205,7 +271,16 @@ pub async fn ping_loop(state: Arc<AgentState>) {
 mod tests {
     use super::*;
 
-    const T: u32 = 3;
+    const T: Rules = Rules {
+        threshold: 3,
+        window: 5,
+        unstable_fails: 0,
+    };
+    const U: Rules = Rules {
+        threshold: 5,
+        window: 5,
+        unstable_fails: 2,
+    };
 
     #[test]
     fn goes_down_only_after_threshold_failures() {
@@ -266,6 +341,7 @@ mod tests {
             fails: 0,
             down_since: Some(10_000),
             latency_ms: None,
+            recent: VecDeque::new(),
         };
         assert_eq!(s.apply(None, T, 20_000), None);
         assert_eq!(s.apply(None, T, 30_000), None);
@@ -283,7 +359,81 @@ mod tests {
     #[test]
     fn threshold_zero_behaves_like_one() {
         let mut s = DeviceState::default();
-        assert_eq!(s.apply(None, 0, 1), Some(Transition::Down { at: 1 }));
+        let zero = Rules { threshold: 0, ..T };
+        assert_eq!(s.apply(None, zero, 1), Some(Transition::Down { at: 1 }));
+    }
+
+    #[test]
+    fn two_of_five_lost_then_answer_is_unstable() {
+        let mut s = DeviceState::default();
+        for t in 0..3 {
+            assert_eq!(s.apply(Some(1), U, t), None);
+        }
+        assert_eq!(s.apply(None, U, 3), None);
+        assert_eq!(s.apply(None, U, 4), None);
+        assert_eq!(
+            s.apply(Some(9), U, 5),
+            Some(Transition::Unstable {
+                at: 5,
+                latency_ms: 9
+            })
+        );
+        assert_eq!(s.status, DeviceStatus::Unstable);
+        // stays unstable until the last 5 pings all answered (the one at 5 counts)
+        for t in 6..9 {
+            assert_eq!(s.apply(Some(1), U, t), None);
+        }
+        assert_eq!(
+            s.apply(Some(1), U, 9),
+            Some(Transition::Up {
+                at: 9,
+                latency_ms: 1,
+                downtime_sec: None
+            })
+        );
+    }
+
+    #[test]
+    fn one_lost_ping_is_not_unstable() {
+        let mut s = DeviceState::default();
+        s.apply(Some(1), U, 0);
+        s.apply(None, U, 1);
+        assert_eq!(s.apply(Some(1), U, 2), None);
+        assert_eq!(s.status, DeviceStatus::Up);
+    }
+
+    #[test]
+    fn outage_goes_straight_to_down_and_recovery_is_clean() {
+        let mut s = DeviceState::default();
+        s.apply(Some(1), U, 0);
+        for t in 1..5 {
+            assert_eq!(s.apply(None, U, t * 1000), None);
+        }
+        assert_eq!(s.apply(None, U, 5000), Some(Transition::Down { at: 5000 }));
+        assert_eq!(
+            s.apply(Some(2), U, 65_000),
+            Some(Transition::Up {
+                at: 65_000,
+                latency_ms: 2,
+                downtime_sec: Some(60)
+            })
+        );
+        // the outage's failures do not make it UNSTABLE afterwards
+        assert_eq!(s.apply(Some(2), U, 66_000), None);
+        assert_eq!(s.status, DeviceStatus::Up);
+    }
+
+    #[test]
+    fn unstable_can_still_go_down() {
+        let mut s = DeviceState::default();
+        for r in [Some(1), None, None, Some(1)] {
+            s.apply(r, U, 0);
+        }
+        assert_eq!(s.status, DeviceStatus::Unstable);
+        for _ in 0..4 {
+            assert_eq!(s.apply(None, U, 1), None);
+        }
+        assert_eq!(s.apply(None, U, 2), Some(Transition::Down { at: 2 }));
     }
 
     #[test]

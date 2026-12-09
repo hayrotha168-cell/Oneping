@@ -24,6 +24,9 @@ export const siteSettingsSchema = z.object({
   ping_interval_sec: z.number().int().min(5).max(3600),
   ping_timeout_ms: z.number().int().min(100).max(10_000),
   fail_threshold: z.number().int().min(1).max(20),
+  /** UNSTABLE: at least `unstable_fails` failures (0 = off) in the last `unstable_window` pings. */
+  unstable_window: z.number().int().min(2).max(20),
+  unstable_fails: z.number().int().min(0).max(20),
   /** Alert log: DOWN/UP and site offline/online messages. */
   telegram_chat_id: telegramChatId,
   /** Daily PDF report; null turns the report off. */
@@ -62,6 +65,13 @@ export const updateSiteRequestSchema = siteSettingsSchema
   .partial()
   .refine((v) => Object.keys(v).length > 0, 'No fields to update')
   .refine(
+    (v) =>
+      v.unstable_fails === undefined ||
+      v.unstable_window === undefined ||
+      v.unstable_fails <= v.unstable_window,
+    { message: 'Unstable fails cannot be more than the pings checked', path: ['unstable_fails'] },
+  )
+  .refine(
     (v) => (v.latitude === undefined) === (v.longitude === undefined) && locationPaired(v),
     LOCATION_PAIR_MESSAGE,
   );
@@ -83,6 +93,8 @@ export interface Site {
   ping_interval_sec: number;
   ping_timeout_ms: number;
   fail_threshold: number;
+  unstable_window: number;
+  unstable_fails: number;
   config_version: number;
   last_heartbeat_at: number | null;
   site_status: SiteStatus;

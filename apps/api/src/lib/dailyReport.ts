@@ -1,6 +1,6 @@
 import { formatDuration, formatLocalTime } from '@netwatch/shared';
 import type { DeviceStatus } from '@netwatch/shared';
-import { CONTENT_WIDTH, GREEN, INK, MARGIN, MUTED, PdfWriter, RED, RULE } from './pdf';
+import { AMBER, CONTENT_WIDTH, GREEN, INK, MARGIN, MUTED, PdfWriter, RED, RULE } from './pdf';
 import type { Cell, Column } from './pdf';
 import { DISPLAY_OFFSET_MS, loadReport } from './reports';
 import type { SiteRow } from '../types';
@@ -116,6 +116,7 @@ export async function buildDailyReport(
     if (d.enabled !== 1) return { text: 'Disabled', color: MUTED };
     if (d.status === 'up') return { text: 'Up', color: GREEN, bold: true };
     if (d.status === 'down') return { text: 'Down', color: RED, bold: true };
+    if (d.status === 'unstable') return { text: 'Unstable', color: AMBER, bold: true };
     return { text: 'Unknown', color: MUTED };
   };
   w.table(
@@ -153,13 +154,14 @@ export async function buildDailyReport(
       ],
       shown.map((e) => {
         const bad = e.event === 'DOWN' || e.event === 'SITE_OFFLINE';
+        const warn = e.event === 'UNSTABLE';
         return [
           { text: formatLocalTime(e.occurred_at) },
           {
             text: e.device_id === null ? '(whole site)' : (e.device_name ?? '(deleted device)'),
           },
           { text: e.device_ip ?? '' },
-          { text: e.event.replace('_', ' '), color: bad ? RED : GREEN, bold: true },
+          { text: e.event.replace('_', ' '), color: bad ? RED : warn ? AMBER : GREEN, bold: true },
           { text: e.downtime_sec != null ? formatDuration(e.downtime_sec) : '' },
         ];
       }),

@@ -35,6 +35,10 @@ export interface AgentConfigResponse {
     timeout: number;
     /** Consecutive failures before a device is DOWN. */
     threshold: number;
+    /** Pings looked at for UNSTABLE (agents 0.1.11+). */
+    unstable_window: number;
+    /** Failures in that window that make a device UNSTABLE when it answers again; 0 = off. */
+    unstable_fails: number;
   };
   /** Enabled devices only. */
   devices: AgentConfigDevice[];
@@ -44,7 +48,7 @@ export interface AgentConfigResponse {
 export const agentEventSchema = z.object({
   id: uuidSchema,
   device_id: uuidSchema,
-  event: z.enum(['DOWN', 'UP']),
+  event: z.enum(['DOWN', 'UP', 'UNSTABLE']),
   latency_ms: z.number().int().nonnegative().nullable().optional(),
   downtime_sec: z.number().int().nonnegative().nullable().optional(),
   occurred_at: unixMsSchema,
@@ -65,7 +69,7 @@ export const heartbeatRequestSchema = z.object({
     .array(
       z.object({
         device_id: uuidSchema,
-        status: z.enum(['up', 'down', 'unknown']),
+        status: z.enum(['up', 'down', 'unstable', 'unknown']),
         latency_ms: z.number().int().nonnegative().nullable().optional(),
       }),
     )

@@ -161,6 +161,16 @@ export function deviceDownMessage(site: string, d: DeviceInfo, occurredAt: numbe
   );
 }
 
+/** Some pings failed but the device answers again (agents 0.1.11+). */
+export function deviceUnstableMessage(site: string, d: DeviceInfo, occurredAt: number): string {
+  const time = `${formatLocalTime(occurredAt)} (${DISPLAY_TIME_ZONE})`;
+  return groupMessage(
+    site,
+    `🟡 ${d.name} (${d.type}) មិនស្ថិរភាព (ping បាត់ខ្លះ) · ${d.ip} · ${time}`,
+    `${d.name} (${d.type}) is UNSTABLE (some pings lost) · ${d.ip} · ${time}`,
+  );
+}
+
 export function deviceUpMessage(site: string, d: DeviceInfo, downtimeSec: number | null): string {
   const took = downtimeSec == null ? null : formatDuration(downtimeSec);
   return groupMessage(

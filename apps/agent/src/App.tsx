@@ -115,6 +115,7 @@ function StatusScreen({ status }: { status: StatusView }) {
   const c = status.connection;
   const up = status.devices.filter((d) => d.status === 'up').length;
   const down = status.devices.filter((d) => d.status === 'down').length;
+  const unstable = status.devices.filter((d) => d.status === 'unstable').length;
   const conn = c.unauthorized
     ? { cls: 'down', text: 'Rejected — re-register this agent' }
     : c.api_connected
@@ -141,7 +142,8 @@ function StatusScreen({ status }: { status: StatusView }) {
         </Card>
         <Card label="Pending events">{status.pending_events}</Card>
         <Card label="Devices">
-          {up} up · {down} down · {status.devices.length} total
+          {up} up · {down} down{unstable > 0 && ` · ${unstable} unstable`} · {status.devices.length}{' '}
+          total
         </Card>
       </section>
       {c.last_error && !c.api_connected && <p className="error">{c.last_error}</p>}
@@ -215,11 +217,11 @@ function formatDuration(sec: number): string {
   return [d && `${d} d`, h && `${h} h`, m && `${m} min`].filter(Boolean).join(' ');
 }
 
-/** Device DOWN/UP events of the last 7 days, kept on this PC (refreshes every 5 s). */
+/** Device DOWN/UP/UNSTABLE events of the last 7 days, kept on this PC (refreshes every 5 s). */
 function EventLog() {
   const [rows, setRows] = useState<LogEntry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [filter, setFilter] = useState<'all' | 'DOWN' | 'UP'>('all');
+  const [filter, setFilter] = useState<'all' | 'DOWN' | 'UP' | 'UNSTABLE'>('all');
 
   useEffect(() => {
     let cancelled = false;
@@ -256,6 +258,7 @@ function EventLog() {
           <option value="all">All events</option>
           <option value="DOWN">Down only</option>
           <option value="UP">Up only</option>
+          <option value="UNSTABLE">Unstable only</option>
         </select>
       </div>
       <table>
@@ -273,12 +276,12 @@ function EventLog() {
           {shown.map((r) => (
             <tr key={r.id}>
               <td>
-                <span className={`dot ${r.event === 'UP' ? 'up' : 'down'}`} />
+                <span className={`dot ${r.event.toLowerCase()}`} />
               </td>
               <td className="mono nowrap">{timeFmt.format(new Date(r.occurred_at))}</td>
               <td>{r.device_name}</td>
               <td className="mono">{r.ip}</td>
-              <td className={r.event === 'UP' ? 'ev-up' : 'ev-down'}>{r.event}</td>
+              <td className={`ev-${r.event.toLowerCase()}`}>{r.event}</td>
               <td className="num">
                 {r.downtime_sec != null ? formatDuration(r.downtime_sec) : ''}
               </td>
