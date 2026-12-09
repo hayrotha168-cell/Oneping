@@ -243,3 +243,15 @@ button.secondary:hover:not(:disabled) {
   flex: 1;
   min-width: 0;
 }
+
+.notice {
+  margin: 0 0 16px;
+  padding: 10px 12px;
+  border: 1px solid #f3c7c7;
+  border-radius: 8px;
+  background: #fdf1f1;
+  color: #a12525;
+  font-size: 13px;
+  line-height: 1.45;
+  max-width: 420px;
+}

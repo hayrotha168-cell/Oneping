@@ -69,6 +69,8 @@ starts from empty tables, and Telegram is stubbed with `mockTelegram()` (spies o
 - Rust modules in `apps/agent/src-tauri/src`: `db.rs` (local SQLite, `user_version` migrations), `pinger.rs`
   (state machine + ping loop), `sync.rs` (register/config/heartbeat/flush loops), `state.rs`, `tray.rs`, `lib.rs`
   (Tauri wiring + commands `get_status`, `register`, `default_api_url`).
+- Self-reset (0.1.8+): when the API keeps rejecting the token for 5 min (site deleted / agent revoked), `state.reset_registration`
+  clears config, devices and the event queue and the UI shows the connect form with a notice (API URL prefilled).
 - Local DB: `%APPDATA%com.netwatch.agentagent.db`. Delete it to re-run first-time registration.
 - Headless runner (no UI) for testing against a local API:
   `cargo run --example headless -- --api http://localhost:8787 --key DEMO-SITE-0000-0001 --data ./tmp-agent`

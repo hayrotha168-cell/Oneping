@@ -36,6 +36,10 @@ pub mod keys {
     pub const SITE_ID: &str = "site_id";
     pub const CONFIG_VERSION: &str = "config_version";
     pub const CONFIG_JSON: &str = "config_json";
+    /// Why the agent was reset (shown on the connect form); cleared by the next registration.
+    pub const RESET_NOTICE: &str = "reset_notice";
+    /// The API URL before a reset, to prefill the connect form.
+    pub const LAST_API_URL: &str = "last_api_url";
 }
 
 pub const RETENTION_MS: i64 = 30 * 24 * 3600 * 1000;
@@ -92,6 +96,14 @@ impl Db {
              ON CONFLICT(key) DO UPDATE SET value = excluded.value",
             params![key, value],
         )?;
+        Ok(())
+    }
+
+    /// Forgets everything: registration, cached config, devices and queued events (the API
+    /// rejected this agent, so they can never be delivered).
+    pub fn reset_all(&self) -> Result<()> {
+        self.conn
+            .execute_batch("DELETE FROM config; DELETE FROM devices; DELETE FROM events_queue;")?;
         Ok(())
     }
 

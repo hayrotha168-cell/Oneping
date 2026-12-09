@@ -50,6 +50,10 @@ pub struct StatusView {
     pub config_version: Option<i64>,
     pub connection: Connection,
     pub pending_events: i64,
+    /// Set after a reset: why this agent must be connected again.
+    pub notice: Option<String>,
+    /// API URL used before the reset (prefills the connect form).
+    pub last_api_url: Option<String>,
     pub devices: Vec<DeviceView>,
 }
 
@@ -58,6 +62,8 @@ pub struct AgentState {
     config: RwLock<Option<AgentConfig>>,
     devices: Mutex<HashMap<String, DeviceState>>,
     connection: Mutex<Connection>,
+    /// When the API started rejecting our token (cleared by any successful call).
+    rejected_since: Mutex<Option<i64>>,
     pub http: reqwest::Client,
     /// Wakes the ping loop when devices/settings change.
     pub config_changed: Notify,
@@ -103,6 +109,7 @@ impl AgentState {
             config: RwLock::new(config),
             devices: Mutex::new(devices),
             connection: Mutex::new(Connection::default()),
+            rejected_since: Mutex::new(None),
             http,
             config_changed: Notify::new(),
             config_refresh: Notify::new(),
@@ -245,6 +252,7 @@ impl AgentState {
 
     pub fn record_success(&self, now: i64) {
         let mut c = lock(&self.connection);
+        *lock(&self.rejected_since) = None;
         c.api_connected = true;
         c.unauthorized = false;
         c.last_sync_at = Some(now);
@@ -258,13 +266,42 @@ impl AgentState {
         c.last_error = Some(format!("{err:#}"));
     }
 
+    /// Records a rejection; returns how long (ms) the API has been rejecting this agent.
+    pub fn rejected_for(&self, now: i64) -> i64 {
+        let mut since = lock(&self.rejected_since);
+        now - *since.get_or_insert(now)
+    }
+
+    /// The site was deleted or this agent disconnected: forget it all so the connect form shows.
+    pub fn reset_registration(&self, notice: &str) -> Result<()> {
+        let db = self.db();
+        let api_url = db.get(keys::API_URL)?;
+        db.reset_all()?;
+        db.set(keys::RESET_NOTICE, notice)?;
+        if let Some(url) = api_url {
+            db.set(keys::LAST_API_URL, &url)?;
+        }
+        drop(db);
+        *self
+            .config
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+        lock(&self.devices).clear();
+        *lock(&self.connection) = Connection::default();
+        *lock(&self.rejected_since) = None;
+        self.config_changed.notify_waiters();
+        Ok(())
+    }
+
     pub fn status(&self) -> StatusView {
-        let (api_url, site_id, pending) = {
+        let (api_url, site_id, pending, notice, last_api_url) = {
             let db = self.db();
             (
                 db.get(keys::API_URL).ok().flatten(),
                 db.get(keys::SITE_ID).ok().flatten(),
                 db.pending_count().unwrap_or(0),
+                db.get(keys::RESET_NOTICE).ok().flatten(),
+                db.get(keys::LAST_API_URL).ok().flatten(),
             )
         };
         let token_present = self.credentials().is_some();
@@ -279,10 +316,55 @@ impl AgentState {
             connection: lock(&self.connection).clone(),
             pending_events: pending,
             devices: self.device_views(),
+            notice,
+            last_api_url,
         }
     }
 }
 
 pub fn require<T>(v: Option<T>, what: &str) -> Result<T> {
     v.ok_or_else(|| anyhow!("{what} missing"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::{EventKind, QueuedEvent};
+
+    #[test]
+    fn reset_forgets_registration_devices_and_queue() {
+        let state = AgentState::new(Db::open_in_memory().unwrap()).unwrap();
+        state
+            .save_registration("https://oneping.example", "a1", "a1.secret", "s1")
+            .unwrap();
+        let ev = QueuedEvent {
+            id: "e1".into(),
+            device_id: "d".into(),
+            event: EventKind::Down,
+            latency_ms: None,
+            downtime_sec: None,
+            occurred_at: 5,
+        };
+        state.db().enqueue(&ev, 10).unwrap();
+        assert!(state.is_registered());
+
+        // Rejections are timed from the first one; a success starts over.
+        assert_eq!(state.rejected_for(1_000), 0);
+        assert_eq!(state.rejected_for(61_000), 60_000);
+        state.record_success(62_000);
+        assert_eq!(state.rejected_for(70_000), 0);
+
+        state.reset_registration("gone").unwrap();
+        let s = state.status();
+        assert!(!s.registered);
+        assert_eq!(s.pending_events, 0);
+        assert_eq!(s.notice.as_deref(), Some("gone"));
+        assert_eq!(s.last_api_url.as_deref(), Some("https://oneping.example"));
+
+        // Registering again clears the notice.
+        state
+            .save_registration("https://oneping.example", "a2", "a2.secret", "s2")
+            .unwrap();
+        assert_eq!(state.status().notice, None);
+    }
 }

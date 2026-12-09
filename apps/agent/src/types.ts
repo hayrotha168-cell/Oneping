@@ -25,4 +25,7 @@ export interface StatusView {
   };
   pending_events: number;
   devices: DeviceView[];
+  /** Set after the agent reset itself (site deleted or agent removed). */
+  notice: string | null;
+  last_api_url: string | null;
 }

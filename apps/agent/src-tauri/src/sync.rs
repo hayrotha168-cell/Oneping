@@ -68,10 +68,27 @@ async fn check(res: reqwest::Response) -> Result<reqwest::Response> {
     Ok(res)
 }
 
+/// How long the API must keep rejecting this agent before it resets itself (so a brief API
+/// fault never unregisters a working PC).
+pub const RESET_AFTER_REJECTED_MS: i64 = 5 * 60 * 1000;
+
+pub const RESET_NOTICE: &str = "This PC was disconnected: its site was deleted or the agent was removed. Its local data was cleared. Enter an install key to connect it again.";
+
 fn note(state: &AgentState, r: &Result<impl Sized>) {
     match r {
         Ok(_) => state.record_success(now_ms()),
-        Err(e) => state.record_failure(e, e.is::<Unauthorized>()),
+        Err(e) if e.is::<Unauthorized>() => {
+            state.record_failure(e, true);
+            if state.rejected_for(now_ms()) >= RESET_AFTER_REJECTED_MS {
+                match state.reset_registration(RESET_NOTICE) {
+                    Ok(()) => eprintln!(
+                        "agent rejected for 5 minutes: reset, waiting for a new install key"
+                    ),
+                    Err(e) => eprintln!("could not reset the agent: {e:#}"),
+                }
+            }
+        }
+        Err(e) => state.record_failure(e, false),
     }
 }
 
@@ -287,7 +304,10 @@ pub async fn flush_loop(state: Arc<AgentState>) {
     loop {
         wait_registered(&state).await;
         let r = flush_queue(&state).await;
-        note(&state, &r);
+        // An empty queue makes no API call: it says nothing about the connection.
+        if !matches!(r, Ok(0)) {
+            note(&state, &r);
+        }
         match r {
             Ok(_) => {
                 delay = FLUSH_EVERY;

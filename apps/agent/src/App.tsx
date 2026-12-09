@@ -45,12 +45,18 @@ export function App() {
       <UpdatePopup />
     </>
   ) : (
-    <RegisterScreen onRegistered={setStatus} />
+    <RegisterScreen status={status} onRegistered={setStatus} />
   );
 }
 
-function RegisterScreen({ onRegistered }: { onRegistered: (s: StatusView) => void }) {
-  const [apiUrl, setApiUrl] = useState('');
+function RegisterScreen({
+  status,
+  onRegistered,
+}: {
+  status: StatusView;
+  onRegistered: (s: StatusView) => void;
+}) {
+  const [apiUrl, setApiUrl] = useState(status.last_api_url ?? '');
   const [installKey, setInstallKey] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -79,6 +85,7 @@ function RegisterScreen({ onRegistered }: { onRegistered: (s: StatusView) => voi
       <img src="/logo-mark.png" alt="" className="brand-mark brand-mark-lg" />
       <h1>OnePing Agent</h1>
       <p className="muted">Connect this PC to your OnePing dashboard.</p>
+      {status.notice && <p className="notice">{status.notice}</p>}
       <form onSubmit={submit}>
         <label>
           API URL
