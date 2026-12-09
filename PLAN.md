@@ -329,7 +329,7 @@ the operator's OK.
   signed with `~/.tauri/oneping-updater.key` (public key in `tauri.conf.json`).
 
 - [x] API + tests, dashboard Versions page, agent updater + popup, signed release script
-- [ ] Deploy (migrate remote, deploy) after the operator confirms; install 0.1.3 by hand once
+- [x] Deploy (migrated + deployed 2026-12-09); install 0.1.3 by hand once on existing PCs
 - **Done when:** an owner clicks Update for a site, that PC shows the popup, and after Install now
   the Versions page shows the new version as up to date.
 
