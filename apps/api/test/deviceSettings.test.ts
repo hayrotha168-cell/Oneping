@@ -40,8 +40,8 @@ describe('device types and default devices', () => {
     );
     expect(defaults.map((d) => [d.name, d.ip, d.type])).toEqual([
       ['Gateway', 'gateway', 'Router'],
-      ['Google', 'www.google.com', 'Domain name'],
-      ['Cloudflare', 'www.cloudflare.com', 'Domain name'],
+      ['Google', '8.8.8.8', 'Server'],
+      ['Cloudflare', '1.1.1.1', 'Server'],
       ['TC', 'www.tc.com.kh', 'Domain name'],
       ['Facebook', 'www.facebook.com', 'Domain name'],
     ]);
@@ -53,10 +53,10 @@ describe('device types and default devices', () => {
       await call(`/api/admin/sites/${site.id}/devices`, { cookie }),
     );
     expect(devices.map((d) => d.ip).sort()).toEqual([
+      '1.1.1.1',
+      '8.8.8.8',
       'gateway',
-      'www.cloudflare.com',
       'www.facebook.com',
-      'www.google.com',
       'www.tc.com.kh',
     ]);
 

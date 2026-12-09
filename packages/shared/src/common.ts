@@ -20,8 +20,8 @@ export const GATEWAY_ADDRESS = 'gateway';
 /** The devices a new company's sites start with (editable on the Company page). */
 export const DEFAULT_SITE_DEVICES = [
   { name: 'Gateway', ip: GATEWAY_ADDRESS, type: 'Router' },
-  { name: 'Google', ip: 'www.google.com', type: 'Domain name' },
-  { name: 'Cloudflare', ip: 'www.cloudflare.com', type: 'Domain name' },
+  { name: 'Google', ip: '8.8.8.8', type: 'Server' },
+  { name: 'Cloudflare', ip: '1.1.1.1', type: 'Server' },
   { name: 'TC', ip: 'www.tc.com.kh', type: 'Domain name' },
   { name: 'Facebook', ip: 'www.facebook.com', type: 'Domain name' },
 ] as const;
