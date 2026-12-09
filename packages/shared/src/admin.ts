@@ -64,6 +64,8 @@ export interface Site {
   agent_update_to: string | null;
   latitude: number | null;
   longitude: number | null;
+  /** When the logo was last changed (versions its URL); null = no logo. */
+  logo_updated_at: number | null;
   created_at: number;
 }
 
@@ -106,6 +108,7 @@ export interface OverviewSite {
   devices_unknown: number;
   latitude: number | null;
   longitude: number | null;
+  logo_updated_at: number | null;
 }
 export interface OverviewResponse {
   sites: OverviewSite[];
@@ -168,3 +171,9 @@ export type ExportQuery = z.infer<typeof exportQuerySchema>;
 
 /** Max rows in the Events sheet of one export. */
 export const MAX_EXPORT_ROWS = 100_000;
+
+// Site logos: PUT /api/admin/sites/:id/logo (raw image body), GET (image), DELETE
+export const LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const;
+export type LogoType = (typeof LOGO_TYPES)[number];
+/** The dashboard resizes logos to 256 px before uploading, so this is generous. */
+export const LOGO_MAX_BYTES = 200 * 1024;

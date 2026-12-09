@@ -22,6 +22,7 @@ import { sendTelegram, testMessage } from '../lib/telegram';
 import { companyRoutes } from './company';
 import { reportRoutes } from './reports';
 import { updateRoutes } from './updates';
+import { logoRoutes } from './logos';
 import type { AppEnv, DeviceRow, SiteRow } from '../types';
 
 export const adminRoutes = new Hono<AppEnv>();
@@ -31,6 +32,7 @@ adminRoutes.use('*', userAuth);
 adminRoutes.route('/reports', reportRoutes);
 adminRoutes.route('/', companyRoutes);
 adminRoutes.route('/', updateRoutes);
+adminRoutes.route('/', logoRoutes);
 
 // ---------- Sites ----------
 
@@ -257,7 +259,7 @@ adminRoutes.delete('/sites/:id/devices/:deviceId', async (c) => {
 
 adminRoutes.get('/overview', async (c) => {
   const { results } = await c.env.DB.prepare(
-    `SELECT s.id, s.name, s.site_status, s.last_heartbeat_at, s.latitude, s.longitude,
+    `SELECT s.id, s.name, s.site_status, s.last_heartbeat_at, s.latitude, s.longitude, s.logo_updated_at,
             COUNT(d.id) AS devices_total,
             COALESCE(SUM(d.status = 'up'), 0) AS devices_up,
             COALESCE(SUM(d.status = 'down'), 0) AS devices_down,

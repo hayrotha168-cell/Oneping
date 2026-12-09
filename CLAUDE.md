@@ -127,6 +127,15 @@ starts from empty tables, and Telegram is stubbed with `mockTelegram()` (spies o
   address search via OSM Nominatim limited to Cambodia, My location) and `SitesMap` on Overview (pins
   coloured by site status). Respect the OSM tile/Nominatim usage policies (light use, one search per click).
 
+### Site logos and new-version prompt
+
+- Logos: `site_logos` table (migration 0005; blob kept out of `sites`), `sites.logo_updated_at` versions the URL.
+  `routes/logos.ts`: `PUT/GET/DELETE /api/admin/sites/:id/logo` (PNG/JPEG/WebP by magic bytes, ≤ 200 KB,
+  served with nosniff + immutable cache). The dashboard resizes to 256 px WebP first (`components/SiteLogo.tsx`)
+  and shows logos on site cards, the site header, Settings → Logo and map pins.
+- New-version prompt: `vite.config.ts` bakes `__BUILD_ID__` and writes `dist/version.json`;
+  `components/UpdatePrompt.tsx` checks it every 5 min and on tab focus (not in dev) and offers Reload now / Later.
+
 ### UI theme
 
 White background, black text, "terminal" style (`src/index.css`): dot-grid background, mono uppercase labels

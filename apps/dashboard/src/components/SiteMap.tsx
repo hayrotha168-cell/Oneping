@@ -4,6 +4,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { MapContainer, Marker, Popup, TileLayer, useMap, useMapEvents } from 'react-leaflet';
 import type { OverviewSite, SiteLocation, SiteStatus } from '@netwatch/shared';
+import { siteLogoUrl } from '../lib/api';
 import { Button, Input } from './ui';
 
 // OpenStreetMap: no API key. Tile and search use follow the OSM usage policies (light use only).
@@ -32,6 +33,17 @@ function dotIcon(color: string, size = 18): L.DivIcon {
   });
 }
 const PICK_ICON = dotIcon('#0a0a0a', 22);
+
+/** The site's logo in a circle whose ring shows the site status. */
+function logoIcon(url: string, color: string, size = 38): L.DivIcon {
+  return L.divIcon({
+    className: '',
+    iconSize: [size, size],
+    iconAnchor: [size / 2, size / 2],
+    popupAnchor: [0, -size / 2],
+    html: `<span style="display:block;width:${size}px;height:${size}px;border-radius:9999px;background:#fff url('${encodeURI(url)}') center/78% no-repeat;border:3px solid ${color};box-shadow:0 2px 6px rgb(0 0 0 / .35)"></span>`,
+  });
+}
 
 // ---------- Picker ----------
 
@@ -218,7 +230,11 @@ export function SitesMap({ sites, height = 360 }: { sites: OverviewSite[]; heigh
           <Marker
             key={s.id}
             position={[s.latitude!, s.longitude!]}
-            icon={dotIcon(STATUS_COLOR[s.site_status])}
+            icon={
+              s.logo_updated_at
+                ? logoIcon(siteLogoUrl(s.id, s.logo_updated_at), STATUS_COLOR[s.site_status])
+                : dotIcon(STATUS_COLOR[s.site_status])
+            }
             title={s.name}
           >
             <Popup>

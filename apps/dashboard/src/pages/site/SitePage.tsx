@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router';
 import { api, errorMessage } from '../../lib/api';
 import { formatLocalTime, timeAgo } from '../../lib/format';
 import { PageHeader } from '../../components/Layout';
+import { SiteLogo } from '../../components/SiteLogo';
 import { Alert, LoadingBar, SiteStatusBadge, cx } from '../../components/ui';
 import { EventsView } from '../../components/EventsView';
 import { DevicesTab } from './DevicesTab';
@@ -52,6 +53,7 @@ export function SitePage() {
         eyebrow="Site"
         title={
           <span className="flex items-center gap-3">
+            <SiteLogo siteId={s.id} version={s.logo_updated_at} name={s.name} size={44} />
             {s.name} <SiteStatusBadge status={s.site_status} />
           </span>
         }

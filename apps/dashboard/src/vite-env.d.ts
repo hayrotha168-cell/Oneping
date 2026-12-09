@@ -10,3 +10,6 @@ interface ImportMetaEnv {
 interface ImportMeta {
   readonly env: ImportMetaEnv;
 }
+
+/** Build timestamp baked in by vite.config.ts ("dev" in the dev server). */
+declare const __BUILD_ID__: string;

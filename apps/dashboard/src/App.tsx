@@ -8,26 +8,30 @@ import { LoginPage } from './pages/Login';
 import { OverviewPage } from './pages/Overview';
 import { SitePage } from './pages/site/SitePage';
 import { VersionsPage } from './pages/Versions';
+import { UpdatePrompt } from './components/UpdatePrompt';
 
 export function App() {
   return (
-    <Routes>
-      <Route path="/login" element={<LoginPage />} />
-      <Route path="/join/:token" element={<JoinPage />} />
-      <Route
-        element={
-          <RequireAuth>
-            <Layout />
-          </RequireAuth>
-        }
-      >
-        <Route index element={<OverviewPage />} />
-        <Route path="/sites/:id" element={<SitePage />} />
-        <Route path="/events" element={<EventsPage />} />
-        <Route path="/versions" element={<VersionsPage />} />
-        <Route path="/company" element={<CompanyPage />} />
-      </Route>
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+    <>
+      <UpdatePrompt />
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/join/:token" element={<JoinPage />} />
+        <Route
+          element={
+            <RequireAuth>
+              <Layout />
+            </RequireAuth>
+          }
+        >
+          <Route index element={<OverviewPage />} />
+          <Route path="/sites/:id" element={<SitePage />} />
+          <Route path="/events" element={<EventsPage />} />
+          <Route path="/versions" element={<VersionsPage />} />
+          <Route path="/company" element={<CompanyPage />} />
+        </Route>
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </>
   );
 }

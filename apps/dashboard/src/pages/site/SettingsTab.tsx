@@ -8,6 +8,8 @@ import { api, errorMessage } from '../../lib/api';
 import { Alert, Button, Card, ConfirmModal, Field, Input } from '../../components/ui';
 import { useSiteInvalidation } from './DevicesTab';
 import { LocationPicker } from '../../components/SiteMap';
+import { LogoPicker } from '../../components/SiteLogo';
+import { siteLogoUrl } from '../../lib/api';
 
 const RANGE_MESSAGES: Record<string, string> = {
   ping_interval_sec: 'Enter a whole number from 5 to 3600',
@@ -153,6 +155,7 @@ export function SettingsTab({ site }: { site: Site }) {
             </div>
           </form>
         </Card>
+        <LogoCard site={site} />
         <LocationCard site={site} />
       </div>
 
@@ -275,6 +278,40 @@ function LocationCard({ site }: { site: Site }) {
           {save.isPending ? 'Saving…' : 'Save location'}
         </Button>
       </div>
+    </Card>
+  );
+}
+
+function LogoCard({ site }: { site: Site }) {
+  const invalidate = useSiteInvalidation(site.id);
+  const qc = useQueryClient();
+  const done = () => {
+    invalidate();
+    void qc.invalidateQueries({ queryKey: ['overview'] });
+  };
+  const upload = useMutation({
+    mutationFn: (logo: Blob) => api.uploadLogo(site.id, logo),
+    onSuccess: done,
+  });
+  const remove = useMutation({ mutationFn: () => api.deleteLogo(site.id), onSuccess: done });
+  const error = upload.error ?? remove.error;
+  return (
+    <Card className="p-5">
+      <div className="mb-3 font-mono text-xs font-semibold tracking-[0.14em] text-black uppercase">
+        Logo
+      </div>
+      <LogoPicker
+        preview={site.logo_updated_at ? siteLogoUrl(site.id, site.logo_updated_at) : null}
+        name={site.name}
+        busy={upload.isPending || remove.isPending}
+        onPick={(logo) => upload.mutate(logo)}
+        onRemove={() => remove.mutate()}
+      />
+      {error && (
+        <div className="mt-3">
+          <Alert>{errorMessage(error)}</Alert>
+        </div>
+      )}
     </Card>
   );
 }

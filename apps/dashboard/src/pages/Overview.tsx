@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router';
 import type { OverviewSite, SiteLocation } from '@netwatch/shared';
 import { api, errorMessage } from '../lib/api';
 import { LocationPicker, SitesMap } from '../components/SiteMap';
+import { LogoPicker, SiteLogo } from '../components/SiteLogo';
 import { formatLocalTime, timeAgo } from '../lib/format';
 import { PageHeader } from '../components/Layout';
 import {
@@ -161,7 +162,10 @@ function SiteCard({ site, i }: { site: OverviewSite; i: number }) {
       )}
     >
       <div className="flex items-start justify-between gap-2">
-        <h2 className="font-semibold text-black">{site.name}</h2>
+        <div className="flex min-w-0 items-center gap-3">
+          <SiteLogo siteId={site.id} version={site.logo_updated_at} name={site.name} />
+          <h2 className="truncate font-semibold text-black">{site.name}</h2>
+        </div>
         <SiteStatusBadge status={site.site_status} />
       </div>
 
@@ -213,14 +217,21 @@ const NO_LOCATION: SiteLocation = { latitude: null, longitude: null };
 function CreateSiteModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [name, setName] = useState('');
   const [location, setLocation] = useState<SiteLocation>(NO_LOCATION);
+  const [logo, setLogo] = useState<{ blob: Blob; url: string } | null>(null);
   const qc = useQueryClient();
   const navigate = useNavigate();
   const create = useMutation({
-    mutationFn: () => api.createSite({ name, ...location }),
+    mutationFn: async () => {
+      const site = await api.createSite({ name, ...location });
+      // The site exists even if the logo upload fails; it can be added in Settings.
+      if (logo) await api.uploadLogo(site.id, logo.blob).catch(() => undefined);
+      return site;
+    },
     onSuccess: (site) => {
       void qc.invalidateQueries({ queryKey: ['overview'] });
       setName('');
       setLocation(NO_LOCATION);
+      setLogo(null);
       onClose();
       navigate(`/sites/${site.id}?tab=devices`);
     },
@@ -263,6 +274,15 @@ function CreateSiteModal({ open, onClose }: { open: boolean; onClose: () => void
             />
           )}
         </Field>
+        <div className="mt-4 space-y-1.5">
+          <Label>Logo</Label>
+          <LogoPicker
+            preview={logo?.url ?? null}
+            name={name}
+            onPick={(blob) => setLogo({ blob, url: URL.createObjectURL(blob) })}
+            onRemove={() => setLogo(null)}
+          />
+        </div>
         <div className="mt-4 space-y-1.5">
           <Label>Location</Label>
           <LocationPicker value={location} onChange={setLocation} />

@@ -49,6 +49,7 @@ export interface SiteRow {
   agent_update_to: string | null;
   latitude: number | null;
   longitude: number | null;
+  logo_updated_at: number | null;
   created_at: number;
 }
 
