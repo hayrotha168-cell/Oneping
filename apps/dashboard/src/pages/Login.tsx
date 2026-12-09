@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import { Navigate, useLocation, useSearchParams } from 'react-router';
 import type { Location } from 'react-router';
 import { useMe } from '../lib/auth';
-import { Logo } from '../components/Layout';
 import { SignInOptions } from '../components/SignIn';
 import { Alert, Card, Label } from '../components/ui';
 
@@ -14,7 +13,7 @@ export function AuthShell({ command, children }: { command: string; children: Re
       <div className="pointer-events-none absolute top-1/2 left-1/2 h-[520px] w-[520px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-black/[0.04] blur-3xl" />
       <div className="animate-rise w-full max-w-sm">
         <div className="mb-8 flex flex-col items-center gap-3">
-          <Logo className="scale-125" />
+          <img src="/logo.png" alt="OnePing" width={480} height={588} className="h-36 w-auto" />
           <Label className="text-neutral-400">Multi-site device monitoring</Label>
         </div>
         <Card glow className="p-6 shadow-[0_0_80px_rgb(0_0_0/0.08)]">

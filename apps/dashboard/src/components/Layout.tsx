@@ -19,9 +19,7 @@ const navCls = ({ isActive }: { isActive: boolean }) =>
 export function Logo({ className }: { className?: string }) {
   return (
     <span className={cx('flex items-center gap-2.5 select-none', className)}>
-      <span className="relative grid h-6 w-6 place-items-center rounded-md border border-black/80">
-        <span className="ping-ring h-1.5 w-1.5 rounded-full bg-black text-black" />
-      </span>
+      <img src="/logo-mark.png" alt="" width={28} height={28} className="h-7 w-7" />
       <span className="font-mono text-sm font-semibold tracking-[0.3em] text-black">
         ONEPING<span className="animate-blink">_</span>
       </span>

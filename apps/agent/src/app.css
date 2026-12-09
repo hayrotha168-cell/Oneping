@@ -84,7 +84,8 @@ button:disabled {
 .status header {
   display: flex;
   justify-content: space-between;
-  align-items: start;
+  align-items: center;
+  gap: 12px;
 }
 .cards {
   display: grid;
@@ -225,4 +226,20 @@ button.secondary:hover:not(:disabled) {
   .popup {
     animation: none;
   }
+}
+
+.brand-mark {
+  width: 36px;
+  height: 36px;
+  flex: none;
+}
+.brand-mark-lg {
+  width: 72px;
+  height: 72px;
+  display: block;
+  margin-bottom: 12px;
+}
+.grow {
+  flex: 1;
+  min-width: 0;
 }

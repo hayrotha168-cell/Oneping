@@ -76,6 +76,7 @@ function RegisterScreen({ onRegistered }: { onRegistered: (s: StatusView) => voi
 
   return (
     <main className="register">
+      <img src="/logo-mark.png" alt="" className="brand-mark brand-mark-lg" />
       <h1>OnePing Agent</h1>
       <p className="muted">Connect this PC to your OnePing dashboard.</p>
       <form onSubmit={submit}>
@@ -115,7 +116,8 @@ function StatusScreen({ status }: { status: StatusView }) {
   return (
     <main className="status">
       <header>
-        <div>
+        <img src="/logo-mark.png" alt="" className="brand-mark" />
+        <div className="grow">
           <h1>{status.site_name ?? 'OnePing Agent'}</h1>
           <p className="muted">{status.api_url}</p>
         </div>

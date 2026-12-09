@@ -169,6 +169,13 @@ starts from empty tables, and Telegram is stubbed with `mockTelegram()` (spies o
 - Address `gateway` = the agent PC's default gateway (`pinger.rs`, netdev), read on every ping.
 - Dashboard: Company page → Device types and Default devices cards (`components/DeviceSettings.tsx`, owners edit).
 
+### Logo
+
+- Source art in `assets/brand/` (`oneping-logo.png` original, `oneping-mark.png` emblem, `app-icon.png` = emblem on a white disc).
+- Dashboard `public/`: `logo-mark.png` (header), `logo.png` (sign-in pages), `favicon.png`, `apple-touch-icon.png`.
+  Agent: `public/logo-mark.png`; app/tray icons from `pnpm --filter @netwatch/agent tauri icon ../../assets/brand/app-icon.png`
+  (delete the android/ios folders it adds).
+
 ### UI theme
 
 White background, black text, "terminal" style (`src/index.css`): dot-grid background, mono uppercase labels
