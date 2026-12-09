@@ -8,6 +8,7 @@ import { LoginPage } from './pages/Login';
 import { OverviewPage } from './pages/Overview';
 import { SitePage } from './pages/site/SitePage';
 import { VersionsPage } from './pages/Versions';
+import { SitesPage } from './pages/Sites';
 import { UpdatePrompt } from './components/UpdatePrompt';
 
 export function App() {
@@ -25,6 +26,7 @@ export function App() {
           }
         >
           <Route index element={<OverviewPage />} />
+          <Route path="/sites" element={<SitesPage />} />
           <Route path="/sites/:id" element={<SitePage />} />
           <Route path="/events" element={<EventsPage />} />
           <Route path="/versions" element={<VersionsPage />} />

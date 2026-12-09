@@ -87,7 +87,7 @@ starts from empty tables, and Telegram is stubbed with `mockTelegram()` (spies o
 
 ### Dashboard
 
-- Routes (React Router 8, declarative): `/login`, `/join/:token`, `/company`, `/` overview, `/sites/:id?tab=devices|settings|install|events`, `/events`, `/versions`.
+- Routes (React Router 8, declarative): `/login`, `/join/:token`, `/company`, `/` overview, `/sites` list (`?q=&status=`), `/sites/:id?tab=devices|settings|install|events`, `/events`, `/versions`.
 - `src/lib/api.ts` is the only place that calls the API (`credentials: 'include'`, throws `ApiError`).
   A 401 anywhere clears the cached `['me']` query, and `RequireAuth` redirects to `/login`.
 - Event filters live in the URL (`site_id, device_id, event, from, to, page`); dates are `YYYY-MM-DD` in Phnom Penh time.

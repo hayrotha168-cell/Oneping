@@ -78,6 +78,9 @@ export function Layout() {
             <NavLink to="/" end className={navCls}>
               Overview
             </NavLink>
+            <NavLink to="/sites" className={navCls}>
+              Sites
+            </NavLink>
             <NavLink to="/events" className={navCls}>
               Events
             </NavLink>

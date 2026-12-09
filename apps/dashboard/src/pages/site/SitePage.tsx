@@ -44,10 +44,10 @@ export function SitePage() {
   return (
     <>
       <Link
-        to="/"
+        to="/sites"
         className="mb-3 inline-block font-mono text-[11px] tracking-[0.14em] text-neutral-500 uppercase transition-colors hover:text-black"
       >
-        ← Overview
+        ← Sites
       </Link>
       <PageHeader
         eyebrow="Site"

@@ -214,7 +214,7 @@ function Stat({ label, value, tone }: { label: string; value: number; tone: stri
 
 const NO_LOCATION: SiteLocation = { latitude: null, longitude: null };
 
-function CreateSiteModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function CreateSiteModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [name, setName] = useState('');
   const [location, setLocation] = useState<SiteLocation>(NO_LOCATION);
   const [logo, setLogo] = useState<{ blob: Blob; url: string } | null>(null);
