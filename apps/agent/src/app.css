@@ -1,8 +1,9 @@
+/* OnePing: white background, black text; red/green only for status. */
 :root {
   font-family: 'Segoe UI', system-ui, sans-serif;
   font-size: 14px;
-  color: #0f172a;
-  background: #f8fafc;
+  color: #0a0a0a;
+  background: #fff;
 }
 * {
   box-sizing: border-box;
@@ -15,7 +16,7 @@ h1 {
   margin: 0;
 }
 .muted {
-  color: #64748b;
+  color: #737373;
   margin: 4px 0 0;
 }
 .center {
@@ -51,12 +52,12 @@ label {
 input {
   font: inherit;
   padding: 8px 10px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid #d4d4d4;
   border-radius: 6px;
   font-weight: 400;
 }
 input:focus {
-  outline: 2px solid #2563eb;
+  outline: 2px solid #0a0a0a;
   border-color: transparent;
 }
 button {
@@ -65,9 +66,12 @@ button {
   padding: 9px;
   border: 0;
   border-radius: 6px;
-  background: #2563eb;
+  background: #0a0a0a;
   color: white;
   cursor: pointer;
+}
+button:hover:not(:disabled) {
+  background: #262626;
 }
 button:disabled {
   opacity: 0.6;
@@ -90,13 +94,16 @@ button:disabled {
 }
 .card {
   background: white;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #e5e5e5;
   border-radius: 8px;
   padding: 10px 12px;
 }
 .card .label {
-  font-size: 12px;
-  color: #64748b;
+  font-family: Consolas, monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 11px;
+  color: #737373;
   margin-bottom: 4px;
 }
 
@@ -104,7 +111,7 @@ table {
   width: 100%;
   border-collapse: collapse;
   background: white;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #e5e5e5;
   border-radius: 8px;
   overflow: hidden;
 }
@@ -112,13 +119,13 @@ th,
 td {
   text-align: left;
   padding: 8px 10px;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid #f5f5f5;
 }
 th {
   font-size: 12px;
-  color: #64748b;
+  color: #737373;
   font-weight: 600;
-  background: #f8fafc;
+  background: #fafafa;
 }
 td:first-child,
 th:first-child {
@@ -137,7 +144,7 @@ th:first-child {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: #94a3b8;
+  background: #a3a3a3;
   vertical-align: middle;
 }
 .dot.up {
