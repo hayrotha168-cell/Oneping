@@ -19,6 +19,7 @@ import {
   cx,
   staggerStyle,
 } from '../../components/ui';
+import { DeviceLog } from './DeviceLog';
 
 export const DEVICE_TYPE_LABELS: Record<DeviceType, string> = {
   router: 'Router',
@@ -47,6 +48,7 @@ export function DevicesTab({ site }: { site: Site }) {
   });
   const [editing, setEditing] = useState<Device | 'new' | null>(null);
   const [deleting, setDeleting] = useState<Device | null>(null);
+  const [viewing, setViewing] = useState<Device | null>(null);
   const invalidate = useSiteInvalidation(site.id);
   const remove = useMutation({
     mutationFn: (d: Device) => api.deleteDevice(site.id, d.id),
@@ -85,8 +87,10 @@ export function DevicesTab({ site }: { site: Site }) {
               <tr
                 key={d.id}
                 style={staggerStyle(i)}
+                onClick={() => setViewing(d)}
+                title="Show this device's log"
                 className={cx(
-                  'stagger transition-colors hover:bg-black/[0.03]',
+                  'stagger cursor-pointer transition-colors hover:bg-black/[0.03]',
                   !d.enabled && 'opacity-50',
                 )}
               >
@@ -110,10 +114,32 @@ export function DevicesTab({ site }: { site: Site }) {
                   </span>
                 </Td>
                 <Td className="text-right whitespace-nowrap">
-                  <Button variant="ghost" onClick={() => setEditing(d)}>
+                  <Button
+                    variant="ghost"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setViewing(d);
+                    }}
+                  >
+                    Log
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setEditing(d);
+                    }}
+                  >
                     Edit
                   </Button>
-                  <Button variant="ghost" className="text-red-600" onClick={() => setDeleting(d)}>
+                  <Button
+                    variant="ghost"
+                    className="text-red-600"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setDeleting(d);
+                    }}
+                  >
                     Delete
                   </Button>
                 </Td>
@@ -130,6 +156,13 @@ export function DevicesTab({ site }: { site: Site }) {
         </table>
       </Card>
 
+      {viewing && (
+        <DeviceLog
+          siteId={site.id}
+          device={list.find((x) => x.id === viewing.id) ?? viewing}
+          onClose={() => setViewing(null)}
+        />
+      )}
       {editing && (
         <DeviceModal
           siteId={site.id}
