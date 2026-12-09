@@ -1,4 +1,4 @@
-/* global process, console */
+/* global process, console, TextEncoder */
 // Builds the agent installers and stages them for the dashboard's download section.
 //   pnpm --filter @netwatch/agent release            (API URL defaults to production)
 //   pnpm --filter @netwatch/agent release -- --notes "What changed"   (shown in the update popup)
