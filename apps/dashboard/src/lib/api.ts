@@ -125,6 +125,8 @@ export const api = {
   deleteLogo: (id: string) => request<void>('DELETE', `${sitePath(id)}/logo`),
   rotateKey: (id: string) => request<Site>('POST', `${sitePath(id)}/rotate-key`),
   telegramTest: (id: string) => request<{ ok: true }>('POST', `${sitePath(id)}/telegram-test`),
+  sendDailyReport: (id: string) =>
+    request<{ ok: true }>('POST', `${sitePath(id)}/daily-report/send`),
 
   devices: (siteId: string) => request<Device[]>('GET', `${sitePath(siteId)}/devices`),
   createDevice: (siteId: string, body: CreateDeviceRequest) =>
@@ -148,6 +150,9 @@ export const api = {
 };
 
 /** Image URL of a site's logo; `version` (logo_updated_at) makes it cacheable forever. */
+/** PDF of the site's report for the last 24 hours (download link). */
+export const dailyReportUrl = (siteId: string) => `${BASE}${sitePath(siteId)}/daily-report`;
+
 export const siteLogoUrl = (siteId: string, version: number) =>
   `${BASE}${sitePath(siteId)}/logo?v=${version}`;
 

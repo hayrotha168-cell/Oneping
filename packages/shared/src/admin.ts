@@ -9,11 +9,20 @@ const telegramChatId = z
   .regex(/^-?\d+$|^@[A-Za-z0-9_]{5,}$/, 'Telegram chat ID must be numeric or @channelname')
   .nullable();
 
+/** Local time of day (Asia/Phnom_Penh), 24-hour HH:MM. */
+export const reportTimeSchema = z
+  .string()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use a 24-hour time such as 08:00');
+
 export const siteSettingsSchema = z.object({
   ping_interval_sec: z.number().int().min(5).max(3600),
   ping_timeout_ms: z.number().int().min(100).max(10_000),
   fail_threshold: z.number().int().min(1).max(20),
+  /** Alert log: DOWN/UP and site offline/online messages. */
   telegram_chat_id: telegramChatId,
+  /** Daily PDF report; null turns the report off. */
+  telegram_report_chat_id: telegramChatId,
+  report_time: reportTimeSchema,
 });
 
 /** Map pin (WGS84). Both null clears it; latitude and longitude always travel together. */
@@ -54,6 +63,11 @@ export interface Site {
   name: string;
   install_key: string;
   telegram_chat_id: string | null;
+  telegram_report_chat_id: string | null;
+  /** HH:MM in Asia/Phnom_Penh; the report covers the 24 hours before it. */
+  report_time: string;
+  /** End of the period of the last report the cron sent. */
+  last_report_at: number | null;
   ping_interval_sec: number;
   ping_timeout_ms: number;
   fail_threshold: number;

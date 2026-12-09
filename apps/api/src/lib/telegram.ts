@@ -38,6 +38,44 @@ export async function botUsername(
   }
 }
 
+/** Reads Telegram's error description; never includes the token. */
+async function failure(res: Response): Promise<TelegramResult> {
+  let description = `HTTP ${res.status}`;
+  try {
+    const body: { description?: string } = await res.json();
+    if (body.description) description = body.description;
+  } catch {
+    // keep HTTP status
+  }
+  console.warn(`telegram send failed: ${description}`);
+  return { ok: false, error: description };
+}
+
+/** Sends a file (the daily PDF) with a caption of up to 1024 characters. */
+export async function sendTelegramDocument(
+  env: Pick<Env, 'TELEGRAM_BOT_TOKEN'>,
+  chatId: string | null,
+  file: { name: string; type: string; bytes: Uint8Array },
+  caption: string,
+): Promise<TelegramResult> {
+  if (!env.TELEGRAM_BOT_TOKEN || !chatId) return { ok: false, skipped: true };
+  const form = new FormData();
+  form.append('chat_id', chatId);
+  form.append('caption', caption.slice(0, 1024));
+  form.append('document', new Blob([file.bytes], { type: file.type }), file.name);
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendDocument`, {
+      method: 'POST',
+      body: form,
+    });
+    return res.ok ? { ok: true } : await failure(res);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'network error';
+    console.warn(`telegram send failed: ${message}`);
+    return { ok: false, error: message };
+  }
+}
+
 /** Sends a plain-text message. Never logs or returns the bot token. */
 export async function sendTelegram(
   env: Pick<Env, 'TELEGRAM_BOT_TOKEN'>,
@@ -51,16 +89,7 @@ export async function sendTelegram(
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ chat_id: chatId, text, disable_web_page_preview: true }),
     });
-    if (res.ok) return { ok: true };
-    let description = `HTTP ${res.status}`;
-    try {
-      const body: { description?: string } = await res.json();
-      if (body.description) description = body.description;
-    } catch {
-      // keep HTTP status
-    }
-    console.warn(`telegram send failed: ${description}`);
-    return { ok: false, error: description };
+    return res.ok ? { ok: true } : await failure(res);
   } catch (err) {
     const message = err instanceof Error ? err.message : 'network error';
     console.warn(`telegram send failed: ${message}`);

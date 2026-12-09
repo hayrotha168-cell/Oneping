@@ -1,6 +1,7 @@
 import { SITE_OFFLINE_AFTER_MS } from '@netwatch/shared';
 import { insertEvents } from './lib/events';
-import { sendTelegram, siteOfflineMessage } from './lib/telegram';
+import { REPORT_GRACE_MS, buildDailyReport, lastReportTime } from './lib/dailyReport';
+import { sendTelegram, sendTelegramDocument, siteOfflineMessage } from './lib/telegram';
 import type { SiteRow } from './types';
 
 /**
@@ -35,4 +36,59 @@ export async function detectOfflineSites(env: Env, now: number): Promise<string[
     await sendTelegram(env, site.telegram_chat_id, siteOfflineMessage(site.name));
   }
   return results.map((s) => s.id);
+}
+
+/**
+ * Sends each site's daily PDF to its report chat at its report time (checked every minute).
+ * Claiming the slot with a conditional UPDATE means a report goes out once even if two cron
+ * runs overlap; a failed send releases the claim so the next minute retries (within the hour).
+ */
+export async function sendDailyReports(env: Env, now: number): Promise<string[]> {
+  if (!env.TELEGRAM_BOT_TOKEN) return [];
+  const { results: sites } = await env.DB.prepare(
+    `SELECT id, company_id, name, telegram_report_chat_id, report_time, last_report_at
+       FROM sites WHERE telegram_report_chat_id IS NOT NULL`,
+  ).all<
+    Pick<
+      SiteRow,
+      'id' | 'company_id' | 'name' | 'telegram_report_chat_id' | 'report_time' | 'last_report_at'
+    >
+  >();
+  const sent: string[] = [];
+  for (const site of sites) {
+    const due = lastReportTime(site.report_time, now);
+    if (now - due >= REPORT_GRACE_MS || (site.last_report_at ?? 0) >= due) continue;
+    const claim = await env.DB.prepare(
+      `UPDATE sites SET last_report_at = ?
+        WHERE id = ? AND (last_report_at IS NULL OR last_report_at < ?)`,
+    )
+      .bind(due, site.id, due)
+      .run();
+    if (claim.meta.changes !== 1) continue;
+    let ok = false;
+    try {
+      const report = await buildDailyReport(env.DB, site, due, now);
+      const result = await sendTelegramDocument(
+        env,
+        site.telegram_report_chat_id,
+        { name: report.fileName, type: 'application/pdf', bytes: report.pdf },
+        report.caption,
+      );
+      ok = result.ok;
+    } catch (err) {
+      console.warn(
+        `daily report failed for site ${site.id}: ${err instanceof Error ? err.message : 'error'}`,
+      );
+    }
+    if (ok) {
+      sent.push(site.id);
+    } else {
+      await env.DB.prepare(
+        'UPDATE sites SET last_report_at = ? WHERE id = ? AND last_report_at = ?',
+      )
+        .bind(site.last_report_at, site.id, due)
+        .run();
+    }
+  }
+  return sent;
 }

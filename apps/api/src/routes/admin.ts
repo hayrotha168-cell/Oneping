@@ -23,6 +23,7 @@ import { companyRoutes } from './company';
 import { reportRoutes } from './reports';
 import { updateRoutes } from './updates';
 import { logoRoutes } from './logos';
+import { dailyReportRoutes } from './dailyReport';
 import type { AppEnv, DeviceRow, SiteRow } from '../types';
 
 export const adminRoutes = new Hono<AppEnv>();
@@ -33,6 +34,7 @@ adminRoutes.route('/reports', reportRoutes);
 adminRoutes.route('/', companyRoutes);
 adminRoutes.route('/', updateRoutes);
 adminRoutes.route('/', logoRoutes);
+adminRoutes.route('/', dailyReportRoutes);
 
 // ---------- Sites ----------
 
@@ -61,9 +63,10 @@ adminRoutes.post('/sites', async (c) => {
   const body = await readJson(c, createSiteRequestSchema);
   const id = crypto.randomUUID();
   await c.env.DB.prepare(
-    `INSERT INTO sites (id, company_id, name, install_key, telegram_chat_id, ping_interval_sec,
-                        ping_timeout_ms, fail_threshold, latitude, longitude, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO sites (id, company_id, name, install_key, telegram_chat_id, telegram_report_chat_id,
+                        report_time, ping_interval_sec, ping_timeout_ms, fail_threshold,
+                        latitude, longitude, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
     .bind(
       id,
@@ -71,6 +74,8 @@ adminRoutes.post('/sites', async (c) => {
       body.name,
       generateInstallKey(),
       body.telegram_chat_id ?? null,
+      body.telegram_report_chat_id ?? null,
+      body.report_time ?? '08:00',
       body.ping_interval_sec ?? 30,
       body.ping_timeout_ms ?? 1000,
       body.fail_threshold ?? 3,
@@ -89,6 +94,8 @@ adminRoutes.get('/sites/:id', async (c) =>
 const SITE_FIELDS = [
   'name',
   'telegram_chat_id',
+  'telegram_report_chat_id',
+  'report_time',
   'ping_interval_sec',
   'ping_timeout_ms',
   'fail_threshold',

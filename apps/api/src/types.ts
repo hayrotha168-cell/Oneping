@@ -40,6 +40,9 @@ export interface SiteRow {
   name: string;
   install_key: string;
   telegram_chat_id: string | null;
+  telegram_report_chat_id: string | null;
+  report_time: string;
+  last_report_at: number | null;
   ping_interval_sec: number;
   ping_timeout_ms: number;
   fail_threshold: number;

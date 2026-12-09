@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import type { ApiError } from '@netwatch/shared';
-import { detectOfflineSites } from './cron';
+import { detectOfflineSites, sendDailyReports } from './cron';
 import { ValidationError } from './lib/http';
 import { adminRoutes } from './routes/admin';
 import { authRoutes } from './routes/auth';
@@ -34,5 +34,6 @@ export default {
   fetch: app.fetch,
   async scheduled(controller, env, ctx) {
     ctx.waitUntil(detectOfflineSites(env, controller.scheduledTime));
+    ctx.waitUntil(sendDailyReports(env, controller.scheduledTime));
   },
 } satisfies ExportedHandler<Env>;

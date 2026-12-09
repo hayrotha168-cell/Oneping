@@ -136,6 +136,18 @@ starts from empty tables, and Telegram is stubbed with `mockTelegram()` (spies o
 - New-version prompt: `vite.config.ts` bakes `__BUILD_ID__` and writes `dist/version.json`;
   `components/UpdatePrompt.tsx` checks it every 5 min and on tab focus (not in dev) and offers Reload now / Later.
 
+### Telegram groups and daily PDF report
+
+- Two chats per site: `telegram_chat_id` = alert log (DOWN/UP, site offline/online), `telegram_report_chat_id` =
+  daily report (migration 0006, with `report_time` HH:MM Phnom Penh and `last_report_at`).
+- `cron.ts` `sendDailyReports`: every minute, a site whose report time passed less than an hour ago and
+  whose `last_report_at` is older gets the PDF for the 24 h before that time (claimed with a conditional
+  UPDATE, released on a failed send so the next minute retries).
+- PDF: `lib/dailyReport.ts` (data from `loadReport`) drawn with pdf-lib in `lib/pdf.ts`; standard fonts only cover
+  Latin-1, so other characters (e.g. Khmer) print as "?". Sent with `sendTelegramDocument` (multipart).
+- Routes (`routes/dailyReport.ts`): `GET /api/admin/sites/:id/daily-report` (PDF, last 24 h) and
+  `POST .../daily-report/send` (to the report chat now). Settings → Daily report card in the dashboard.
+
 ### UI theme
 
 White background, black text, "terminal" style (`src/index.css`): dot-grid background, mono uppercase labels
