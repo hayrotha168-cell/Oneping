@@ -65,7 +65,7 @@ function Avatar({ name, url }: { name: string; url: string | null }) {
       src={url}
       alt=""
       referrerPolicy="no-referrer"
-      className="h-7 w-7 rounded-full border border-black/15 object-cover grayscale"
+      className="h-7 w-7 rounded-full border border-black/15 object-cover"
     />
   ) : (
     <span className="grid h-7 w-7 place-items-center rounded-full border border-black/20 font-mono text-xs text-black">
