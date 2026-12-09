@@ -7,7 +7,8 @@
 // Update packages are signed with the key in TAURI_SIGNING_PRIVATE_KEY, by default
 // ~/.tauri/oneping-updater.key (back it up: agents only accept updates signed by it).
 // Output: apps/dashboard/public/downloads/{OnePing-Agent-Setup.exe, OnePing-Agent.msi,
-//   OnePing-Agent.zip (both installers + README.txt), agent.json}
+//   OnePing-Agent-Compact.zip (setup.exe + README.txt), OnePing-Agent.zip (both installers +
+//   README.txt), agent.json}
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
@@ -87,16 +88,30 @@ const readme = [
   `OnePing Agent ${version} for Windows`,
   '',
   'Install',
-  '  1. Run OnePing-Agent-Setup.exe (or OnePing-Agent.msi for IT / Group Policy installs).',
+  '  1. Run OnePing-Agent-Setup.exe (the full ZIP also has OnePing-Agent.msi for IT installs).',
   '     If Windows SmartScreen appears, click "More info" then "Run anyway".',
   '  2. OnePing Agent opens after installing. The API URL is already filled in:',
   `       ${apiUrl}`,
   '  3. Paste the site install key from the dashboard (Site > Install tab) and click Register.',
   '',
   'The agent starts with Windows and runs in the system tray.',
-  'Updates: when your company approves a new version, the agent asks before installing it.',
+  'Updates: when your company approves a new version, the agent asks before installing it',
+  '(a forced update installs on its own and restarts the agent).',
   '',
 ].join('\r\n');
+
+// Compact ZIP: only the setup.exe (the one most PCs need) + README.
+const compactPath = join(bundleDir, `OnePing-Agent-Compact_${version}.zip`);
+writeFileSync(
+  compactPath,
+  zipSync(
+    {
+      [`OnePing-Agent-${version}/OnePing-Agent-Setup.exe`]: readFileSync(files[0].src),
+      [`OnePing-Agent-${version}/README.txt`]: new TextEncoder().encode(readme),
+    },
+    { level: 9, mtime: new Date() },
+  ),
+);
 
 const zipName = 'OnePing-Agent.zip';
 const zipPath = join(bundleDir, `OnePing-Agent_${version}.zip`);
@@ -111,7 +126,10 @@ writeFileSync(
     { level: 9, mtime: new Date() },
   ),
 );
-files.push({ src: zipPath, name: zipName, kind: 'zip' });
+files.push(
+  { src: compactPath, name: 'OnePing-Agent-Compact.zip', kind: 'compact' },
+  { src: zipPath, name: zipName, kind: 'zip' },
+);
 
 mkdirSync(outDir, { recursive: true });
 const manifest = {

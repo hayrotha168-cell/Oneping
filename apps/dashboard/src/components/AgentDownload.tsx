@@ -90,7 +90,8 @@ function ReleaseFiles({ release }: { release: AgentRelease }) {
   const label = {
     exe: 'Setup (.exe) — recommended',
     msi: 'MSI — for IT / Group Policy',
-    zip: 'ZIP — both installers + instructions',
+    compact: 'Compact ZIP — setup + instructions',
+    zip: 'Full ZIP — both installers + instructions',
   };
   return (
     <>
