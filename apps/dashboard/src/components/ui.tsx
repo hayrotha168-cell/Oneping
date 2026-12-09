@@ -1,4 +1,5 @@
 import { useEffect, useId } from 'react';
+import { createPortal } from 'react-dom';
 import type {
   ButtonHTMLAttributes,
   CSSProperties,
@@ -200,7 +201,9 @@ export function Modal({
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose]);
   if (!open) return null;
-  return (
+  // Portal to <body>: an animated (transformed) ancestor would otherwise trap the fixed overlay
+  // inside itself and clip the dialog.
+  return createPortal(
     <div
       className="animate-fade fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-white/70 p-4 backdrop-blur-sm"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
@@ -226,7 +229,8 @@ export function Modal({
           <div className="flex justify-end gap-2 border-t border-black/10 px-5 py-3">{footer}</div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
