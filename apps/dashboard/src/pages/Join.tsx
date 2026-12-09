@@ -35,7 +35,7 @@ export function JoinPage() {
       {invite.isError && (
         <div className="space-y-4">
           <Alert>{errorMessage(invite.error)}</Alert>
-          <Link to="/login" className="block text-center text-sm text-neutral-400 hover:text-white">
+          <Link to="/login" className="block text-center text-sm text-neutral-600 hover:text-black">
             Go to sign in →
           </Link>
         </div>
@@ -43,16 +43,16 @@ export function JoinPage() {
       {invite.data && (
         <>
           <Label>Invitation</Label>
-          <h1 className="mt-1 text-lg font-semibold text-white">Join {invite.data.company_name}</h1>
+          <h1 className="mt-1 text-lg font-semibold text-black">Join {invite.data.company_name}</h1>
           <p className="mt-1 mb-5 text-sm text-neutral-500">
-            You will join as <span className="text-white">{invite.data.role}</span>. Sign in to
+            You will join as <span className="text-black">{invite.data.role}</span>. Sign in to
             accept.
           </p>
           {me.data ? (
             <Alert tone="info">
               You are signed in as {me.data.name} ({me.data.company.name}). Log out first to accept
               this invite with another account.{' '}
-              <Link to="/" className="text-white underline">
+              <Link to="/" className="text-black underline">
                 Open the dashboard
               </Link>
             </Alert>

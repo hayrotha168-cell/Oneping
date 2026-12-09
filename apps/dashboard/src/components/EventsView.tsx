@@ -191,8 +191,8 @@ export function EventsView({ fixedSiteId }: { fixedSiteId?: string }) {
       {events.isError && <Alert>{errorMessage(events.error)}</Alert>}
 
       <Card className="overflow-x-auto">
-        <table className="min-w-full divide-y divide-white/10">
-          <thead className="bg-white/[0.02]">
+        <table className="min-w-full divide-y divide-black/10">
+          <thead className="bg-black/[0.02]">
             <tr>
               <Th>Time (Phnom Penh)</Th>
               {!fixedSiteId && <Th>Site</Th>}
@@ -202,7 +202,7 @@ export function EventsView({ fixedSiteId }: { fixedSiteId?: string }) {
               <Th className="text-right">Downtime</Th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-white/5">
+          <tbody className="divide-y divide-black/5">
             {events.data?.items.map((e) => (
               <EventRowView key={e.id} e={e} showSite={!fixedSiteId} />
             ))}
@@ -224,7 +224,7 @@ export function EventsView({ fixedSiteId }: { fixedSiteId?: string }) {
         </table>
       </Card>
 
-      <div className="flex items-center justify-between text-sm text-neutral-400">
+      <div className="flex items-center justify-between text-sm text-neutral-600">
         <span>
           {first}–{last} of {total}
         </span>
@@ -280,16 +280,16 @@ function Filter({ label, children }: { label: string; children: React.ReactNode 
 function EventRowView({ e, showSite }: { e: EventRow; showSite: boolean }) {
   const siteLevel = e.device_id === null;
   return (
-    <tr className="transition-colors hover:bg-white/[0.03]">
-      <Td className="font-mono text-xs whitespace-nowrap text-neutral-400 tabular-nums">
+    <tr className="transition-colors hover:bg-black/[0.03]">
+      <Td className="font-mono text-xs whitespace-nowrap text-neutral-600 tabular-nums">
         {formatLocalTime(e.occurred_at)}
       </Td>
-      {showSite && <Td>{e.site_name ?? <span className="text-neutral-600">deleted site</span>}</Td>}
+      {showSite && <Td>{e.site_name ?? <span className="text-neutral-400">deleted site</span>}</Td>}
       <Td>
         {siteLevel ? (
-          <span className="text-neutral-600">— site —</span>
+          <span className="text-neutral-400">— site —</span>
         ) : (
-          (e.device_name ?? <span className="text-neutral-600">deleted device</span>)
+          (e.device_name ?? <span className="text-neutral-400">deleted device</span>)
         )}
       </Td>
       <Td className="font-mono">{e.device_ip ?? ''}</Td>

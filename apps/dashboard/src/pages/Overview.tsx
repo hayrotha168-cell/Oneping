@@ -47,7 +47,7 @@ export function OverviewPage() {
       {overview.isPending && <LoadingBar label="Connecting" />}
 
       {sites.length > 0 && (
-        <div className="mb-8 grid grid-cols-2 overflow-hidden rounded-xl border border-white/10 bg-white/10 sm:grid-cols-4 [&>*]:bg-neutral-950">
+        <div className="mb-8 grid grid-cols-2 overflow-hidden rounded-xl border border-black/10 bg-black/10 sm:grid-cols-4 [&>*]:bg-neutral-50">
           <Metric label="Sites" value={sites.length} i={0} />
           <Metric label="Online" value={totals.online} i={1} tone="up" />
           <Metric
@@ -68,7 +68,7 @@ export function OverviewPage() {
       {overview.isSuccess && sites.length === 0 && (
         <Card glow className="p-10 text-center">
           <Label>No sites</Label>
-          <p className="mt-2 text-lg text-white">Nothing is being monitored yet.</p>
+          <p className="mt-2 text-lg text-black">Nothing is being monitored yet.</p>
           <p className="mt-1 text-sm text-neutral-500">
             Create a site, add its devices, then install the agent with the site's install key.
           </p>
@@ -128,9 +128,9 @@ function Metric({
       <div
         className={cx(
           'mt-1 font-mono text-3xl font-semibold tabular-nums',
-          tone === 'up' && 'text-emerald-400',
-          tone === 'down' && 'text-red-400',
-          !tone && 'text-white',
+          tone === 'up' && 'text-emerald-600',
+          tone === 'down' && 'text-red-600',
+          !tone && 'text-black',
         )}
       >
         {String(shown).padStart(2, '0')}
@@ -149,29 +149,29 @@ function SiteCard({ site, i }: { site: OverviewSite; i: number }) {
       onMouseMove={trackGlow}
       style={staggerStyle(i)}
       className={cx(
-        'glow stagger group block rounded-xl border bg-neutral-950/80 p-5 backdrop-blur-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-white/40 focus:ring-2 focus:ring-white/40 focus:outline-none',
-        offline ? 'border-red-500/40' : 'border-white/10',
+        'glow stagger group block rounded-xl border bg-neutral-50/80 p-5 backdrop-blur-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-black/40 focus:ring-2 focus:ring-black/40 focus:outline-none',
+        offline ? 'border-red-500/40' : 'border-black/10',
       )}
     >
       <div className="flex items-start justify-between gap-2">
-        <h2 className="font-semibold text-white">{site.name}</h2>
+        <h2 className="font-semibold text-black">{site.name}</h2>
         <SiteStatusBadge status={site.site_status} />
       </div>
 
-      <dl className="mt-5 grid grid-cols-3 gap-px overflow-hidden rounded-lg border border-white/10 bg-white/10 text-center [&>*]:bg-black">
-        <Stat label="Up" value={site.devices_up} tone="text-emerald-400" />
+      <dl className="mt-5 grid grid-cols-3 gap-px overflow-hidden rounded-lg border border-black/10 bg-black/10 text-center [&>*]:bg-white">
+        <Stat label="Up" value={site.devices_up} tone="text-emerald-600" />
         <Stat
           label="Down"
           value={site.devices_down}
-          tone={site.devices_down ? 'text-red-400' : 'text-white'}
+          tone={site.devices_down ? 'text-red-600' : 'text-black'}
         />
         <Stat label="Unknown" value={site.devices_unknown} tone="text-neutral-500" />
       </dl>
 
       {/* device health bar */}
-      <div className="mt-4 flex h-1 overflow-hidden rounded-full bg-white/10">
+      <div className="mt-4 flex h-1 overflow-hidden rounded-full bg-black/10">
         <div
-          className="bg-emerald-400 transition-all duration-700"
+          className="bg-emerald-500 transition-all duration-700"
           style={{ width: `${pct(site.devices_up)}%` }}
         />
         <div
@@ -184,7 +184,7 @@ function SiteCard({ site, i }: { site: OverviewSite; i: number }) {
         <span title={site.last_heartbeat_at ? formatLocalTime(site.last_heartbeat_at) : undefined}>
           HB {timeAgo(site.last_heartbeat_at)}
         </span>
-        <span className="text-neutral-600 transition-all duration-300 group-hover:translate-x-1 group-hover:text-white">
+        <span className="text-neutral-400 transition-all duration-300 group-hover:translate-x-1 group-hover:text-black">
           OPEN →
         </span>
       </div>
@@ -196,7 +196,7 @@ function Stat({ label, value, tone }: { label: string; value: number; tone: stri
   return (
     <div className="py-2.5">
       <dd className={`font-mono text-xl font-semibold tabular-nums ${tone}`}>{value}</dd>
-      <dt className="font-mono text-[10px] tracking-widest text-neutral-600 uppercase">{label}</dt>
+      <dt className="font-mono text-[10px] tracking-widest text-neutral-400 uppercase">{label}</dt>
     </div>
   );
 }

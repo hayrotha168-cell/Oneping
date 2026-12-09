@@ -61,10 +61,10 @@ export function AgentDownloadCard() {
       <div className="flex items-center justify-between gap-3">
         <div>
           <Label>Windows agent</Label>
-          <h3 className="mt-1 text-lg font-semibold text-white">
+          <h3 className="mt-1 text-lg font-semibold text-black">
             OnePing Agent
             {release.data && (
-              <span className="ml-2 font-mono text-sm font-normal text-neutral-400">
+              <span className="ml-2 font-mono text-sm font-normal text-neutral-600">
                 v{release.data.version}
               </span>
             )}
@@ -75,9 +75,9 @@ export function AgentDownloadCard() {
 
       {release.isPending && <p className="mt-4 text-sm text-neutral-500">Checking…</p>}
       {release.isSuccess && !release.data && (
-        <p className="mt-4 text-sm text-neutral-400">
+        <p className="mt-4 text-sm text-neutral-600">
           No installer published yet. Run{' '}
-          <code className="font-mono text-neutral-200">pnpm --filter @netwatch/agent release</code>{' '}
+          <code className="font-mono text-neutral-800">pnpm --filter @netwatch/agent release</code>{' '}
           and redeploy.
         </p>
       )}
@@ -99,8 +99,8 @@ function ReleaseFiles({ release }: { release: AgentRelease }) {
             className={cx(
               'group flex items-center gap-3 rounded-lg border px-3 py-2.5 transition-all duration-200',
               i === 0
-                ? 'border-white bg-white text-black hover:shadow-[0_0_32px_rgb(255_255_255/0.25)]'
-                : 'border-white/15 text-neutral-200 hover:border-white/50 hover:bg-white/[0.05]',
+                ? 'border-black bg-black text-white hover:shadow-[0_0_32px_rgb(0_0_0/0.18)]'
+                : 'border-black/15 text-neutral-800 hover:border-black/50 hover:bg-black/[0.05]',
             )}
           >
             <DownloadIcon className="h-4 w-4 transition-transform duration-200 group-hover:translate-y-0.5" />
@@ -112,16 +112,16 @@ function ReleaseFiles({ release }: { release: AgentRelease }) {
       <dl className="mt-4 space-y-1 font-mono text-[11px] text-neutral-500">
         <div className="flex gap-2">
           <dt>API</dt>
-          <dd className="text-neutral-300">{release.api_url}</dd>
+          <dd className="text-neutral-700">{release.api_url}</dd>
         </div>
         <div className="flex gap-2">
           <dt>BUILT</dt>
-          <dd className="text-neutral-300">{formatLocalTime(release.built_at)}</dd>
+          <dd className="text-neutral-700">{formatLocalTime(release.built_at)}</dd>
         </div>
         {release.files[0] && (
           <div className="flex gap-2" title="SHA-256 of the setup.exe">
             <dt>SHA256</dt>
-            <dd className="truncate text-neutral-400">{release.files[0].sha256}</dd>
+            <dd className="truncate text-neutral-600">{release.files[0].sha256}</dd>
           </div>
         )}
       </dl>
@@ -137,7 +137,7 @@ function MonitorGlyph() {
       stroke="currentColor"
       strokeWidth="1.25"
       aria-hidden="true"
-      className="h-8 w-8 text-white/70"
+      className="h-8 w-8 text-black/70"
     >
       <rect x="3" y="4" width="18" height="12" rx="1.5" />
       <path d="M8 20h8M12 16v4M7 12l2.5-3 2.5 2 2.5-3.5L17 10" strokeLinecap="round" />

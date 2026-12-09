@@ -24,7 +24,7 @@ export function GoogleButton({ label = 'Continue with Google' }: { label?: strin
   return (
     <a
       href={googleSignInUrl}
-      className="flex w-full items-center justify-center gap-2.5 rounded-md bg-white px-3.5 py-2 text-sm font-medium text-black transition-all duration-200 hover:bg-neutral-200 hover:shadow-[0_0_24px_rgb(255_255_255/0.25)] active:scale-[0.98]"
+      className="flex w-full items-center justify-center gap-2.5 rounded-md bg-black px-3.5 py-2 text-sm font-medium text-white transition-all duration-200 hover:bg-neutral-800 hover:shadow-[0_0_24px_rgb(0_0_0/0.18)] active:scale-[0.98]"
     >
       <GoogleMark />
       {label}
@@ -69,13 +69,13 @@ function DevLogin() {
   });
   return (
     <form
-      className="space-y-3 rounded-lg border border-dashed border-white/15 p-3"
+      className="space-y-3 rounded-lg border border-dashed border-black/15 p-3"
       onSubmit={(e) => {
         e.preventDefault();
         login.mutate();
       }}
     >
-      <Label className="text-amber-300/80">Dev login · local only</Label>
+      <Label className="text-amber-700/80">Dev login · local only</Label>
       <div className="grid grid-cols-2 gap-2">
         <Field label="Name">
           {(id) => <Input id={id} value={name} onChange={(e) => setName(e.target.value)} />}
@@ -106,9 +106,9 @@ export function SignInOptions({ className }: { className?: string }) {
       {p.google && <GoogleButton />}
       {p.google && p.telegram && (
         <div className="flex items-center gap-3">
-          <span className="h-px flex-1 bg-white/10" />
+          <span className="h-px flex-1 bg-black/10" />
           <Label>or</Label>
-          <span className="h-px flex-1 bg-white/10" />
+          <span className="h-px flex-1 bg-black/10" />
         </div>
       )}
       {p.telegram && <TelegramLogin bot={p.telegram} />}

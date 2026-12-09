@@ -32,7 +32,7 @@ export function SitePage() {
     return (
       <div className="space-y-3">
         <Alert>{errorMessage(site.error)}</Alert>
-        <Link to="/" className="font-mono text-xs text-neutral-400 hover:text-white">
+        <Link to="/" className="font-mono text-xs text-neutral-600 hover:text-black">
           ← Back to overview
         </Link>
       </div>
@@ -44,7 +44,7 @@ export function SitePage() {
     <>
       <Link
         to="/"
-        className="mb-3 inline-block font-mono text-[11px] tracking-[0.14em] text-neutral-500 uppercase transition-colors hover:text-white"
+        className="mb-3 inline-block font-mono text-[11px] tracking-[0.14em] text-neutral-500 uppercase transition-colors hover:text-black"
       >
         ← Overview
       </Link>
@@ -64,7 +64,7 @@ export function SitePage() {
         </span>
       </PageHeader>
 
-      <div role="tablist" className="mb-6 flex gap-1 border-b border-white/10">
+      <div role="tablist" className="mb-6 flex gap-1 border-b border-black/10">
         {TABS.map(([key, label]) => (
           <button
             key={key}
@@ -74,8 +74,8 @@ export function SitePage() {
             className={cx(
               '-mb-px border-b px-4 py-2.5 font-mono text-xs tracking-[0.14em] uppercase transition-all duration-200',
               tab === key
-                ? 'border-white text-white'
-                : 'border-transparent text-neutral-500 hover:border-white/30 hover:text-neutral-200',
+                ? 'border-black text-black'
+                : 'border-transparent text-neutral-500 hover:border-black/30 hover:text-neutral-800',
             )}
           >
             {label}

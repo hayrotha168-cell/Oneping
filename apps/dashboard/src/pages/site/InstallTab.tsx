@@ -23,7 +23,7 @@ function CopyField({
       <Label className="mb-1.5 block">{label}</Label>
       <div className="flex items-stretch gap-2">
         <code
-          className={`flex-1 rounded-md border border-white/10 bg-black px-3 py-2 text-base text-white select-all ${mono ? 'font-mono tracking-wider' : ''}`}
+          className={`flex-1 rounded-md border border-black/10 bg-white px-3 py-2 text-base text-black select-all ${mono ? 'font-mono tracking-wider' : ''}`}
         >
           {value}
         </code>
@@ -59,14 +59,14 @@ export function InstallTab({ site }: { site: Site }) {
       <Card className="space-y-5 p-5">
         <CopyField label="Install key" value={site.install_key} />
         <CopyField label="API URL" value={AGENT_API_URL} />
-        <ol className="space-y-3 text-sm text-neutral-300">
+        <ol className="space-y-3 text-sm text-neutral-700">
           {[
             'Download the agent and install it on an always-on Windows PC at the site.',
             'Open OnePing Agent, enter the API URL and the install key above, then click Register.',
             'The site turns online here within a minute and the devices start reporting.',
           ].map((step, i) => (
             <li key={step} className="flex gap-3">
-              <span className="grid h-5 w-5 shrink-0 place-items-center rounded border border-white/20 font-mono text-[11px] text-white">
+              <span className="grid h-5 w-5 shrink-0 place-items-center rounded border border-black/20 font-mono text-[11px] text-black">
                 {i + 1}
               </span>
               {step}
@@ -78,7 +78,7 @@ export function InstallTab({ site }: { site: Site }) {
       <div className="space-y-6">
         <AgentDownloadCard />
         <Card className="p-5">
-          <h3 className="font-medium text-white">Rotate install key</h3>
+          <h3 className="font-medium text-black">Rotate install key</h3>
           <p className="mt-1 text-sm text-neutral-500">
             Use this if the key was shared with the wrong person. The old key stops working for new
             installs. Agents that are already registered keep working.

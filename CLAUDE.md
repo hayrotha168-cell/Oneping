@@ -108,7 +108,7 @@ starts from empty tables, and Telegram is stubbed with `mockTelegram()` (spies o
 
 ### UI theme
 
-Black & white "terminal" style (`src/index.css`): dot-grid background, mono uppercase labels
+White background, black text, "terminal" style (`src/index.css`): dot-grid background, mono uppercase labels
 (`Label`), entrance animations (`animate-rise`, `.stagger` + `staggerStyle(i)`), pointer glow on
 cards (`Card glow` / `trackGlow`), pulsing status dots. Red/green are only for status.
 Respects `prefers-reduced-motion`.

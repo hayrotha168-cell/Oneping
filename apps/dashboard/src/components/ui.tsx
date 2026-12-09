@@ -26,12 +26,12 @@ export const staggerStyle = (i: number) => ({ '--i': Math.min(i, 12) }) as CSSPr
 type Variant = 'primary' | 'secondary' | 'danger' | 'ghost';
 const variants: Record<Variant, string> = {
   primary:
-    'bg-white text-black hover:bg-neutral-200 hover:shadow-[0_0_24px_rgb(255_255_255/0.25)] disabled:bg-neutral-700 disabled:text-neutral-400 disabled:shadow-none',
+    'bg-black text-white hover:bg-neutral-800 hover:shadow-[0_0_24px_rgb(0_0_0/0.18)] disabled:bg-neutral-300 disabled:text-neutral-600 disabled:shadow-none',
   secondary:
-    'border border-white/15 bg-white/[0.03] text-neutral-200 hover:border-white/40 hover:bg-white/[0.08] hover:text-white disabled:text-neutral-600 disabled:hover:border-white/15',
+    'border border-black/15 bg-black/[0.03] text-neutral-800 hover:border-black/40 hover:bg-black/[0.08] hover:text-black disabled:text-neutral-400 disabled:hover:border-black/15',
   danger:
-    'border border-red-500/40 bg-red-500/10 text-red-300 hover:bg-red-500 hover:text-white disabled:opacity-40',
-  ghost: 'text-neutral-400 hover:bg-white/[0.06] hover:text-white disabled:text-neutral-700',
+    'border border-red-500/40 bg-red-500/10 text-red-700 hover:bg-red-500 hover:text-black disabled:opacity-40',
+  ghost: 'text-neutral-600 hover:bg-black/[0.06] hover:text-black disabled:text-neutral-300',
 };
 
 export function Button({
@@ -54,10 +54,10 @@ export function Button({
 
 /** Same look as a secondary button, for download links. */
 export const linkButtonCls =
-  'inline-flex items-center gap-1.5 rounded-md border border-white/15 bg-white/[0.03] px-3 py-1.5 text-sm font-medium text-neutral-200 transition-all duration-200 hover:border-white/40 hover:bg-white/[0.08] hover:text-white active:scale-[0.97]';
+  'inline-flex items-center gap-1.5 rounded-md border border-black/15 bg-black/[0.03] px-3 py-1.5 text-sm font-medium text-neutral-800 transition-all duration-200 hover:border-black/40 hover:bg-black/[0.08] hover:text-black active:scale-[0.97]';
 
 const inputCls =
-  'w-full rounded-md border border-white/12 bg-black/60 px-2.5 py-1.5 text-sm text-white placeholder:text-neutral-600 transition-colors focus:border-white/60 focus:outline-none focus:ring-2 focus:ring-white/10 disabled:opacity-40';
+  'w-full rounded-md border border-black/12 bg-white/60 px-2.5 py-1.5 text-sm text-black placeholder:text-neutral-400 transition-colors focus:border-black/60 focus:outline-none focus:ring-2 focus:ring-black/10 disabled:opacity-40';
 
 export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={cx(inputCls, className)} />;
@@ -100,7 +100,7 @@ export function Field({
       </label>
       {children(id)}
       {error ? (
-        <p className="animate-fade text-xs text-red-400">{error}</p>
+        <p className="animate-fade text-xs text-red-600">{error}</p>
       ) : hint ? (
         <p className="text-xs text-neutral-500">{hint}</p>
       ) : null}
@@ -121,7 +121,7 @@ export function Card({
     <div
       onMouseMove={glow ? trackGlow : undefined}
       className={cx(
-        'rounded-xl border border-white/10 bg-neutral-950/80 backdrop-blur-sm',
+        'rounded-xl border border-black/10 bg-neutral-50/80 backdrop-blur-sm',
         glow && 'glow',
         className,
       )}
@@ -139,9 +139,9 @@ export function Alert({
   children: ReactNode;
 }) {
   const tones = {
-    error: 'border-red-500/30 bg-red-500/[0.07] text-red-300',
-    success: 'border-emerald-400/30 bg-emerald-400/[0.07] text-emerald-300',
-    info: 'border-white/15 bg-white/[0.04] text-neutral-300',
+    error: 'border-red-500/30 bg-red-500/[0.07] text-red-700',
+    success: 'border-emerald-600/30 bg-emerald-500/[0.07] text-emerald-700',
+    info: 'border-black/15 bg-black/[0.04] text-neutral-700',
   };
   return (
     <div
@@ -157,8 +157,8 @@ export function Alert({
 export function LoadingBar({ label = 'Loading' }: { label?: string }) {
   return (
     <div role="status" className="flex items-center gap-3 py-6">
-      <div className="relative h-px w-40 overflow-hidden bg-white/10">
-        <div className="animate-sweep absolute inset-y-0 w-1/3 bg-white" />
+      <div className="relative h-px w-40 overflow-hidden bg-black/10">
+        <div className="animate-sweep absolute inset-y-0 w-1/3 bg-black" />
       </div>
       <Label>
         {label}
@@ -170,7 +170,7 @@ export function LoadingBar({ label = 'Loading' }: { label?: string }) {
 
 export function FullPageMessage({ children }: { children: ReactNode }) {
   return (
-    <div className="grid min-h-screen place-items-center bg-black text-sm text-neutral-500">
+    <div className="grid min-h-screen place-items-center bg-white text-sm text-neutral-500">
       <div className="bg-grid" />
       {children}
     </div>
@@ -199,24 +199,24 @@ export function Modal({
   if (!open) return null;
   return (
     <div
-      className="animate-fade fixed inset-0 z-50 grid place-items-center bg-black/70 p-4 backdrop-blur-sm"
+      className="animate-fade fixed inset-0 z-50 grid place-items-center bg-white/70 p-4 backdrop-blur-sm"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="animate-pop w-full max-w-md rounded-xl border border-white/15 bg-neutral-950 shadow-[0_0_80px_rgb(255_255_255/0.06)]"
+        className="animate-pop w-full max-w-md rounded-xl border border-black/15 bg-neutral-50 shadow-[0_0_80px_rgb(0_0_0/0.12)]"
       >
-        <div className="flex items-center gap-2 border-b border-white/10 px-5 py-3">
-          <span className="h-1.5 w-1.5 rounded-full bg-white" />
-          <h2 className="font-mono text-sm font-semibold tracking-wide text-white uppercase">
+        <div className="flex items-center gap-2 border-b border-black/10 px-5 py-3">
+          <span className="h-1.5 w-1.5 rounded-full bg-black" />
+          <h2 className="font-mono text-sm font-semibold tracking-wide text-black uppercase">
             {title}
           </h2>
         </div>
         <div className="space-y-4 px-5 py-4">{children}</div>
         {footer && (
-          <div className="flex justify-end gap-2 border-t border-white/10 px-5 py-3">{footer}</div>
+          <div className="flex justify-end gap-2 border-t border-black/10 px-5 py-3">{footer}</div>
         )}
       </div>
     </div>
@@ -258,18 +258,18 @@ export function ConfirmModal({
         </>
       }
     >
-      <div className="text-sm text-neutral-300">{message}</div>
+      <div className="text-sm text-neutral-700">{message}</div>
       {error && <Alert>{error}</Alert>}
     </Modal>
   );
 }
 
 const dotColors: Record<DeviceStatus | SiteStatus, string> = {
-  up: 'bg-emerald-400 text-emerald-400 shadow-[0_0_8px_currentColor]',
-  online: 'bg-emerald-400 text-emerald-400 shadow-[0_0_8px_currentColor]',
-  down: 'bg-red-500 text-red-500 shadow-[0_0_8px_currentColor]',
-  offline: 'bg-red-500 text-red-500 shadow-[0_0_8px_currentColor]',
-  unknown: 'bg-neutral-600 text-neutral-600',
+  up: 'bg-emerald-500 text-emerald-600 shadow-[0_0_8px_currentColor]',
+  online: 'bg-emerald-500 text-emerald-600 shadow-[0_0_8px_currentColor]',
+  down: 'bg-red-500 text-red-600 shadow-[0_0_8px_currentColor]',
+  offline: 'bg-red-500 text-red-600 shadow-[0_0_8px_currentColor]',
+  unknown: 'bg-neutral-400 text-neutral-400',
 };
 
 export function StatusDot({ status }: { status: DeviceStatus | SiteStatus }) {
@@ -288,9 +288,9 @@ export function StatusDot({ status }: { status: DeviceStatus | SiteStatus }) {
 }
 
 const siteBadge: Record<SiteStatus, string> = {
-  online: 'border-emerald-400/30 text-emerald-300',
-  offline: 'border-red-500/40 text-red-300',
-  unknown: 'border-white/15 text-neutral-400',
+  online: 'border-emerald-600/30 text-emerald-700',
+  offline: 'border-red-500/40 text-red-700',
+  unknown: 'border-black/15 text-neutral-600',
 };
 
 export function SiteStatusBadge({ status }: { status: SiteStatus }) {
@@ -298,7 +298,7 @@ export function SiteStatusBadge({ status }: { status: SiteStatus }) {
   return (
     <span
       className={cx(
-        'inline-flex items-center gap-2 rounded-full border bg-black/40 px-2.5 py-0.5 font-mono text-[11px] font-medium tracking-wider uppercase',
+        'inline-flex items-center gap-2 rounded-full border bg-white/40 px-2.5 py-0.5 font-mono text-[11px] font-medium tracking-wider uppercase',
         siteBadge[status],
       )}
     >
@@ -309,10 +309,10 @@ export function SiteStatusBadge({ status }: { status: SiteStatus }) {
 }
 
 const eventBadge: Record<EventType, string> = {
-  DOWN: 'border-red-500/40 text-red-300',
-  SITE_OFFLINE: 'border-red-500/40 bg-red-500/10 text-red-300',
-  UP: 'border-emerald-400/30 text-emerald-300',
-  SITE_ONLINE: 'border-emerald-400/30 bg-emerald-400/10 text-emerald-300',
+  DOWN: 'border-red-500/40 text-red-700',
+  SITE_OFFLINE: 'border-red-500/40 bg-red-500/10 text-red-700',
+  UP: 'border-emerald-600/30 text-emerald-700',
+  SITE_ONLINE: 'border-emerald-600/30 bg-emerald-500/10 text-emerald-700',
 };
 
 export function EventBadge({ event }: { event: EventType }) {
@@ -351,7 +351,7 @@ export function Td({
   colSpan?: number;
 }) {
   return (
-    <td colSpan={colSpan} className={cx('px-3 py-2.5 text-sm text-neutral-300', className)}>
+    <td colSpan={colSpan} className={cx('px-3 py-2.5 text-sm text-neutral-700', className)}>
       {children}
     </td>
   );

@@ -164,7 +164,7 @@ function TelegramTest({ site, unsaved }: { site: Site; unsaved: boolean }) {
   const test = useMutation({ mutationFn: () => api.telegramTest(site.id) });
   return (
     <Card className="p-5">
-      <h3 className="font-medium text-white">Telegram test</h3>
+      <h3 className="font-medium text-black">Telegram test</h3>
       <p className="mt-1 text-sm text-neutral-500">
         {site.telegram_chat_id ? (
           <>
@@ -175,7 +175,7 @@ function TelegramTest({ site, unsaved }: { site: Site; unsaved: boolean }) {
         )}
       </p>
       {unsaved && site.telegram_chat_id && (
-        <p className="mt-1 text-xs text-amber-300">Uses the saved chat ID, not the unsaved edit.</p>
+        <p className="mt-1 text-xs text-amber-700">Uses the saved chat ID, not the unsaved edit.</p>
       )}
       <Button
         variant="secondary"
@@ -207,7 +207,7 @@ function DangerZone({ site }: { site: Site }) {
   });
   return (
     <Card className="border-red-500/30 p-5">
-      <h3 className="font-medium text-red-400">Delete site</h3>
+      <h3 className="font-medium text-red-600">Delete site</h3>
       <p className="mt-1 text-sm text-neutral-500">
         Removes the site, its devices and its agents. The agent at the site stops syncing.
       </p>

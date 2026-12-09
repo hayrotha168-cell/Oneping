@@ -68,8 +68,8 @@ export function DevicesTab({ site }: { site: Site }) {
       </div>
       {devices.isError && <Alert>{errorMessage(devices.error)}</Alert>}
       <Card className="overflow-x-auto">
-        <table className="min-w-full divide-y divide-white/10">
-          <thead className="bg-white/[0.02]">
+        <table className="min-w-full divide-y divide-black/10">
+          <thead className="bg-black/[0.02]">
             <tr>
               <Th className="w-8" />
               <Th>Name</Th>
@@ -80,26 +80,26 @@ export function DevicesTab({ site }: { site: Site }) {
               <Th className="text-right">Actions</Th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-white/5">
+          <tbody className="divide-y divide-black/5">
             {list.map((d, i) => (
               <tr
                 key={d.id}
                 style={staggerStyle(i)}
                 className={cx(
-                  'stagger transition-colors hover:bg-white/[0.03]',
+                  'stagger transition-colors hover:bg-black/[0.03]',
                   !d.enabled && 'opacity-50',
                 )}
               >
                 <Td>
                   <StatusDot status={d.enabled ? d.status : 'unknown'} />
                 </Td>
-                <Td className="font-medium text-white">
+                <Td className="font-medium text-black">
                   {d.name}
                   {!d.enabled && (
                     <span className="ml-2 text-xs font-normal text-neutral-500">(disabled)</span>
                   )}
                 </Td>
-                <Td className="font-mono text-xs text-neutral-200">{d.ip}</Td>
+                <Td className="font-mono text-xs text-neutral-800">{d.ip}</Td>
                 <Td>{DEVICE_TYPE_LABELS[d.type]}</Td>
                 <Td className="text-right font-mono text-xs tabular-nums">
                   {d.latency_ms != null ? `${d.latency_ms} ms` : '—'}
@@ -113,7 +113,7 @@ export function DevicesTab({ site }: { site: Site }) {
                   <Button variant="ghost" onClick={() => setEditing(d)}>
                     Edit
                   </Button>
-                  <Button variant="ghost" className="text-red-400" onClick={() => setDeleting(d)}>
+                  <Button variant="ghost" className="text-red-600" onClick={() => setDeleting(d)}>
                     Delete
                   </Button>
                 </Td>
@@ -258,12 +258,12 @@ function DeviceModal({
             </Select>
           )}
         </Field>
-        <label className="flex items-center gap-2 text-sm text-neutral-300">
+        <label className="flex items-center gap-2 text-sm text-neutral-700">
           <input
             type="checkbox"
             checked={enabled}
             onChange={(e) => setEnabled(e.target.checked)}
-            className="h-4 w-4 rounded border-white/10"
+            className="h-4 w-4 rounded border-black/10"
           />
           Monitor this device
         </label>

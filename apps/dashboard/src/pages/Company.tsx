@@ -51,7 +51,7 @@ export function CompanyPage() {
 function SectionTitle({ title, hint }: { title: string; hint?: string }) {
   return (
     <div className="mb-3">
-      <h2 className="font-mono text-xs font-semibold tracking-[0.14em] text-white uppercase">
+      <h2 className="font-mono text-xs font-semibold tracking-[0.14em] text-black uppercase">
         {title}
       </h2>
       {hint && <p className="mt-1 text-sm text-neutral-500">{hint}</p>}
@@ -65,10 +65,10 @@ function Avatar({ name, url }: { name: string; url: string | null }) {
       src={url}
       alt=""
       referrerPolicy="no-referrer"
-      className="h-7 w-7 rounded-full border border-white/15 object-cover grayscale"
+      className="h-7 w-7 rounded-full border border-black/15 object-cover grayscale"
     />
   ) : (
-    <span className="grid h-7 w-7 place-items-center rounded-full border border-white/20 font-mono text-xs text-white">
+    <span className="grid h-7 w-7 place-items-center rounded-full border border-black/20 font-mono text-xs text-black">
       {name.slice(0, 1).toUpperCase()}
     </span>
   );
@@ -141,7 +141,7 @@ function Members({ me }: { me: Me }) {
         </div>
       )}
       <div className="overflow-x-auto">
-        <table className="min-w-full divide-y divide-white/10">
+        <table className="min-w-full divide-y divide-black/10">
           <thead>
             <tr>
               <Th className="pl-5">Name</Th>
@@ -151,18 +151,18 @@ function Members({ me }: { me: Me }) {
               {isOwner && <Th />}
             </tr>
           </thead>
-          <tbody className="divide-y divide-white/5">
+          <tbody className="divide-y divide-black/5">
             {members.data?.map((m, i) => (
               <tr
                 key={m.id}
                 style={staggerStyle(i)}
-                className="stagger transition-colors hover:bg-white/[0.03]"
+                className="stagger transition-colors hover:bg-black/[0.03]"
               >
                 <Td className="pl-5">
                   <div className="flex items-center gap-3">
                     <Avatar name={m.name} url={m.avatar_url} />
                     <div>
-                      <div className="font-medium text-white">
+                      <div className="font-medium text-black">
                         {m.name}
                         {m.id === me.id && (
                           <span className="ml-2 text-xs text-neutral-500">you</span>
@@ -178,7 +178,7 @@ function Members({ me }: { me: Me }) {
                       <span
                         key={idn.provider}
                         title={idn.label}
-                        className="rounded border border-white/15 px-1.5 py-0.5 font-mono text-[10px] tracking-wider text-neutral-300 uppercase"
+                        className="rounded border border-black/15 px-1.5 py-0.5 font-mono text-[10px] tracking-wider text-neutral-700 uppercase"
                       >
                         {PROVIDER_LABEL[idn.provider] ?? idn.provider}
                       </span>
@@ -207,7 +207,7 @@ function Members({ me }: { me: Me }) {
                 </Td>
                 {isOwner && (
                   <Td className="text-right">
-                    <Button variant="ghost" className="text-red-400" onClick={() => setRemoving(m)}>
+                    <Button variant="ghost" className="text-red-600" onClick={() => setRemoving(m)}>
                       Remove
                     </Button>
                   </Td>
@@ -282,10 +282,10 @@ function Invites() {
         </div>
       )}
       {created && (
-        <div className="animate-pop mt-4 rounded-lg border border-white/30 bg-white/[0.04] p-3">
+        <div className="animate-pop mt-4 rounded-lg border border-black/30 bg-black/[0.04] p-3">
           <Label>New {created.role} invite · copy it now, it is shown once</Label>
           <div className="mt-2 flex gap-2">
-            <code className="flex-1 truncate rounded-md border border-white/10 bg-black px-3 py-2 font-mono text-xs text-white select-all">
+            <code className="flex-1 truncate rounded-md border border-black/10 bg-white px-3 py-2 font-mono text-xs text-black select-all">
               {created.url}
             </code>
             <Button
@@ -300,18 +300,18 @@ function Invites() {
         </div>
       )}
       {(invites.data?.length ?? 0) > 0 && (
-        <ul className="mt-5 divide-y divide-white/5 border-t border-white/10">
+        <ul className="mt-5 divide-y divide-black/5 border-t border-black/10">
           {invites.data?.map((inv) => (
             <li key={inv.id} className="flex items-center gap-3 py-2.5 text-sm">
-              <span className="rounded border border-white/15 px-1.5 py-0.5 font-mono text-[10px] tracking-wider text-neutral-300 uppercase">
+              <span className="rounded border border-black/15 px-1.5 py-0.5 font-mono text-[10px] tracking-wider text-neutral-700 uppercase">
                 {inv.role}
               </span>
-              <span className="flex-1 text-neutral-400">
+              <span className="flex-1 text-neutral-600">
                 by {inv.created_by_name ?? 'someone'} · expires {formatLocalTime(inv.expires_at)}
               </span>
               <Button
                 variant="ghost"
-                className="text-red-400"
+                className="text-red-600"
                 disabled={revoke.isPending}
                 onClick={() => revoke.mutate(inv.id)}
               >
@@ -346,12 +346,12 @@ function SignInMethods({ me }: { me: Me }) {
         {me.identities.map((i) => (
           <li
             key={i.provider}
-            className="flex items-center gap-3 rounded-md border border-white/10 px-3 py-2"
+            className="flex items-center gap-3 rounded-md border border-black/10 px-3 py-2"
           >
-            <span className="w-20 font-mono text-xs tracking-wider text-white uppercase">
+            <span className="w-20 font-mono text-xs tracking-wider text-black uppercase">
               {PROVIDER_LABEL[i.provider] ?? i.provider}
             </span>
-            <span className="flex-1 truncate text-sm text-neutral-400">{i.label}</span>
+            <span className="flex-1 truncate text-sm text-neutral-600">{i.label}</span>
             <Button
               variant="ghost"
               className={cx('px-2 text-xs', me.identities.length < 2 && 'invisible')}
@@ -369,7 +369,7 @@ function SignInMethods({ me }: { me: Me }) {
         </div>
       )}
       {(canLinkGoogle || telegramBot) && (
-        <div className="mt-4 space-y-3 border-t border-white/10 pt-4">
+        <div className="mt-4 space-y-3 border-t border-black/10 pt-4">
           <Label>Link another</Label>
           {canLinkGoogle && <GoogleButton label="Link Google account" />}
           {telegramBot && <TelegramLogin bot={telegramBot} />}

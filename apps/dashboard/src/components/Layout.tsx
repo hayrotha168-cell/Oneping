@@ -10,19 +10,19 @@ import { Button, cx } from './ui';
 const navCls = ({ isActive }: { isActive: boolean }) =>
   cx(
     'relative px-3 py-1.5 font-mono text-xs tracking-[0.14em] uppercase transition-colors',
-    "after:absolute after:inset-x-3 after:-bottom-[13px] after:h-px after:origin-left after:bg-white after:transition-transform after:duration-300 after:content-['']",
+    "after:absolute after:inset-x-3 after:-bottom-[13px] after:h-px after:origin-left after:bg-black after:transition-transform after:duration-300 after:content-['']",
     isActive
-      ? 'text-white after:scale-x-100'
-      : 'text-neutral-500 after:scale-x-0 hover:text-neutral-200',
+      ? 'text-black after:scale-x-100'
+      : 'text-neutral-500 after:scale-x-0 hover:text-neutral-800',
   );
 
 export function Logo({ className }: { className?: string }) {
   return (
     <span className={cx('flex items-center gap-2.5 select-none', className)}>
-      <span className="relative grid h-6 w-6 place-items-center rounded-md border border-white/80">
-        <span className="ping-ring h-1.5 w-1.5 rounded-full bg-white text-white" />
+      <span className="relative grid h-6 w-6 place-items-center rounded-md border border-black/80">
+        <span className="ping-ring h-1.5 w-1.5 rounded-full bg-black text-black" />
       </span>
-      <span className="font-mono text-sm font-semibold tracking-[0.3em] text-white">
+      <span className="font-mono text-sm font-semibold tracking-[0.3em] text-black">
         ONEPING<span className="animate-blink">_</span>
       </span>
     </span>
@@ -67,9 +67,9 @@ export function Layout() {
   }
 
   return (
-    <div className="min-h-screen text-neutral-200">
+    <div className="min-h-screen text-neutral-800">
       <div className="bg-grid" />
-      <header className="sticky top-0 z-40 border-b border-white/10 bg-black/70 backdrop-blur-xl">
+      <header className="sticky top-0 z-40 border-b border-black/10 bg-white/70 backdrop-blur-xl">
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-8 px-4">
           <NavLink to="/" aria-label="OnePing home">
             <Logo />
@@ -95,7 +95,7 @@ export function Layout() {
                 title={`Signed in as ${me.data.name}`}
               >
                 <span>
-                  <span className="block text-xs text-neutral-200">{me.data.name}</span>
+                  <span className="block text-xs text-neutral-800">{me.data.name}</span>
                   <span className="block font-mono text-[10px] tracking-wider text-neutral-500 uppercase">
                     {me.data.company.name} · {me.data.role}
                   </span>
@@ -109,7 +109,7 @@ export function Layout() {
         </div>
         {/* scanning highlight along the header edge */}
         <div className="pointer-events-none absolute inset-x-0 -bottom-px h-px overflow-hidden">
-          <div className="animate-scan h-px w-1/3 bg-gradient-to-r from-transparent via-white/70 to-transparent" />
+          <div className="animate-scan h-px w-1/3 bg-gradient-to-r from-transparent via-black/70 to-transparent" />
         </div>
       </header>
       {/* key re-runs the entrance animation on every page change */}
@@ -137,7 +137,7 @@ export function PageHeader({
             {eyebrow}
           </div>
         )}
-        <h1 className="text-2xl font-semibold tracking-tight text-white">{title}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-black">{title}</h1>
       </div>
       <div className="flex items-center gap-2">{children}</div>
     </div>
