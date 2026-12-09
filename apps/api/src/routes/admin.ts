@@ -25,6 +25,7 @@ import { updateRoutes } from './updates';
 import { logoRoutes } from './logos';
 import { dailyReportRoutes } from './dailyReport';
 import { deviceSettingsRoutes } from './deviceSettings';
+import { telegramLinkRoutes } from './telegramLink';
 import { canonicalType } from '../lib/companySeed';
 import type { AppEnv, DeviceRow, SiteRow } from '../types';
 
@@ -38,6 +39,7 @@ adminRoutes.route('/', updateRoutes);
 adminRoutes.route('/', logoRoutes);
 adminRoutes.route('/', dailyReportRoutes);
 adminRoutes.route('/', deviceSettingsRoutes);
+adminRoutes.route('/', telegramLinkRoutes);
 
 // ---------- Sites ----------
 
@@ -122,8 +124,12 @@ adminRoutes.patch('/sites/:id', async (c) => {
   const id = c.req.param('id');
   const body = await readJson(c, updateSiteRequestSchema);
   const fields = SITE_FIELDS.filter((f) => body[f] !== undefined);
+  // A chat set by ID has no known group name.
+  const titleReset =
+    (body.telegram_chat_id !== undefined ? ' telegram_chat_title = NULL,' : '') +
+    (body.telegram_report_chat_id !== undefined ? ' telegram_report_chat_title = NULL,' : '');
   const res = await c.env.DB.prepare(
-    `UPDATE sites SET ${fields.map((f) => `${f} = ?`).join(', ')},
+    `UPDATE sites SET ${fields.map((f) => `${f} = ?`).join(', ')},${titleReset}
             config_version = config_version + 1
       WHERE id = ? AND company_id = ?`,
   )

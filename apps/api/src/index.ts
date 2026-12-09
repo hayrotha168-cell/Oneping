@@ -6,6 +6,7 @@ import { ValidationError } from './lib/http';
 import { adminRoutes } from './routes/admin';
 import { authRoutes } from './routes/auth';
 import { agentRoutes } from './routes/agent';
+import { telegramWebhook } from './routes/telegramLink';
 import type { AppEnv } from './types';
 
 export type { AppEnv } from './types';
@@ -16,6 +17,7 @@ app.get('/api/health', (c) => c.json({ ok: true }));
 app.route('/api/agent', agentRoutes);
 app.route('/api/auth', authRoutes);
 app.route('/api/admin', adminRoutes);
+app.route('/api/telegram', telegramWebhook);
 
 app.notFound((c) => c.json<ApiError>({ error: 'Not found' }, 404));
 

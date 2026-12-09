@@ -1,5 +1,7 @@
 import type {
   AuthProviders,
+  TelegramGroupKind,
+  TelegramLinkInfo,
   DefaultDevice,
   DefaultDevicesRequest,
   DeviceTypeInfo,
@@ -140,6 +142,9 @@ export const api = {
   deleteLogo: (id: string) => request<void>('DELETE', `${sitePath(id)}/logo`),
   rotateKey: (id: string) => request<Site>('POST', `${sitePath(id)}/rotate-key`),
   telegramTest: (id: string) => request<{ ok: true }>('POST', `${sitePath(id)}/telegram-test`),
+  telegramInfo: (id: string) => request<TelegramLinkInfo>('GET', `${sitePath(id)}/telegram`),
+  telegramDisconnect: (id: string, kind: TelegramGroupKind) =>
+    request<{ ok: true }>('POST', `${sitePath(id)}/telegram/disconnect`, { kind }),
   sendDailyReport: (id: string) =>
     request<{ ok: true }>('POST', `${sitePath(id)}/daily-report/send`),
 

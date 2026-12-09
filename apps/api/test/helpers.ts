@@ -9,6 +9,7 @@ export interface CallOptions {
   body?: unknown;
   token?: string;
   cookie?: string;
+  headers?: Record<string, string>;
 }
 
 /** Calls the Worker in-process and waits for waitUntil() work (Telegram sends) to finish. */
@@ -17,6 +18,7 @@ export async function call(path: string, opts: CallOptions = {}): Promise<Respon
   if (opts.body !== undefined) headers.set('content-type', 'application/json');
   if (opts.token) headers.set('authorization', `Bearer ${opts.token}`);
   if (opts.cookie) headers.set('cookie', opts.cookie);
+  for (const [k, v] of Object.entries(opts.headers ?? {})) headers.set(k, v);
   const req = new Request(`https://api.test${path}`, {
     method: opts.method ?? (opts.body !== undefined ? 'POST' : 'GET'),
     headers,

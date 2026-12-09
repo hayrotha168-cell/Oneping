@@ -147,6 +147,13 @@ starts from empty tables, and Telegram is stubbed with `mockTelegram()` (spies o
 - `cron.ts` `sendDailyReports`: every minute, a site whose report time passed less than an hour ago and
   whose `last_report_at` is older gets the PDF for the 24 h before that time (claimed with a conditional
   UPDATE, released on a failed send so the next minute retries).
+- Linking groups (like RoomRental, migration 0008): the site's `telegram_link_code` is sent in the group as
+  `/connect <code>` (alert log) or `/report <code>` (report). Webhook `POST /api/telegram/webhook`
+  (`routes/telegramLink.ts`, secret = sha256 of the bot token, so nothing to configure) saves the chat and its title,
+  follows group→supergroup moves and replies in Khmer + English. `GET /api/admin/sites/:id/telegram` registers the
+  webhook (https only, so local dev never takes over the live bot); `POST …/telegram/disconnect {kind}` clears a group
+  and changes the code. Dashboard: `components/TelegramGroups.tsx` on Settings (polls every 5 s until linked).
+- Messages: `groupMessage()` = `🏢 site` + Khmer line + English line (RoomRental style).
 - PDF: `lib/dailyReport.ts` (data from `loadReport`) drawn with pdf-lib in `lib/pdf.ts`; standard fonts only cover
   Latin-1, so other characters (e.g. Khmer) print as "?". Sent with `sendTelegramDocument` (multipart).
 - Routes (`routes/dailyReport.ts`): `GET /api/admin/sites/:id/daily-report` (PDF, last 24 h) and

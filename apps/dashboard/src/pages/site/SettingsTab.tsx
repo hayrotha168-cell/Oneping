@@ -11,6 +11,13 @@ import { LocationPicker } from '../../components/SiteMap';
 import { LogoPicker } from '../../components/SiteLogo';
 import { dailyReportUrl, siteLogoUrl } from '../../lib/api';
 import { formatLocalTime } from '../../lib/format';
+import { TelegramGroupsCard } from '../../components/TelegramGroups';
+
+// Telegram groups are linked from Telegram (TelegramGroupsCard), not typed here.
+const formSchema = siteSettingsSchema.omit({
+  telegram_chat_id: true,
+  telegram_report_chat_id: true,
+});
 
 const RANGE_MESSAGES: Record<string, string> = {
   ping_interval_sec: 'Enter a whole number from 5 to 3600',
@@ -23,8 +30,6 @@ export function SettingsTab({ site }: { site: Site }) {
   const [intervalSec, setIntervalSec] = useState(String(site.ping_interval_sec));
   const [timeoutMs, setTimeoutMs] = useState(String(site.ping_timeout_ms));
   const [threshold, setThreshold] = useState(String(site.fail_threshold));
-  const [chatId, setChatId] = useState(site.telegram_chat_id ?? '');
-  const [reportChatId, setReportChatId] = useState(site.telegram_report_chat_id ?? '');
   const [reportTime, setReportTime] = useState(site.report_time);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [saved, setSaved] = useState(false);
@@ -34,8 +39,6 @@ export function SettingsTab({ site }: { site: Site }) {
     ping_interval_sec: Number(intervalSec),
     ping_timeout_ms: Number(timeoutMs),
     fail_threshold: Number(threshold),
-    telegram_chat_id: chatId.trim() === '' ? null : chatId.trim(),
-    telegram_report_chat_id: reportChatId.trim() === '' ? null : reportChatId.trim(),
     report_time: reportTime,
   };
   const dirty =
@@ -43,8 +46,6 @@ export function SettingsTab({ site }: { site: Site }) {
     values.ping_interval_sec !== site.ping_interval_sec ||
     values.ping_timeout_ms !== site.ping_timeout_ms ||
     values.fail_threshold !== site.fail_threshold ||
-    values.telegram_chat_id !== site.telegram_chat_id ||
-    values.telegram_report_chat_id !== site.telegram_report_chat_id ||
     values.report_time !== site.report_time;
 
   const save = useMutation({
@@ -60,7 +61,7 @@ export function SettingsTab({ site }: { site: Site }) {
     setSaved(false);
     const errs: Record<string, string> = {};
     if (!name.trim()) errs.name = 'Name is required';
-    const parsed = siteSettingsSchema.safeParse(values);
+    const parsed = formSchema.safeParse(values);
     if (!parsed.success) {
       for (const issue of parsed.error.issues) {
         const key = String(issue.path[0]);
@@ -137,35 +138,7 @@ export function SettingsTab({ site }: { site: Site }) {
               A device is reported down after about {Number(intervalSec) * Number(threshold) || '—'}{' '}
               s without replies.
             </p>
-            <Field
-              label="Telegram alert log group"
-              hint="DOWN / UP and site offline alerts. Chat or group ID (e.g. -1001234567890) or @channelname. Empty = no alerts."
-              error={fieldErrors.telegram_chat_id}
-            >
-              {(id) => (
-                <Input
-                  id={id}
-                  value={chatId}
-                  onChange={(e) => setChatId(e.target.value)}
-                  className="font-mono"
-                />
-              )}
-            </Field>
-            <div className="grid gap-4 sm:grid-cols-[1fr_160px]">
-              <Field
-                label="Telegram report group"
-                hint="Gets the daily PDF report. Can be a different group from the alert log. Empty = no report."
-                error={fieldErrors.telegram_report_chat_id}
-              >
-                {(id) => (
-                  <Input
-                    id={id}
-                    value={reportChatId}
-                    onChange={(e) => setReportChatId(e.target.value)}
-                    className="font-mono"
-                  />
-                )}
-              </Field>
+            <div className="grid gap-4 sm:grid-cols-[160px_1fr] sm:items-end">
               <Field
                 label="Report time"
                 hint="Phnom Penh time; covers the 24 h before"
@@ -195,26 +168,21 @@ export function SettingsTab({ site }: { site: Site }) {
             </div>
           </form>
         </Card>
+        <TelegramGroupsCard site={site} onChange={invalidate} />
         <LogoCard site={site} />
         <LocationCard site={site} />
       </div>
 
       <div className="space-y-6">
-        <TelegramTest site={site} unsaved={values.telegram_chat_id !== site.telegram_chat_id} />
-        <DailyReportCard
-          site={site}
-          unsaved={
-            values.telegram_report_chat_id !== site.telegram_report_chat_id ||
-            values.report_time !== site.report_time
-          }
-        />
+        <TelegramTest site={site} />
+        <DailyReportCard site={site} unsaved={values.report_time !== site.report_time} />
         <DangerZone site={site} />
       </div>
     </div>
   );
 }
 
-function TelegramTest({ site, unsaved }: { site: Site; unsaved: boolean }) {
+function TelegramTest({ site }: { site: Site }) {
   const test = useMutation({ mutationFn: () => api.telegramTest(site.id) });
   return (
     <Card className="p-5">
@@ -225,12 +193,9 @@ function TelegramTest({ site, unsaved }: { site: Site; unsaved: boolean }) {
             Sends a test message to <span className="font-mono">{site.telegram_chat_id}</span>.
           </>
         ) : (
-          'Save a chat ID first.'
+          'Link an alert log group first.'
         )}
       </p>
-      {unsaved && site.telegram_chat_id && (
-        <p className="mt-1 text-xs text-amber-700">Uses the saved chat ID, not the unsaved edit.</p>
-      )}
       <Button
         variant="secondary"
         className="mt-3"
@@ -377,7 +342,7 @@ function DailyReportCard({ site, unsaved }: { site: Site; unsaved: boolean }) {
             outages and the event list for the 24 hours before.
           </>
         ) : (
-          'Off. Save a Telegram report group to send it every day.'
+          'Off. Link a Telegram report group to send it every day.'
         )}
       </p>
       {on && (
@@ -386,7 +351,7 @@ function DailyReportCard({ site, unsaved }: { site: Site; unsaved: boolean }) {
         </p>
       )}
       {unsaved && (
-        <p className="mt-1 text-xs text-amber-700">Save settings to apply the new group or time.</p>
+        <p className="mt-1 text-xs text-amber-700">Save settings to apply the new time.</p>
       )}
       <div className="mt-3 flex flex-wrap gap-2">
         <Button variant="secondary" disabled={!on || send.isPending} onClick={() => send.mutate()}>

@@ -1,5 +1,6 @@
 import { DISPLAY_TIME_ZONE } from '@netwatch/shared';
 import type { DeviceType } from '@netwatch/shared';
+import { sha256Hex } from './crypto';
 import { formatDuration, formatLocalTime } from './time';
 
 export interface TelegramResult {
@@ -35,6 +36,44 @@ export async function botUsername(
   } catch {
     console.warn('telegram getMe failed: network error');
     return null;
+  }
+}
+
+/** The secret Telegram sends with each webhook call; derived from the bot token, so nothing to configure. */
+export const webhookSecret = (token: string) => sha256Hex(`oneping-telegram-webhook:${token}`);
+
+let webhookSetFor: string | undefined;
+
+/**
+ * Points the bot's webhook at this Worker (once per isolate) so groups can be linked with
+ * "/connect <code>". Only over https: a local dev server must never take over the live bot.
+ */
+export async function ensureWebhook(
+  env: Pick<Env, 'TELEGRAM_BOT_TOKEN' | 'APP_URL'>,
+): Promise<boolean> {
+  const token = env.TELEGRAM_BOT_TOKEN;
+  if (!token || !env.APP_URL?.startsWith('https://')) return false;
+  const url = `${env.APP_URL.replace(/\/+$/, '')}/api/telegram/webhook`;
+  if (webhookSetFor === `${token}|${url}`) return true;
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${token}/setWebhook`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        url,
+        secret_token: await webhookSecret(token),
+        allowed_updates: ['message', 'channel_post'],
+      }),
+    });
+    if (!res.ok) {
+      await failure(res);
+      return false;
+    }
+    webhookSetFor = `${token}|${url}`;
+    return true;
+  } catch {
+    console.warn('telegram setWebhook failed: network error');
+    return false;
   }
 }
 

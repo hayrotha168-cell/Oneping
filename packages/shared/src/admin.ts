@@ -232,3 +232,25 @@ export interface DefaultDevice {
   ip: string;
   type: string;
 }
+
+/** Which of a site's two Telegram groups: the alert log or the daily report. */
+export const telegramGroupKindSchema = z.enum(['alerts', 'report']);
+export type TelegramGroupKind = z.infer<typeof telegramGroupKindSchema>;
+export const telegramDisconnectRequestSchema = z.object({ kind: telegramGroupKindSchema });
+
+export interface TelegramGroupInfo {
+  connected: boolean;
+  /** The group's name when it was linked from Telegram; null when set by chat ID. */
+  title: string | null;
+}
+
+/** GET /api/admin/sites/:id/telegram: how to link the site's groups from Telegram. */
+export interface TelegramLinkInfo {
+  /** Sent in the group as "/connect <code>" or "/report <code>". */
+  code: string;
+  bot_username: string | null;
+  /** False when the bot cannot receive messages here (no token, or not on https, e.g. local dev). */
+  webhook_ready: boolean;
+  alerts: TelegramGroupInfo;
+  report: TelegramGroupInfo;
+}
