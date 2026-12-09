@@ -163,10 +163,11 @@ export const api = {
     (await request<Scan | undefined>('GET', `${sitePath(siteId)}/scans/latest`)) ?? null,
   startScan: (siteId: string, range: string | null) =>
     request<Scan>('POST', `${sitePath(siteId)}/scans`, { range }),
-  approveUpdate: (siteIds: string[], version: string) =>
+  approveUpdate: (siteIds: string[], version: string, force = false) =>
     request<{ updated: number }>('POST', '/api/admin/agent-updates', {
       site_ids: siteIds,
       version,
+      force,
     }),
   cancelUpdate: (siteId: string) =>
     request<void>('DELETE', `/api/admin/agent-updates/${encodeURIComponent(siteId)}`),

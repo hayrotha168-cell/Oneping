@@ -140,6 +140,9 @@ struct HeartbeatResponse {
     /// A network scan the dashboard asked for (API with scans; absent on older APIs).
     #[serde(default)]
     scan: Option<crate::scan::ScanRequest>,
+    /// A forced update is waiting: check for it now.
+    #[serde(default)]
+    update_now: bool,
 }
 
 pub async fn heartbeat(state: &Arc<AgentState>) -> Result<()> {
@@ -163,6 +166,9 @@ pub async fn heartbeat(state: &Arc<AgentState>) -> Result<()> {
     let hb: HeartbeatResponse = check(res).await?.json().await?;
     if Some(hb.config_version) != state.config_version() {
         state.config_refresh.notify_one();
+    }
+    if hb.update_now {
+        state.update_check.notify_one();
     }
     if let Some(req) = hb.scan {
         crate::scan::start(state.clone(), req);

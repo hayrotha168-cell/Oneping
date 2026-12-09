@@ -1,6 +1,7 @@
 //! Agent self-update. The API offers an update only after a company owner approved it for this
 //! site (`GET /api/agent/update`). The agent then shows a popup and installs only when the PC
-//! user clicks "Install now". Packages are verified against the public key in tauri.conf.json.
+//! user clicks "Install now", unless the owner forced the update (`"force": true`): then it
+//! installs at once. Packages are verified against the public key in tauri.conf.json.
 
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -88,7 +89,13 @@ async fn check<R: Runtime>(app: &AppHandle<R>, state: &AgentState) -> Result<Opt
     Ok(updater.check().await?)
 }
 
-/// Checks every 10 minutes; a new (or un-snoozed) update opens the window with the popup.
+/// Whether the API marked this update as forced (install without asking).
+fn is_forced(u: &Update) -> bool {
+    u.raw_json.get("force").and_then(serde_json::Value::as_bool) == Some(true)
+}
+
+/// Checks every 10 minutes (or when the heartbeat says a forced update waits); a new (or
+/// un-snoozed) update opens the window with the popup, a forced one installs at once.
 pub async fn update_loop<R: Runtime>(
     app: AppHandle<R>,
     state: Arc<AgentState>,
@@ -98,6 +105,12 @@ pub async fn update_loop<R: Runtime>(
     loop {
         crate::sync::wait_registered(&state).await;
         match check(&app, &state).await {
+            Ok(Some(update)) if is_forced(&update) => {
+                *lock(&updates.pending) = Some(update);
+                if let Err(e) = install(&app, &updates).await {
+                    eprintln!("forced update failed: {e:#}");
+                }
+            }
             Ok(Some(update)) => {
                 let show = !updates.is_snoozed(&update.version);
                 let details = info(&update);
@@ -110,7 +123,10 @@ pub async fn update_loop<R: Runtime>(
             Ok(None) => *lock(&updates.pending) = None,
             Err(e) => eprintln!("update check failed: {e:#}"),
         }
-        tokio::time::sleep(CHECK_EVERY).await;
+        tokio::select! {
+            _ = tokio::time::sleep(CHECK_EVERY) => {}
+            _ = state.update_check.notified() => {}
+        }
     }
 }
 

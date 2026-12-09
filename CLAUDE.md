@@ -119,6 +119,9 @@ starts from empty tables, and Telegram is stubbed with `mockTelegram()` (spies o
   (`lib/releases.ts`; tests mock `releases.latest`).
 - Agent: `src-tauri/src/update.rs` checks every 10 min and emits `update-available`; `src/UpdatePopup.tsx`
   shows Install now / Later. Installs are NSIS passive and restart the agent.
+- **Force update** (owner, migration 0010 `sites.agent_update_force`): approve with `force: true`; `/api/agent/update` then sends
+  `force: true` and the heartbeat `update_now`, so agents 0.1.5+ check at once and install without the popup.
+  Older agents ignore it and show the popup. The site header and Sites list show the agent version (`components/AgentVersion.tsx`).
 - Signing: `release` signs with `~/.tauri/oneping-updater.key` (or `TAURI_SIGNING_PRIVATE_KEY`); the public
   key is in `tauri.conf.json`. Losing the private key means every PC must be reinstalled by hand.
 - Bump the version in `tauri.conf.json`, `Cargo.toml` and `package.json` together (`release` checks the

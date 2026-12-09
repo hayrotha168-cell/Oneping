@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { compareVersions } from '@netwatch/shared';
+import { useState } from 'react';
+import { FORCE_UPDATE_MIN_AGENT_VERSION, compareVersions } from '@netwatch/shared';
 import type { AgentVersionSite } from '@netwatch/shared';
 import { Link } from 'react-router';
 import { api, errorMessage } from '../lib/api';
@@ -10,6 +11,7 @@ import {
   Alert,
   Button,
   Card,
+  ConfirmModal,
   Label,
   LoadingBar,
   SiteStatusBadge,
@@ -21,16 +23,18 @@ import {
 
 const VERSIONS_KEY = ['agent-versions'];
 
-type RowState = 'current' | 'approved' | 'outdated' | 'unknown';
+type RowState = 'current' | 'forced' | 'approved' | 'outdated' | 'unknown';
 
 function rowState(site: AgentVersionSite, latest: string | undefined): RowState {
   if (!latest || !site.agent_version) return 'unknown';
   if (compareVersions(site.agent_version, latest) >= 0) return 'current';
-  return site.update_to === latest ? 'approved' : 'outdated';
+  if (site.update_to !== latest) return 'outdated';
+  return site.update_force ? 'forced' : 'approved';
 }
 
 const STATE_LABEL: Record<RowState, string> = {
   current: 'Up to date',
+  forced: 'Forced · installing',
   approved: 'Waiting for PC',
   outdated: 'Update available',
   unknown: 'No agent yet',
@@ -48,24 +52,38 @@ export function VersionsPage() {
   });
   const refresh = () => qc.invalidateQueries({ queryKey: VERSIONS_KEY });
   const approve = useMutation({
-    mutationFn: (siteIds: string[]) => api.approveUpdate(siteIds, q.data?.latest?.version ?? ''),
-    onSuccess: refresh,
+    mutationFn: (v: { ids: string[]; force: boolean }) =>
+      api.approveUpdate(v.ids, q.data?.latest?.version ?? '', v.force),
+    onSuccess: () => {
+      setForcing(null);
+      void refresh();
+    },
   });
+  /** Sites waiting for confirmation of a forced update. */
+  const [forcing, setForcing] = useState<AgentVersionSite[] | null>(null);
   const cancel = useMutation({ mutationFn: api.cancelUpdate, onSuccess: refresh });
 
   if (q.isPending) return <LoadingBar />;
   if (q.isError) return <Alert>{errorMessage(q.error)}</Alert>;
   const { latest, sites } = q.data;
   const outdated = sites.filter((s) => rowState(s, latest?.version) === 'outdated');
+  const notForced = sites.filter((s) =>
+    ['outdated', 'approved'].includes(rowState(s, latest?.version)),
+  );
   const error = approve.error ?? cancel.error;
 
   return (
     <>
       <PageHeader title="Agent versions" eyebrow="Version manager">
+        {isOwner && notForced.length > 0 && (
+          <Button variant="secondary" onClick={() => setForcing(notForced)}>
+            Force update all ({notForced.length})
+          </Button>
+        )}
         {isOwner && outdated.length > 0 && (
           <Button
             disabled={approve.isPending}
-            onClick={() => approve.mutate(outdated.map((s) => s.id))}
+            onClick={() => approve.mutate({ ids: outdated.map((s) => s.id), force: false })}
           >
             Update all ({outdated.length})
           </Button>
@@ -92,7 +110,7 @@ export function VersionsPage() {
           )}
           <p className="mt-5 border-t border-black/10 pt-4 text-xs text-neutral-500">
             {isOwner
-              ? 'Click Update for a site. Its PC then shows a popup and installs when someone there clicks Install now.'
+              ? 'Update: the PC shows a popup and installs when someone there clicks Install now. Force update: the agent installs on its own within about a minute and restarts (agent 0.1.5 or newer).'
               : 'Only company owners can approve updates.'}
           </p>
         </Card>
@@ -147,33 +165,51 @@ export function VersionsPage() {
                             state === 'current' && 'text-emerald-700',
                             state === 'outdated' && 'text-black',
                             state === 'approved' && 'text-neutral-700',
+                            state === 'forced' && 'text-black',
                             state === 'unknown' && 'text-neutral-400',
                           )}
                         >
                           {STATE_LABEL[state]}
-                          {state === 'approved' && latest && ` · v${latest.version}`}
+                          {(state === 'approved' || state === 'forced') &&
+                            latest &&
+                            ` · v${latest.version}`}
                         </span>
+                        {state === 'forced' &&
+                          s.agent_version &&
+                          compareVersions(s.agent_version, FORCE_UPDATE_MIN_AGENT_VERSION) < 0 && (
+                            <div className="mt-1 text-xs text-amber-700">
+                              v{s.agent_version} cannot install on its own: the PC still shows the
+                              popup once.
+                            </div>
+                          )}
                       </Td>
                       {isOwner && (
                         <Td className="text-right">
-                          {state === 'outdated' && (
-                            <Button
-                              variant="secondary"
-                              disabled={approve.isPending}
-                              onClick={() => approve.mutate([s.id])}
-                            >
-                              Update
-                            </Button>
-                          )}
-                          {state === 'approved' && (
-                            <Button
-                              variant="ghost"
-                              disabled={cancel.isPending}
-                              onClick={() => cancel.mutate(s.id)}
-                            >
-                              Cancel
-                            </Button>
-                          )}
+                          <div className="flex justify-end gap-1">
+                            {state === 'outdated' && (
+                              <Button
+                                variant="secondary"
+                                disabled={approve.isPending}
+                                onClick={() => approve.mutate({ ids: [s.id], force: false })}
+                              >
+                                Update
+                              </Button>
+                            )}
+                            {(state === 'outdated' || state === 'approved') && (
+                              <Button variant="ghost" onClick={() => setForcing([s])}>
+                                Force update
+                              </Button>
+                            )}
+                            {(state === 'approved' || state === 'forced') && (
+                              <Button
+                                variant="ghost"
+                                disabled={cancel.isPending}
+                                onClick={() => cancel.mutate(s.id)}
+                              >
+                                Cancel
+                              </Button>
+                            )}
+                          </div>
                         </Td>
                       )}
                     </tr>
@@ -184,6 +220,20 @@ export function VersionsPage() {
           </Card>
         </div>
       </div>
+      <ConfirmModal
+        open={forcing !== null}
+        title="Force update now?"
+        message={
+          forcing && latest
+            ? `${forcing.length === 1 ? forcing[0]?.name : `${forcing.length} sites`}: the agent installs v${latest.version} on its own within about a minute and restarts. Monitoring pauses for about a minute.`
+            : ''
+        }
+        confirmLabel="Force update"
+        busy={approve.isPending}
+        error={approve.isError ? errorMessage(approve.error) : null}
+        onConfirm={() => forcing && approve.mutate({ ids: forcing.map((s) => s.id), force: true })}
+        onClose={() => setForcing(null)}
+      />
     </>
   );
 }

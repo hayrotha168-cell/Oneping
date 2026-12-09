@@ -69,6 +69,8 @@ pub struct AgentState {
     pub registered: Notify,
     /// Any device changed status (including silent unknown -> up); prompts an early heartbeat.
     pub status_changed: Notify,
+    /// Asks the update loop to check now (the heartbeat saw a forced update waiting).
+    pub update_check: Notify,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -107,6 +109,7 @@ impl AgentState {
             events_queued: Notify::new(),
             registered: Notify::new(),
             status_changed: Notify::new(),
+            update_check: Notify::new(),
         })
     }
 

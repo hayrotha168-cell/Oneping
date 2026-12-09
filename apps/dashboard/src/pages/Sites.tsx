@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { AgentVersionTag } from '../components/AgentVersion';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { SITE_STATUSES } from '@netwatch/shared';
@@ -106,6 +107,7 @@ export function SitesPage() {
                   <Th className="text-right">Down</Th>
                   <Th className="text-right">Unknown</Th>
                   <Th>Last heartbeat</Th>
+                  <Th>Agent</Th>
                   <Th>Location</Th>
                   <Th />
                 </tr>
@@ -113,7 +115,7 @@ export function SitesPage() {
               <tbody className="divide-y divide-black/5">
                 {sites.length === 0 && (
                   <tr>
-                    <Td colSpan={8} className="py-10 text-center text-neutral-500">
+                    <Td colSpan={9} className="py-10 text-center text-neutral-500">
                       {all.length === 0 ? (
                         <>
                           No sites yet.{' '}
@@ -178,6 +180,9 @@ function SiteRow({ site: s, i, onOpen }: { site: OverviewSite; i: number; onOpen
         >
           {timeAgo(s.last_heartbeat_at)}
         </span>
+      </Td>
+      <Td>
+        <AgentVersionTag siteId={s.id} compact />
       </Td>
       <Td>
         {hasPin ? (

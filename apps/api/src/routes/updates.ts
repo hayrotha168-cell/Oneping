@@ -14,7 +14,7 @@ updateRoutes.get('/agent-versions', async (c) => {
   const [latest, rows] = await Promise.all([
     releases.latest(c.env),
     c.env.DB.prepare(
-      `SELECT s.id, s.name, s.site_status, s.last_heartbeat_at, s.agent_update_to AS update_to,
+      `SELECT s.id, s.name, s.site_status, s.last_heartbeat_at, s.agent_update_to AS update_to, s.agent_update_force AS update_force,
               a.version AS agent_version, a.hostname
          FROM sites s
          LEFT JOIN agents a ON a.id = (
@@ -24,7 +24,7 @@ updateRoutes.get('/agent-versions', async (c) => {
         ORDER BY s.name`,
     )
       .bind(c.get('user').company_id)
-      .all<AgentVersionSite>(),
+      .all<Omit<AgentVersionSite, 'update_force'> & { update_force: number }>(),
   ]);
   const exe = latest?.files.find((f) => f.kind === 'exe');
   return c.json<AgentVersionsResponse>({
@@ -37,7 +37,7 @@ updateRoutes.get('/agent-versions', async (c) => {
             size: exe.size,
           }
         : null,
-    sites: rows.results,
+    sites: rows.results.map((r) => ({ ...r, update_force: r.update_force === 1 })),
   });
 });
 
@@ -49,10 +49,10 @@ updateRoutes.post('/agent-updates', async (c) => {
     throw new HTTPException(409, { message: 'Only the latest published version can be approved' });
   }
   const { meta } = await c.env.DB.prepare(
-    `UPDATE sites SET agent_update_to = ?1
+    `UPDATE sites SET agent_update_to = ?1, agent_update_force = ?4
       WHERE company_id = ?2 AND id IN (SELECT value FROM json_each(?3))`,
   )
-    .bind(body.version, c.get('user').company_id, JSON.stringify(body.site_ids))
+    .bind(body.version, c.get('user').company_id, JSON.stringify(body.site_ids), body.force ? 1 : 0)
     .run();
   return c.json({ updated: meta.changes });
 });
@@ -60,7 +60,7 @@ updateRoutes.post('/agent-updates', async (c) => {
 updateRoutes.delete('/agent-updates/:siteId', async (c) => {
   requireOwner(c);
   const { meta } = await c.env.DB.prepare(
-    'UPDATE sites SET agent_update_to = NULL WHERE id = ? AND company_id = ?',
+    'UPDATE sites SET agent_update_to = NULL, agent_update_force = 0 WHERE id = ? AND company_id = ?',
   )
     .bind(c.req.param('siteId'), c.get('user').company_id)
     .run();

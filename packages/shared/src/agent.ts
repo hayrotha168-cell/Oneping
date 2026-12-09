@@ -78,4 +78,6 @@ export interface HeartbeatResponse {
   config_version: number;
   /** A network scan to run now (agents 0.1.5+); older agents ignore it. */
   scan: AgentScanRequest | null;
+  /** A forced update waits: check for it now instead of in up to 10 minutes. */
+  update_now: boolean;
 }

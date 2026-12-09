@@ -4,6 +4,7 @@ import { api, errorMessage } from '../../lib/api';
 import { formatLocalTime, timeAgo } from '../../lib/format';
 import { PageHeader } from '../../components/Layout';
 import { SiteLogo } from '../../components/SiteLogo';
+import { AgentVersionTag } from '../../components/AgentVersion';
 import { Alert, LoadingBar, SiteStatusBadge, cx } from '../../components/ui';
 import { EventsView } from '../../components/EventsView';
 import { DevicesTab } from './DevicesTab';
@@ -58,6 +59,7 @@ export function SitePage() {
           </span>
         }
       >
+        <AgentVersionTag siteId={s.id} />
         <span
           className="font-mono text-xs text-neutral-500"
           title={s.last_heartbeat_at ? formatLocalTime(s.last_heartbeat_at) : undefined}

@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { compareVersions } from '@netwatch/shared';
-import type { AgentManifest, AgentUpdateResponse, AgentVersionsResponse } from '@netwatch/shared';
+import type {
+  AgentManifest,
+  AgentUpdateResponse,
+  AgentVersionsResponse,
+  HeartbeatResponse,
+} from '@netwatch/shared';
 import { releases } from '../src/lib/releases';
 import { call, json, login, setupSite } from './helpers';
 
@@ -77,6 +82,7 @@ describe('agent version manager', () => {
       signature: 'sig==',
       notes: 'Faster pings',
       pub_date: '2026-12-09T00:00:00.000Z',
+      force: false,
     });
 
     // Already on that version, or a newer one: nothing to install.
@@ -86,6 +92,40 @@ describe('agent version manager', () => {
     // A newer release replaces the approved one: wait for a new approval.
     manifest = { ...MANIFEST, version: '0.2.1' };
     expect((await check()).status).toBe(204);
+  });
+
+  it('forces an update: the heartbeat asks the agent to check now', async () => {
+    const f = await setupSite();
+    const beat = async (version: string) =>
+      json<HeartbeatResponse>(
+        await call('/api/agent/heartbeat', {
+          token: f.token,
+          body: { statuses: [], agent_version: version },
+        }),
+      );
+    expect((await beat('0.1.5')).update_now).toBe(false);
+
+    await call('/api/admin/agent-updates', {
+      cookie: f.cookie,
+      body: { site_ids: [f.siteId], version: '0.2.0', force: true },
+    });
+    const list = await json<AgentVersionsResponse>(
+      await call('/api/admin/agent-versions', { cookie: f.cookie }),
+    );
+    expect(list.sites[0]).toMatchObject({ update_to: '0.2.0', update_force: true });
+    expect((await beat('0.1.5')).update_now).toBe(true);
+    const offer = await call('/api/agent/update?current=0.1.5', { token: f.token });
+    expect(await json<AgentUpdateResponse>(offer)).toMatchObject({ version: '0.2.0', force: true });
+    // Once on the new version there is nothing left to do.
+    expect((await beat('0.2.0')).update_now).toBe(false);
+
+    // Cancelling clears the force too; a plain approval is not forced.
+    await call(`/api/admin/agent-updates/${f.siteId}`, { method: 'DELETE', cookie: f.cookie });
+    await call('/api/admin/agent-updates', {
+      cookie: f.cookie,
+      body: { site_ids: [f.siteId], version: '0.2.0' },
+    });
+    expect((await beat('0.1.5')).update_now).toBe(false);
   });
 
   it('cancels an approval', async () => {

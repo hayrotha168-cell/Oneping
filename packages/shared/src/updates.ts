@@ -2,6 +2,9 @@ import { z } from 'zod';
 import { uuidSchema } from './common';
 import type { SiteStatus } from './common';
 
+/** Agents before this version ignore "force" and still ask the PC user first. */
+export const FORCE_UPDATE_MIN_AGENT_VERSION = '0.1.5';
+
 /** Compares dotted numeric versions ("0.1.10" > "0.1.9"). Missing parts count as 0. */
 export function compareVersions(a: string, b: string): number {
   const pa = a.split(/[.+-]/).map((n) => Number.parseInt(n, 10) || 0);
@@ -38,6 +41,8 @@ export interface AgentUpdateResponse {
   signature: string;
   notes: string;
   pub_date: string;
+  /** Install at once without asking the PC user (agents 0.1.5+). */
+  force?: boolean;
 }
 
 // GET /api/admin/agent-versions
@@ -57,6 +62,8 @@ export interface AgentVersionSite {
   hostname: string | null;
   /** Version an owner approved for this site; the agent offers it to the PC user. */
   update_to: string | null;
+  /** The update is forced: the agent installs it on its own. */
+  update_force: boolean;
 }
 export interface AgentVersionsResponse {
   /** Latest published installer; null when none is published. */
@@ -68,5 +75,7 @@ export interface AgentVersionsResponse {
 export const approveUpdateSchema = z.object({
   site_ids: z.array(uuidSchema).min(1).max(500),
   version: z.string().trim().min(1).max(64),
+  /** Install without the popup (agents 0.1.5+; older ones still ask). */
+  force: z.boolean().optional(),
 });
 export type ApproveUpdateRequest = z.infer<typeof approveUpdateSchema>;

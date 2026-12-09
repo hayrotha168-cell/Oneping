@@ -59,13 +59,26 @@ agentRoutes.route('/scans', agentScanRoutes);
  * The update this agent may install: the version an owner approved for its site, when it is the
  * published installer and newer than `current`. 204 = nothing to do. Tauri updater format.
  */
+/** A forced update is approved for the site and newer than the agent's version. */
+async function forcedUpdateWaiting(db: D1Database, siteId: string, current: string) {
+  const site = await db
+    .prepare('SELECT agent_update_to, agent_update_force FROM sites WHERE id = ?')
+    .bind(siteId)
+    .first<Pick<SiteRow, 'agent_update_to' | 'agent_update_force'>>();
+  return (
+    site?.agent_update_force === 1 &&
+    !!site.agent_update_to &&
+    compareVersions(site.agent_update_to, current) > 0
+  );
+}
+
 agentRoutes.get('/update', async (c) => {
   const { site_id } = c.get('agent');
   const current = c.req.query('current') ?? '0';
   const [site, latest] = await Promise.all([
-    c.env.DB.prepare('SELECT agent_update_to FROM sites WHERE id = ?')
+    c.env.DB.prepare('SELECT agent_update_to, agent_update_force FROM sites WHERE id = ?')
       .bind(site_id)
-      .first<Pick<SiteRow, 'agent_update_to'>>(),
+      .first<Pick<SiteRow, 'agent_update_to' | 'agent_update_force'>>(),
     releases.latest(c.env),
   ]);
   const target = site?.agent_update_to;
@@ -85,6 +98,7 @@ agentRoutes.get('/update', async (c) => {
     signature: exe.signature,
     notes: latest.notes ?? '',
     pub_date: new Date(latest.built_at).toISOString(),
+    force: site.agent_update_force === 1,
   });
 });
 
@@ -256,5 +270,6 @@ agentRoutes.post('/heartbeat', async (c) => {
     ok: true,
     config_version: configVersion,
     scan: await pendingScanFor(db, agent.site_id),
+    update_now: await forcedUpdateWaiting(db, agent.site_id, body.agent_version),
   });
 });
