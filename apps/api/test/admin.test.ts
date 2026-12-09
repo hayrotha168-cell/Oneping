@@ -80,6 +80,39 @@ describe('sites', () => {
 });
 
 describe('devices', () => {
+  it('deletes several devices at once, with one config bump', async () => {
+    const f = await setupSite(); // v3, 2 devices
+    const del = (siteId: string, ids: string[], cookie = f.cookie) =>
+      call(`/api/admin/sites/${siteId}/devices/delete`, { cookie, body: { device_ids: ids } });
+    const list = async (siteId: string) =>
+      json<Device[]>(await call(`/api/admin/sites/${siteId}/devices`, { cookie: f.cookie }));
+
+    // A device of another site in the same company is skipped, not deleted.
+    const site2 = await json<Site>(
+      await call('/api/admin/sites', {
+        cookie: f.cookie,
+        body: { name: 'Second', add_default_devices: false },
+      }),
+    );
+    const d2 = await json<Device>(
+      await call(`/api/admin/sites/${site2.id}/devices`, {
+        cookie: f.cookie,
+        body: { name: 'Cam', ip: '10.9.9.9', type: 'Other' },
+      }),
+    );
+    expect(await json(await del(f.siteId, [...f.deviceIds, d2.id]))).toEqual({ deleted: 2 });
+    expect(await version(f.siteId)).toBe(4);
+    expect(await list(f.siteId)).toEqual([]);
+    expect(await list(site2.id)).toHaveLength(1);
+
+    // Nothing left: no bump. Another company: 404. Empty list: 400.
+    expect(await json(await del(f.siteId, f.deviceIds))).toEqual({ deleted: 0 });
+    expect(await version(f.siteId)).toBe(4);
+    const stranger = await login('stranger@example.com', 'Stranger');
+    expect((await del(site2.id, [d2.id], stranger)).status).toBe(404);
+    expect((await del(f.siteId, [])).status).toBe(400);
+  });
+
   it('CRUD bumps config_version every time and enforces unique IPs per site', async () => {
     const f = await setupSite(); // site v1 + 2 device creates = v3
     expect(await version(f.siteId)).toBe(3);

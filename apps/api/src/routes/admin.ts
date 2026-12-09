@@ -6,8 +6,10 @@ import {
   eventsQuerySchema,
   updateDeviceRequestSchema,
   updateSiteRequestSchema,
+  deleteDevicesRequestSchema,
 } from '@netwatch/shared';
 import type {
+  DeleteDevicesResponse,
   Device,
   EventRow,
   EventsResponse,
@@ -275,6 +277,28 @@ adminRoutes.patch('/sites/:id/devices/:deviceId', async (c) => {
     .bind(deviceId)
     .first<DeviceRow>();
   return c.json(toDevice(row ?? notFound('Device')));
+});
+
+/** Deletes several devices in one go (one config bump). Ids not on this site are skipped. */
+adminRoutes.post('/sites/:id/devices/delete', async (c) => {
+  const db = c.env.DB;
+  const siteId = c.req.param('id');
+  await getSite(db, c.get('user').company_id, siteId);
+  const body = await readJson(c, deleteDevicesRequestSchema);
+  const ids = JSON.stringify(body.device_ids);
+  const [, res] = await db.batch([
+    db
+      .prepare(
+        `UPDATE sites SET config_version = config_version + 1
+          WHERE id = ?1 AND EXISTS (
+            SELECT 1 FROM devices WHERE site_id = ?1 AND id IN (SELECT value FROM json_each(?2)))`,
+      )
+      .bind(siteId, ids),
+    db
+      .prepare('DELETE FROM devices WHERE site_id = ? AND id IN (SELECT value FROM json_each(?))')
+      .bind(siteId, ids),
+  ]);
+  return c.json<DeleteDevicesResponse>({ deleted: res?.meta.changes ?? 0 });
 });
 
 adminRoutes.delete('/sites/:id/devices/:deviceId', async (c) => {

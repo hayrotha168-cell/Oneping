@@ -154,6 +154,10 @@ export const api = {
     request<Device>('POST', `${sitePath(siteId)}/devices`, body),
   updateDevice: (siteId: string, deviceId: string, body: UpdateDeviceRequest) =>
     request<Device>('PATCH', `${sitePath(siteId)}/devices/${encodeURIComponent(deviceId)}`, body),
+  deleteDevices: (siteId: string, deviceIds: string[]) =>
+    request<{ deleted: number }>('POST', `${sitePath(siteId)}/devices/delete`, {
+      device_ids: deviceIds,
+    }),
   deleteDevice: (siteId: string, deviceId: string) =>
     request<void>('DELETE', `${sitePath(siteId)}/devices/${encodeURIComponent(deviceId)}`),
 

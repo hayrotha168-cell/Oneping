@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   HOSTNAME_MIN_AGENT_VERSION,
   HOST_MESSAGE,
@@ -57,14 +57,50 @@ export function DevicesTab({ site }: { site: Site }) {
     },
   });
 
-  const list = devices.data ?? [];
+  const list = useMemo(() => devices.data ?? [], [devices.data]);
+  // Checked rows; ids of devices that no longer exist drop out on their own.
+  const [checked, setChecked] = useState<Set<string>>(new Set());
+  const selected = list.filter((d) => checked.has(d.id));
+  const allChecked = list.length > 0 && selected.length === list.length;
+  const toggle = (id: string) =>
+    setChecked((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const [bulkDeleting, setBulkDeleting] = useState(false);
+  const removeMany = useMutation({
+    mutationFn: (ids: string[]) => api.deleteDevices(site.id, ids),
+    onSuccess: () => {
+      invalidate();
+      setChecked(new Set());
+      setBulkDeleting(false);
+    },
+  });
 
   return (
     <>
       <div className="mb-3 flex items-center justify-between">
-        <p className="text-sm text-neutral-500">
-          {list.length} devices. Changes reach the agent within 60 seconds.
-        </p>
+        {selected.length > 0 ? (
+          <div className="flex items-center gap-2 text-sm">
+            <span className="font-medium text-black">{selected.length} selected</span>
+            <Button variant="ghost" onClick={() => setChecked(new Set())}>
+              Clear
+            </Button>
+            <Button
+              variant="secondary"
+              className="border-red-600/40 text-red-600 hover:border-red-600 hover:bg-red-50"
+              onClick={() => setBulkDeleting(true)}
+            >
+              Delete {selected.length} {selected.length === 1 ? 'device' : 'devices'}
+            </Button>
+          </div>
+        ) : (
+          <p className="text-sm text-neutral-500">
+            {list.length} devices. Changes reach the agent within 60 seconds.
+          </p>
+        )}
         <div className="flex gap-2">
           <Button variant="secondary" onClick={() => setScanning(true)}>
             Scan network
@@ -77,6 +113,21 @@ export function DevicesTab({ site }: { site: Site }) {
         <table className="min-w-full divide-y divide-black/10">
           <thead className="bg-black/[0.02]">
             <tr>
+              <Th className="w-8">
+                <input
+                  type="checkbox"
+                  aria-label="Select all devices"
+                  checked={allChecked}
+                  ref={(el) => {
+                    if (el) el.indeterminate = selected.length > 0 && !allChecked;
+                  }}
+                  onChange={() =>
+                    setChecked(allChecked ? new Set() : new Set(list.map((d) => d.id)))
+                  }
+                  disabled={list.length === 0}
+                  className="h-4 w-4 cursor-pointer accent-black"
+                />
+              </Th>
               <Th className="w-8" />
               <Th>Name</Th>
               <Th>Address</Th>
@@ -96,8 +147,19 @@ export function DevicesTab({ site }: { site: Site }) {
                 className={cx(
                   'stagger cursor-pointer transition-colors hover:bg-black/[0.03]',
                   !d.enabled && 'opacity-50',
+                  checked.has(d.id) && 'bg-black/[0.04]',
                 )}
               >
+                <Td>
+                  <input
+                    type="checkbox"
+                    aria-label={`Select ${d.name}`}
+                    checked={checked.has(d.id)}
+                    onChange={() => toggle(d.id)}
+                    onClick={(e) => e.stopPropagation()}
+                    className="h-4 w-4 cursor-pointer accent-black"
+                  />
+                </Td>
                 <Td>
                   <StatusDot status={d.enabled ? d.status : 'unknown'} />
                 </Td>
@@ -151,7 +213,7 @@ export function DevicesTab({ site }: { site: Site }) {
             ))}
             {devices.isSuccess && list.length === 0 && (
               <tr>
-                <Td colSpan={7} className="py-8 text-center text-neutral-500">
+                <Td colSpan={8} className="py-8 text-center text-neutral-500">
                   No devices yet. Add the routers, switches, NVRs and cameras to monitor.
                 </Td>
               </tr>
@@ -175,6 +237,31 @@ export function DevicesTab({ site }: { site: Site }) {
           onClose={() => setEditing(null)}
         />
       )}
+      <ConfirmModal
+        open={bulkDeleting}
+        title={`Delete ${selected.length} ${selected.length === 1 ? 'device' : 'devices'}`}
+        message={
+          <>
+            Delete{' '}
+            <strong>
+              {selected
+                .slice(0, 5)
+                .map((d) => d.name)
+                .join(', ')}
+              {selected.length > 5 && ` and ${selected.length - 5} more`}
+            </strong>
+            ? The agent stops pinging them. Their past events stay in the log.
+          </>
+        }
+        confirmLabel={`Delete ${selected.length}`}
+        busy={removeMany.isPending}
+        error={removeMany.isError ? errorMessage(removeMany.error) : null}
+        onConfirm={() => removeMany.mutate(selected.map((d) => d.id))}
+        onClose={() => {
+          setBulkDeleting(false);
+          removeMany.reset();
+        }}
+      />
       <ConfirmModal
         open={deleting !== null}
         title="Delete device"

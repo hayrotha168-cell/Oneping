@@ -254,3 +254,12 @@ export interface TelegramLinkInfo {
   alerts: TelegramGroupInfo;
   report: TelegramGroupInfo;
 }
+
+// POST /api/admin/sites/:id/devices/delete  — several devices at once
+export const deleteDevicesRequestSchema = z.object({
+  device_ids: z.array(uuidSchema).min(1).max(2000),
+});
+export type DeleteDevicesRequest = z.infer<typeof deleteDevicesRequestSchema>;
+export interface DeleteDevicesResponse {
+  deleted: number;
+}
