@@ -1,10 +1,8 @@
 import { createExecutionContext, env, waitOnExecutionContext } from 'cloudflare:test';
 import { vi } from 'vitest';
 import worker from '../src/index';
-import { hashPassword } from '../src/lib/crypto';
 
 export const ADMIN_EMAIL = 'admin@test.local';
-export const ADMIN_PASSWORD = 'correct-horse';
 
 export interface CallOptions {
   method?: string;
@@ -47,22 +45,18 @@ export function mockTelegram(): { texts: () => string[]; spy: ReturnType<typeof 
   return { texts, spy };
 }
 
-export async function createAdmin(): Promise<void> {
-  await env.DB.prepare(
-    'INSERT OR IGNORE INTO admins (id, email, password_hash, created_at) VALUES (?, ?, ?, ?)',
-  )
-    .bind(crypto.randomUUID(), ADMIN_EMAIL, await hashPassword(ADMIN_PASSWORD), Date.now())
-    .run();
+/** First cookie value from a response's Set-Cookie header ("name=value"). */
+export function cookieFrom(res: Response, name = 'nw_session'): string {
+  const all = res.headers.getSetCookie?.() ?? [res.headers.get('set-cookie') ?? ''];
+  const hit = all.find((c) => c.startsWith(`${name}=`)) ?? '';
+  return hit.split(';')[0] ?? '';
 }
 
-export async function login(): Promise<string> {
-  await createAdmin();
-  const res = await call('/api/admin/login', {
-    body: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD },
-  });
-  if (res.status !== 200) throw new Error(`login failed: ${res.status}`);
-  const setCookie = res.headers.get('set-cookie') ?? '';
-  return setCookie.split(';')[0] ?? '';
+/** Signs in with the dev login; each new email becomes the owner of a new company. */
+export async function login(email = ADMIN_EMAIL, name = 'Test Admin', cookie?: string) {
+  const res = await call('/api/auth/dev', { body: { name, email }, cookie });
+  if (res.status !== 200) throw new Error(`login failed: ${res.status} ${await res.text()}`);
+  return cookieFrom(res);
 }
 
 export interface Fixture {

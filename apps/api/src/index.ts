@@ -4,6 +4,7 @@ import type { ApiError } from '@netwatch/shared';
 import { detectOfflineSites } from './cron';
 import { ValidationError } from './lib/http';
 import { adminRoutes } from './routes/admin';
+import { authRoutes } from './routes/auth';
 import { agentRoutes } from './routes/agent';
 import type { AppEnv } from './types';
 
@@ -13,6 +14,7 @@ export const app = new Hono<AppEnv>();
 
 app.get('/api/health', (c) => c.json({ ok: true }));
 app.route('/api/agent', agentRoutes);
+app.route('/api/auth', authRoutes);
 app.route('/api/admin', adminRoutes);
 
 app.notFound((c) => c.json<ApiError>({ error: 'Not found' }, 404));

@@ -2,17 +2,6 @@ import { z } from 'zod';
 import { deviceTypeSchema, eventTypeSchema, ipSchema, unixMsSchema, uuidSchema } from './common';
 import type { DeviceStatus, DeviceType, EventType, SiteStatus } from './common';
 
-// POST /api/admin/login
-export const loginRequestSchema = z.object({
-  email: z.email().max(255),
-  password: z.string().min(1).max(256),
-});
-export type LoginRequest = z.infer<typeof loginRequestSchema>;
-export interface AdminMe {
-  id: string;
-  email: string;
-}
-
 // Sites
 const telegramChatId = z
   .string()
@@ -40,6 +29,7 @@ export type UpdateSiteRequest = z.infer<typeof updateSiteRequestSchema>;
 
 export interface Site {
   id: string;
+  company_id: string;
   name: string;
   install_key: string;
   telegram_chat_id: string | null;

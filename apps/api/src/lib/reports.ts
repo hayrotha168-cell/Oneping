@@ -56,9 +56,14 @@ interface Transition {
   occurred_at: number;
 }
 
-function filterSql(q: Pick<ExportQuery, 'site_id' | 'device_id'>, alias: string) {
-  const where: string[] = [];
-  const params: string[] = [];
+/** WHERE parts for the report filters, always limited to the caller's company. */
+function filterSql(
+  q: Pick<ExportQuery, 'site_id' | 'device_id'>,
+  alias: string,
+  companyId: string,
+) {
+  const where: string[] = [`${alias}.site_id IN (SELECT id FROM sites WHERE company_id = ?)`];
+  const params: string[] = [companyId];
   if (q.site_id) {
     where.push(`${alias}.site_id = ?`);
     params.push(q.site_id);
@@ -102,12 +107,17 @@ export function downtimeWithin(
   return Math.round(totalMs / 1000);
 }
 
-export async function loadReport(db: D1Database, q: ExportQuery, now: number): Promise<ReportData> {
+export async function loadReport(
+  db: D1Database,
+  companyId: string,
+  q: ExportQuery,
+  now: number,
+): Promise<ReportData> {
   const rangeTo = Math.min(q.to ?? now, now);
   const rangeFrom = q.from ?? null;
 
   // ---- Events sheet: same filters as GET /api/admin/events ----
-  const ev = filterSql(q, 'e');
+  const ev = filterSql(q, 'e', companyId);
   if (q.event) {
     ev.where.push('e.event = ?');
     ev.params.push(q.event);
@@ -130,7 +140,7 @@ export async function loadReport(db: D1Database, q: ExportQuery, now: number): P
          FROM events e
          LEFT JOIN sites s ON s.id = e.site_id
          LEFT JOIN devices d ON d.id = e.device_id
-         ${evWhere.length ? `WHERE ${evWhere.join(' AND ')}` : ''}
+         WHERE ${evWhere.join(' AND ')}
         ORDER BY e.occurred_at DESC, e.id
         LIMIT ?`,
     )
@@ -140,18 +150,18 @@ export async function loadReport(db: D1Database, q: ExportQuery, now: number): P
   if (truncated) eventRows.length = MAX_EXPORT_ROWS;
 
   // ---- Summary: current devices in scope ----
-  const dv = filterSql(q, 'd');
+  const dv = filterSql(q, 'd', companyId);
   const { results: devices } = await db
     .prepare(
       `SELECT d.id, s.name AS site_name, d.name, d.ip, d.type, d.created_at
          FROM devices d JOIN sites s ON s.id = d.site_id
-         ${dv.where.length ? `WHERE ${dv.where.join(' AND ')}` : ''}
+         WHERE ${dv.where.join(' AND ')}
         ORDER BY s.name, d.name`,
     )
     .bind(...dv.params)
     .all<DeviceInfo>();
 
-  const tr = filterSql(q, 'e');
+  const tr = filterSql(q, 'e', companyId);
   const trWhere = [...tr.where, "e.event IN ('DOWN', 'UP')", 'e.device_id IS NOT NULL'];
   const [inRange, prior] = await db.batch([
     db

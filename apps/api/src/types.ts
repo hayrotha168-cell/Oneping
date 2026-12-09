@@ -1,12 +1,16 @@
-import type { DeviceStatus, DeviceType, EventType, SiteStatus } from '@netwatch/shared';
+import type { DeviceStatus, DeviceType, EventType, Role, SiteStatus } from '@netwatch/shared';
 
 // Secrets are not in wrangler.toml, so `wrangler types` does not generate them.
 declare global {
   interface Env {
     /** Secret. Empty string disables Telegram sending. */
     TELEGRAM_BOT_TOKEN: string;
-    /** Secret used to sign admin session JWTs. */
+    /** Secret used to sign session JWTs. */
     JWT_SECRET: string;
+    /** Secret of the Google OAuth client. Empty disables Google sign-in. */
+    GOOGLE_CLIENT_SECRET?: string;
+    /** "1" enables POST /api/auth/dev (local development and tests only). */
+    DEV_LOGIN?: string;
   }
 }
 
@@ -15,16 +19,24 @@ export interface AgentContext {
   site_id: string;
 }
 
+/** The signed-in dashboard user, loaded fresh from D1 on every request. */
+export interface SessionUser {
+  id: string;
+  company_id: string;
+  role: Role;
+}
+
 export type AppEnv = {
   Bindings: Env;
   Variables: {
     agent: AgentContext;
-    adminId: string;
+    user: SessionUser;
   };
 };
 
 export interface SiteRow {
   id: string;
+  company_id: string;
   name: string;
   install_key: string;
   telegram_chat_id: string | null;

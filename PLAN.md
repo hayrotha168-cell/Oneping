@@ -141,7 +141,7 @@ All JSON. Validate every body with Zod from `packages/shared`.
 
 | Method | Path | Purpose |
 |---|---|---|
-| POST | `/api/admin/login` | email + password → httpOnly cookie |
+| POST | ~~`/api/admin/login`~~ | replaced in Phase 6 by Google / Telegram sign-in (`/api/auth/*`) |
 | GET/POST/PATCH/DELETE | `/api/admin/sites[/:id]` | Site CRUD + settings; POST generates install_key |
 | POST | `/api/admin/sites/:id/rotate-key` | New install key |
 | GET/POST/PATCH/DELETE | `/api/admin/sites/:id/devices[/:deviceId]` | Device CRUD (bumps config_version) |
@@ -244,6 +244,73 @@ Env secrets: `TELEGRAM_BOT_TOKEN`, `JWT_SECRET`. Display times in `Asia/Phnom_Pe
 - [ ] (Optional) Tauri updater for auto-update — skipped for now
 - [x] README: install steps for a client site
 - **Done when:** fresh Windows PC → install → enter key → devices appear online in dashboard.
+
+### Phase 6 — Companies & sign-in with Google / Telegram (approved 2026-12-09)
+Decisions: open sign-up (signing up creates your own company), roles **owner** + **member**,
+email/password login **removed**, production data **wiped** (start fresh).
+
+Schema — `migrations/0002_companies.sql`:
+```sql
+-- clears events/devices/agents/sites, drops admins
+CREATE TABLE companies (id TEXT PRIMARY KEY, name TEXT NOT NULL, created_at INTEGER NOT NULL);
+CREATE TABLE users (
+  id TEXT PRIMARY KEY,
+  company_id TEXT NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+  role TEXT NOT NULL CHECK (role IN ('owner','member')),
+  name TEXT NOT NULL, email TEXT, avatar_url TEXT,
+  created_at INTEGER NOT NULL, last_login_at INTEGER
+);
+CREATE TABLE user_identities (            -- one row per linked sign-in method
+  provider TEXT NOT NULL,                 -- google|telegram|dev (dev = local only)
+  subject TEXT NOT NULL,                  -- Google "sub" / Telegram user id
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  email TEXT, username TEXT, created_at INTEGER NOT NULL,
+  PRIMARY KEY (provider, subject)
+);
+CREATE TABLE invites (
+  id TEXT PRIMARY KEY,
+  company_id TEXT NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+  role TEXT NOT NULL, token_hash TEXT UNIQUE NOT NULL,   -- sha256 of the link token
+  created_by TEXT, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL,
+  used_at INTEGER, used_by TEXT
+);
+ALTER TABLE sites ADD COLUMN company_id TEXT REFERENCES companies(id) ON DELETE CASCADE;
+```
+
+API — auth (`/api/auth`):
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/providers` | which sign-in methods are configured (Google, Telegram bot username, dev) |
+| GET | `/google/start` → `/google/callback` | OAuth 2 code flow with PKCE + state cookie |
+| GET | `/telegram/callback` | Telegram Login Widget redirect; HMAC-SHA256 check with the bot token, `auth_date` ≤ 1 h |
+| GET / POST | `/invites/:token` · `/invites/:token/use` | show an invite · remember it (cookie) for the next sign-in |
+| POST | `/dev` | local-only login (`DEV_LOGIN=1` in `.dev.vars`), for development and tests |
+| POST | `/logout` | clear session |
+
+Sign-in rule: known identity → log in. Unknown identity + a valid session → link it to that user.
+Unknown identity + invite cookie → join that company as the invited role. Otherwise → new user +
+new company (owner). A user belongs to exactly one company.
+
+API — admin additions (session cookie): `GET /me` (user, role, company, linked identities),
+`DELETE /me/identities/:provider` (keeps at least one), `PATCH /company` (owner),
+`GET /members`, `PATCH|DELETE /members/:id` (owner; never removes the last owner),
+`GET|POST /invites`, `DELETE /invites/:id` (owner; links expire after 7 days, single use).
+Every site/device/event/report query is scoped to the caller's company (other companies → 404).
+Deleting a site also deletes its events. Config: vars `APP_URL`, `GOOGLE_CLIENT_ID`,
+`TELEGRAM_BOT_USERNAME`; secret `GOOGLE_CLIENT_SECRET` (+ existing `TELEGRAM_BOT_TOKEN`).
+
+Dashboard: login page with "Continue with Google" + Telegram widget, `/join/:token`,
+`/company` page (name, members, invites, my sign-in methods).
+
+- [x] Plan approved and written here
+- [x] Migration 0002 + shared schemas/types
+- [x] Google + Telegram + dev sign-in, sessions carry the user; company scoping on all admin routes
+- [x] Members, roles, invites, identity linking
+- [x] Dashboard: login, join, company page
+- [x] Tests (scoping between companies, Telegram hash, Google callback, invites, last owner)
+- [ ] Deploy (done: migrated + deployed); owner configures Google OAuth client + BotFather domain
+- **Done when:** two people sign up (one Google, one Telegram) and see only their own company;
+  an invite link adds a member to a company; each company has multiple sites with devices.
 
 ---
 

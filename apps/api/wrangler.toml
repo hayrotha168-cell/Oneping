@@ -14,6 +14,12 @@ directory = "../dashboard/dist"
 not_found_handling = "single-page-application"
 run_worker_first = ["/api/*"]
 
+# Public settings (secrets: TELEGRAM_BOT_TOKEN, JWT_SECRET, GOOGLE_CLIENT_SECRET).
+[vars]
+APP_URL = "https://oneping.1dev.biz"   # dashboard origin: OAuth redirect URI and invite links
+GOOGLE_CLIENT_ID = ""                  # Google Cloud OAuth client (Web application)
+TELEGRAM_BOT_USERNAME = ""             # bot for the Telegram Login Widget, without @
+
 [triggers]
 crons = ["* * * * *"]
 
@@ -23,5 +29,3 @@ database_name = "netwatch"
 database_id = "aac70718-38de-4aa4-be1b-2e8637c99d1e"
 migrations_dir = "migrations"
 
-# Secrets (set with `wrangler secret put`, or .dev.vars locally):
-#   TELEGRAM_BOT_TOKEN, JWT_SECRET

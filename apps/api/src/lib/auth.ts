@@ -2,7 +2,7 @@ import type { Context, MiddlewareHandler } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { HTTPException } from 'hono/http-exception';
 import { sign, verify } from 'hono/jwt';
-import type { AppEnv } from '../types';
+import type { AppEnv, SessionUser } from '../types';
 import { sha256Hex, timingSafeEqualStr } from './crypto';
 
 export const SESSION_COOKIE = 'nw_session';
@@ -33,10 +33,10 @@ export const agentAuth: MiddlewareHandler<AppEnv> = async (c, next) => {
   await next();
 };
 
-export async function startAdminSession(c: Context<AppEnv>, adminId: string): Promise<void> {
+export async function startSession(c: Context<AppEnv>, userId: string): Promise<void> {
   const now = Math.floor(Date.now() / 1000);
   const token = await sign(
-    { sub: adminId, iat: now, exp: now + SESSION_TTL_SEC },
+    { sub: userId, iat: now, exp: now + SESSION_TTL_SEC },
     c.env.JWT_SECRET,
     'HS256',
   );
@@ -49,21 +49,36 @@ export async function startAdminSession(c: Context<AppEnv>, adminId: string): Pr
   });
 }
 
-export function endAdminSession(c: Context<AppEnv>): void {
+export function endSession(c: Context<AppEnv>): void {
   deleteCookie(c, SESSION_COOKIE, { path: '/', secure: true });
 }
 
-export const adminAuth: MiddlewareHandler<AppEnv> = async (c, next) => {
+/** The user behind the session cookie, or null (no cookie, bad token, user deleted). */
+export async function sessionUser(c: Context<AppEnv>): Promise<SessionUser | null> {
   const token = getCookie(c, SESSION_COOKIE);
-  if (!token) unauthorized();
+  if (!token) return null;
   let sub: unknown;
   try {
-    const payload = await verify(token, c.env.JWT_SECRET, 'HS256');
-    sub = payload.sub;
+    sub = (await verify(token, c.env.JWT_SECRET, 'HS256')).sub;
   } catch {
-    unauthorized('Session expired or invalid');
+    return null;
   }
-  if (typeof sub !== 'string') unauthorized();
-  c.set('adminId', sub);
+  if (typeof sub !== 'string') return null;
+  return c.env.DB.prepare('SELECT id, company_id, role FROM users WHERE id = ?')
+    .bind(sub)
+    .first<SessionUser>();
+}
+
+/** Requires a signed-in user; the role and company are read from D1, not from the token. */
+export const userAuth: MiddlewareHandler<AppEnv> = async (c, next) => {
+  const user = await sessionUser(c);
+  if (!user) unauthorized('Session expired or invalid');
+  c.set('user', user);
   await next();
 };
+
+export function requireOwner(c: Context<AppEnv>): void {
+  if (c.get('user').role !== 'owner') {
+    throw new HTTPException(403, { message: 'Only company owners can do this' });
+  }
+}

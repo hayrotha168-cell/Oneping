@@ -1,11 +1,18 @@
 import type {
-  AdminMe,
+  AuthProviders,
   CreateDeviceRequest,
+  CreatedInvite,
+  DevLoginRequest,
   CreateSiteRequest,
   Device,
   EventsResponse,
   EventType,
+  Invite,
+  InviteInfo,
+  Me,
+  Member,
   OverviewResponse,
+  Role,
   Site,
   UpdateDeviceRequest,
   UpdateSiteRequest,
@@ -76,10 +83,32 @@ export function toQueryString(q: Record<string, string | number | undefined>): s
 const sitePath = (id: string) => `/api/admin/sites/${encodeURIComponent(id)}`;
 
 export const api = {
-  me: () => request<AdminMe>('GET', '/api/admin/me'),
-  login: (email: string, password: string) =>
-    request<AdminMe>('POST', '/api/admin/login', { email, password }),
-  logout: () => request<{ ok: true }>('POST', '/api/admin/logout'),
+  // Sign-in (Google and Telegram are browser redirects: see signInUrl / TelegramLogin)
+  providers: () => request<AuthProviders>('GET', '/api/auth/providers'),
+  devLogin: (body: DevLoginRequest) => request<{ ok: true }>('POST', '/api/auth/dev', body),
+  logout: () => request<{ ok: true }>('POST', '/api/auth/logout'),
+  inviteInfo: (token: string) =>
+    request<InviteInfo>('GET', `/api/auth/invites/${encodeURIComponent(token)}`),
+  useInvite: (token: string) =>
+    request<{ ok: true }>('POST', `/api/auth/invites/${encodeURIComponent(token)}/use`),
+
+  // Account & company
+  me: () => request<Me>('GET', '/api/admin/me'),
+  unlinkIdentity: (provider: string) =>
+    request<void>('DELETE', `/api/admin/me/identities/${encodeURIComponent(provider)}`),
+  renameCompany: (name: string) =>
+    request<{ id: string; name: string }>('PATCH', '/api/admin/company', { name }),
+  members: () => request<Member[]>('GET', '/api/admin/members'),
+  setRole: (id: string, role: Role) =>
+    request<{ id: string; role: Role }>('PATCH', `/api/admin/members/${encodeURIComponent(id)}`, {
+      role,
+    }),
+  removeMember: (id: string) =>
+    request<void>('DELETE', `/api/admin/members/${encodeURIComponent(id)}`),
+  invites: () => request<Invite[]>('GET', '/api/admin/invites'),
+  createInvite: (role: Role) => request<CreatedInvite>('POST', '/api/admin/invites', { role }),
+  deleteInvite: (id: string) =>
+    request<void>('DELETE', `/api/admin/invites/${encodeURIComponent(id)}`),
 
   overview: () => request<OverviewResponse>('GET', '/api/admin/overview'),
   sites: () => request<Site[]>('GET', '/api/admin/sites'),
@@ -101,6 +130,12 @@ export const api = {
   events: (q: EventsQuery) =>
     request<EventsResponse>('GET', `/api/admin/events${toQueryString({ ...q })}`),
 };
+
+/** Full-page redirect that starts Google sign-in (or links Google when signed in). */
+export const googleSignInUrl = `${BASE}/api/auth/google/start`;
+/** Where the Telegram Login Widget sends the browser after the user confirms. */
+export const telegramCallbackUrl = () =>
+  `${BASE || window.location.origin}/api/auth/telegram/callback`;
 
 /** Download URL for GET /api/admin/reports/export with the given filters. */
 export function exportUrl(

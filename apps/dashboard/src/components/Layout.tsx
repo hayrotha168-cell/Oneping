@@ -81,11 +81,27 @@ export function Layout() {
             <NavLink to="/events" className={navCls}>
               Events
             </NavLink>
+            <NavLink to="/company" className={navCls}>
+              Company
+            </NavLink>
           </nav>
           <div className="ml-auto flex items-center gap-4">
             <Clock />
             <AgentDownloadButton compact />
-            <span className="hidden text-xs text-neutral-500 lg:inline">{me.data?.email}</span>
+            {me.data && (
+              <NavLink
+                to="/company"
+                className="hidden items-center gap-2 text-right leading-tight lg:flex"
+                title={`Signed in as ${me.data.name}`}
+              >
+                <span>
+                  <span className="block text-xs text-neutral-200">{me.data.name}</span>
+                  <span className="block font-mono text-[10px] tracking-wider text-neutral-500 uppercase">
+                    {me.data.company.name} · {me.data.role}
+                  </span>
+                </span>
+              </NavLink>
+            )}
             <Button variant="ghost" onClick={logout}>
               Log out
             </Button>

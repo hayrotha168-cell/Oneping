@@ -40,12 +40,13 @@ function slug(s: string): string {
 
 reportRoutes.get('/export', async (c) => {
   const q = parseWith(exportQuerySchema, c.req.query());
-  const data = await loadReport(c.env.DB, q, Date.now());
+  const companyId = c.get('user').company_id;
+  const data = await loadReport(c.env.DB, companyId, q, Date.now());
 
   let base = 'netwatch';
   if (q.site_id) {
-    const site = await c.env.DB.prepare('SELECT name FROM sites WHERE id = ?')
-      .bind(q.site_id)
+    const site = await c.env.DB.prepare('SELECT name FROM sites WHERE id = ? AND company_id = ?')
+      .bind(q.site_id, companyId)
       .first<{ name: string }>();
     base += `-${slug(site?.name ?? 'site')}`;
   }

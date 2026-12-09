@@ -7,9 +7,21 @@ history in D1, sends Telegram alerts and serves the dashboard.
 - Dashboard and API: **https://oneping.1dev.biz**
 - Design and roadmap: [PLAN.md](PLAN.md) · developer notes: [CLAUDE.md](CLAUDE.md)
 
+## Accounts and companies
+
+Sign in on the dashboard with **Google** or **Telegram**. Your first sign-in creates your
+**company**; you are its owner. A company has any number of sites, each with its own devices,
+agent and Telegram alerts. Companies never see each other's data.
+
+- **Invite teammates:** Company → Invite people → create a link (Member or Owner) and send it.
+  It works once and expires after 7 days. Members manage sites and devices; owners also manage
+  the team and the company name.
+- **Sign in with both:** Company → Your sign-in methods → link Google and Telegram to the same
+  account.
+
 ## Set up a client site
 
-You need an admin login for the dashboard and an always-on Windows 10/11 PC on the site's network.
+You need a dashboard account and an always-on Windows 10/11 PC on the site's network.
 
 1. **Create the site.** In the dashboard, click **+ New site**, enter its name, then add its devices
    (name, IP address, type) on the **Devices** tab.
@@ -39,13 +51,32 @@ working.
 
 Run from the repository root (Cloudflare login: `pnpm --filter @netwatch/api exec wrangler login`).
 
-| Task                                                         | Command                                                                        |
-| ------------------------------------------------------------ | ------------------------------------------------------------------------------ |
-| Create or reset a dashboard admin (prompts for the password) | `pnpm --filter @netwatch/api admin:create -- --email you@example.com --remote` |
-| Set the Telegram bot token                                   | `pnpm --filter @netwatch/api exec wrangler secret put TELEGRAM_BOT_TOKEN`      |
-| Apply new D1 migrations                                      | `pnpm --filter @netwatch/api db:migrate:remote`                                |
-| Build and stage new agent installers                         | `pnpm --filter @netwatch/agent release`                                        |
-| Deploy the API, dashboard and staged installers              | `pnpm --filter @netwatch/api run deploy`                                       |
+| Task                                            | Command                                                                   |
+| ----------------------------------------------- | ------------------------------------------------------------------------- |
+| Set the Telegram bot token                      | `pnpm --filter @netwatch/api exec wrangler secret put TELEGRAM_BOT_TOKEN` |
+| Apply new D1 migrations                         | `pnpm --filter @netwatch/api db:migrate:remote`                           |
+| Build and stage new agent installers            | `pnpm --filter @netwatch/agent release`                                   |
+| Deploy the API, dashboard and staged installers | `pnpm --filter @netwatch/api run deploy`                                  |
+
+### Turn on Google and Telegram sign-in (once)
+
+Nobody can sign in to production until at least one of these is configured.
+
+**Google**
+
+1. In Google Cloud Console → APIs & Services → Credentials, create an **OAuth client ID** of type
+   _Web application_ (set up the consent screen first if asked).
+2. Authorised redirect URI: `https://oneping.1dev.biz/api/auth/google/callback`
+3. Put the **client ID** in `apps/api/wrangler.toml` → `[vars] GOOGLE_CLIENT_ID`, then store the
+   secret: `pnpm --filter @netwatch/api exec wrangler secret put GOOGLE_CLIENT_SECRET`.
+
+**Telegram**
+
+1. In @BotFather send `/setdomain`, pick the alert bot and enter `oneping.1dev.biz`.
+2. Put the bot's username (without @) in `[vars] TELEGRAM_BOT_USERNAME` and make sure
+   `TELEGRAM_BOT_TOKEN` is set (the same token sends alerts and checks logins).
+
+Then deploy: `pnpm --filter @netwatch/api run deploy`.
 
 Bump `version` in `apps/agent/src-tauri/tauri.conf.json` (and `Cargo.toml`) before each agent
 release. Agents do not update themselves yet: install the new setup over the old one.

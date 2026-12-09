@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:test';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Device, EventsResponse, OverviewResponse, Site } from '@netwatch/shared';
-import { ADMIN_EMAIL, call, createAdmin, json, login, mockTelegram, setupSite } from './helpers';
+import { call, json, login, mockTelegram, setupSite } from './helpers';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -13,28 +13,6 @@ const version = async (siteId: string) =>
   )?.v;
 
 describe('admin auth', () => {
-  it('logs in with an httpOnly cookie and rejects bad passwords', async () => {
-    await createAdmin();
-    const bad = await call('/api/admin/login', { body: { email: ADMIN_EMAIL, password: 'nope' } });
-    expect(bad.status).toBe(401);
-    const unknown = await call('/api/admin/login', {
-      body: { email: 'nobody@example.com', password: 'nope' },
-    });
-    expect(unknown.status).toBe(401);
-
-    const ok = await call('/api/admin/login', {
-      body: { email: ADMIN_EMAIL.toUpperCase(), password: 'correct-horse' },
-    });
-    expect(ok.status).toBe(200);
-    const setCookie = ok.headers.get('set-cookie') ?? '';
-    expect(setCookie).toMatch(/nw_session=/);
-    expect(setCookie).toMatch(/HttpOnly/i);
-
-    const cookie = setCookie.split(';')[0];
-    const me = await call('/api/admin/me', { cookie });
-    expect(await json<{ email: string }>(me)).toMatchObject({ email: ADMIN_EMAIL });
-  });
-
   it('protects admin routes', async () => {
     expect((await call('/api/admin/sites')).status).toBe(401);
     expect((await call('/api/admin/sites', { cookie: 'nw_session=garbage' })).status).toBe(401);

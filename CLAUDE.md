@@ -33,7 +33,6 @@ schema or the API contract in PLAN.md.
 | Migrate D1 remote         | `pnpm --filter @netwatch/api db:migrate:remote`                                                     |
 | Regenerate Worker types   | `pnpm --filter @netwatch/api cf-typegen` (after editing wrangler.toml)                              |
 | Deploy (API + dashboard)  | `pnpm --filter @netwatch/api run deploy` (builds the dashboard first)                               |
-| Create/reset admin        | `pnpm --filter @netwatch/api admin:create -- --email <email> [--remote]` (hidden password prompt)   |
 | Agent release             | `pnpm --filter @netwatch/agent release` (tauri build + stage installers for the dashboard)          |
 | Rust fmt / lint / test    | in `apps/agent/src-tauri`: `cargo fmt` · `cargo clippy --all-targets -- -D warnings` · `cargo test` |
 | Agent installer           | `pnpm --filter @netwatch/agent tauri build`                                                         |
@@ -44,9 +43,14 @@ Local API secrets go in `apps/api/.dev.vars` (copy `.dev.vars.example`; never co
 
 `pnpm --filter @netwatch/api db:seed:local` (after `db:migrate:local`) creates, idempotently:
 
-- admin `admin@netwatch.local` / `netwatch-dev` (override with `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`)
+- company "Demo Company" with owner "Demo Admin", dev login `admin@netwatch.local` (`SEED_EMAIL`)
 - site "Demo Site" with install key `DEMO-SITE-0000-0001` (`SEED_TELEGRAM_CHAT_ID` sets its chat)
 - 5 devices, including `127.0.0.1` (always up) and `192.0.2.1` (TEST-NET, always down)
+
+Locally the login page shows a **dev login** (name + email, `DEV_LOGIN=1` in `.dev.vars`); any
+new email creates a new company. Google works locally if `.dev.vars` has the client ID/secret and
+the OAuth client allows `http://localhost:5173/api/auth/google/callback`. The Telegram widget only
+works on the domain set with BotFather, so test Telegram in production.
 
 Trigger the cron locally: run `wrangler dev --test-scheduled`, then `curl "http://localhost:8787/__scheduled?cron=*+*+*+*+*"`.
 
@@ -79,7 +83,7 @@ starts from empty tables, and Telegram is stubbed with `mockTelegram()` (spies o
 
 ### Dashboard
 
-- Routes (React Router 8, declarative): `/login`, `/` overview, `/sites/:id?tab=devices|settings|install|events`, `/events`.
+- Routes (React Router 8, declarative): `/login`, `/join/:token`, `/company`, `/` overview, `/sites/:id?tab=devices|settings|install|events`, `/events`.
 - `src/lib/api.ts` is the only place that calls the API (`credentials: 'include'`, throws `ApiError`).
   A 401 anywhere clears the cached `['me']` query, and `RequireAuth` redirects to `/login`.
 - Event filters live in the URL (`site_id, device_id, event, from, to, page`); dates are `YYYY-MM-DD` in Phnom Penh time.
@@ -104,6 +108,22 @@ Black & white "terminal" style (`src/index.css`): dot-grid background, mono uppe
 (`Label`), entrance animations (`animate-rise`, `.stagger` + `staggerStyle(i)`), pointer glow on
 cards (`Card glow` / `trackGlow`), pulsing status dots. Red/green are only for status.
 Respects `prefers-reduced-motion`.
+
+### Accounts (Phase 6)
+
+- Tables `companies`, `users` (one company each, role owner|member), `user_identities`
+  (provider google|telegram|dev + subject), `invites` (sha256 of the link token, 7 days, single use);
+  `sites.company_id`.
+- `/api/auth/*` (`routes/auth.ts`): providers, Google code flow + PKCE (`lib/oauth.ts`), Telegram widget
+  callback (HMAC check), invites, dev login, logout. The sign-in rule is in `lib/identity.ts`
+  (`completeSignIn`): known identity → log in; signed in → link; invite cookie → join; else new company.
+- `userAuth` loads `{id, company_id, role}` from D1 on every request (`c.get('user')`), so role
+  changes and removals apply at once. Every site/device/event/report query filters by
+  `company_id`; another company's ids answer 404. Team routes are in `routes/company.ts`
+  (`requireOwner`, at least one owner is kept).
+- Vars `APP_URL`, `GOOGLE_CLIENT_ID`, `TELEGRAM_BOT_USERNAME`; secret `GOOGLE_CLIENT_SECRET`.
+- Dashboard: `/login`, `/join/:token`, `/company`; `components/SignIn.tsx` (Google button,
+  Telegram widget, dev login).
 
 ## Conventions
 

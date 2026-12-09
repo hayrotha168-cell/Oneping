@@ -4,12 +4,10 @@ import {
   createDeviceRequestSchema,
   createSiteRequestSchema,
   eventsQuerySchema,
-  loginRequestSchema,
   updateDeviceRequestSchema,
   updateSiteRequestSchema,
 } from '@netwatch/shared';
 import type {
-  AdminMe,
   Device,
   EventRow,
   EventsResponse,
@@ -17,61 +15,41 @@ import type {
   OverviewSite,
   Site,
 } from '@netwatch/shared';
-import { adminAuth, endAdminSession, startAdminSession } from '../lib/auth';
-import { generateInstallKey, hashPassword, verifyPassword } from '../lib/crypto';
+import { userAuth } from '../lib/auth';
+import { generateInstallKey } from '../lib/crypto';
 import { isUniqueViolation, notFound, parseWith, readJson } from '../lib/http';
 import { sendTelegram, testMessage } from '../lib/telegram';
+import { companyRoutes } from './company';
 import { reportRoutes } from './reports';
 import type { AppEnv, DeviceRow, SiteRow } from '../types';
 
 export const adminRoutes = new Hono<AppEnv>();
 
-// Used to keep login timing similar whether or not the email exists.
-let dummyHash: Promise<string> | undefined;
-
-adminRoutes.post('/login', async (c) => {
-  const body = await readJson(c, loginRequestSchema);
-  const admin = await c.env.DB.prepare(
-    'SELECT id, email, password_hash FROM admins WHERE email = ? COLLATE NOCASE',
-  )
-    .bind(body.email)
-    .first<{ id: string; email: string; password_hash: string }>();
-  dummyHash ??= hashPassword('not-a-real-password');
-  const ok = await verifyPassword(body.password, admin?.password_hash ?? (await dummyHash));
-  if (!admin || !ok) throw new HTTPException(401, { message: 'Invalid email or password' });
-  await startAdminSession(c, admin.id);
-  return c.json<AdminMe>({ id: admin.id, email: admin.email });
-});
-
-adminRoutes.post('/logout', (c) => {
-  endAdminSession(c);
-  return c.json({ ok: true });
-});
-
-adminRoutes.use('*', adminAuth);
+adminRoutes.use('*', userAuth);
 
 adminRoutes.route('/reports', reportRoutes);
-
-adminRoutes.get('/me', async (c) => {
-  const admin = await c.env.DB.prepare('SELECT id, email FROM admins WHERE id = ?')
-    .bind(c.get('adminId'))
-    .first<AdminMe>();
-  if (!admin) throw new HTTPException(401, { message: 'Unauthorized' });
-  return c.json(admin);
-});
+adminRoutes.route('/', companyRoutes);
 
 // ---------- Sites ----------
 
 const toSite = (r: SiteRow): Site => ({ ...r });
 const toDevice = (r: DeviceRow): Device => ({ ...r, enabled: r.enabled === 1 });
 
-async function getSite(db: D1Database, id: string): Promise<SiteRow> {
-  const site = await db.prepare('SELECT * FROM sites WHERE id = ?').bind(id).first<SiteRow>();
+/** A site of the caller's company; any other site is reported as not found. */
+async function getSite(db: D1Database, companyId: string, id: string): Promise<SiteRow> {
+  const site = await db
+    .prepare('SELECT * FROM sites WHERE id = ? AND company_id = ?')
+    .bind(id, companyId)
+    .first<SiteRow>();
   return site ?? notFound('Site');
 }
 
 adminRoutes.get('/sites', async (c) => {
-  const { results } = await c.env.DB.prepare('SELECT * FROM sites ORDER BY name').all<SiteRow>();
+  const { results } = await c.env.DB.prepare(
+    'SELECT * FROM sites WHERE company_id = ? ORDER BY name',
+  )
+    .bind(c.get('user').company_id)
+    .all<SiteRow>();
   return c.json(results.map(toSite));
 });
 
@@ -79,12 +57,13 @@ adminRoutes.post('/sites', async (c) => {
   const body = await readJson(c, createSiteRequestSchema);
   const id = crypto.randomUUID();
   await c.env.DB.prepare(
-    `INSERT INTO sites (id, name, install_key, telegram_chat_id, ping_interval_sec,
+    `INSERT INTO sites (id, company_id, name, install_key, telegram_chat_id, ping_interval_sec,
                         ping_timeout_ms, fail_threshold, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
     .bind(
       id,
+      c.get('user').company_id,
       body.name,
       generateInstallKey(),
       body.telegram_chat_id ?? null,
@@ -94,11 +73,11 @@ adminRoutes.post('/sites', async (c) => {
       Date.now(),
     )
     .run();
-  return c.json(toSite(await getSite(c.env.DB, id)), 201);
+  return c.json(toSite(await getSite(c.env.DB, c.get('user').company_id, id)), 201);
 });
 
 adminRoutes.get('/sites/:id', async (c) =>
-  c.json(toSite(await getSite(c.env.DB, c.req.param('id')))),
+  c.json(toSite(await getSite(c.env.DB, c.get('user').company_id, c.req.param('id')))),
 );
 
 const SITE_FIELDS = [
@@ -116,33 +95,38 @@ adminRoutes.patch('/sites/:id', async (c) => {
   const res = await c.env.DB.prepare(
     `UPDATE sites SET ${fields.map((f) => `${f} = ?`).join(', ')},
             config_version = config_version + 1
-      WHERE id = ?`,
+      WHERE id = ? AND company_id = ?`,
   )
-    .bind(...fields.map((f) => body[f] ?? null), id)
+    .bind(...fields.map((f) => body[f] ?? null), id, c.get('user').company_id)
     .run();
   if (res.meta.changes === 0) notFound('Site');
-  return c.json(toSite(await getSite(c.env.DB, id)));
+  return c.json(toSite(await getSite(c.env.DB, c.get('user').company_id, id)));
 });
 
 adminRoutes.delete('/sites/:id', async (c) => {
-  const res = await c.env.DB.prepare('DELETE FROM sites WHERE id = ?')
-    .bind(c.req.param('id'))
-    .run();
-  if (res.meta.changes === 0) notFound('Site');
+  const db = c.env.DB;
+  const site = await getSite(db, c.get('user').company_id, c.req.param('id'));
+  // Events have no foreign key (they outlive devices), so remove them with the site.
+  await db.batch([
+    db.prepare('DELETE FROM events WHERE site_id = ?').bind(site.id),
+    db.prepare('DELETE FROM sites WHERE id = ?').bind(site.id),
+  ]);
   return c.body(null, 204);
 });
 
 adminRoutes.post('/sites/:id/rotate-key', async (c) => {
   const id = c.req.param('id');
-  const res = await c.env.DB.prepare('UPDATE sites SET install_key = ? WHERE id = ?')
-    .bind(generateInstallKey(), id)
+  const res = await c.env.DB.prepare(
+    'UPDATE sites SET install_key = ? WHERE id = ? AND company_id = ?',
+  )
+    .bind(generateInstallKey(), id, c.get('user').company_id)
     .run();
   if (res.meta.changes === 0) notFound('Site');
-  return c.json(toSite(await getSite(c.env.DB, id)));
+  return c.json(toSite(await getSite(c.env.DB, c.get('user').company_id, id)));
 });
 
 adminRoutes.post('/sites/:id/telegram-test', async (c) => {
-  const site = await getSite(c.env.DB, c.req.param('id'));
+  const site = await getSite(c.env.DB, c.get('user').company_id, c.req.param('id'));
   if (!site.telegram_chat_id) {
     throw new HTTPException(400, { message: 'Site has no Telegram chat ID' });
   }
@@ -160,7 +144,7 @@ const bumpVersion = (db: D1Database, siteId: string) =>
   db.prepare('UPDATE sites SET config_version = config_version + 1 WHERE id = ?').bind(siteId);
 
 adminRoutes.get('/sites/:id/devices', async (c) => {
-  const site = await getSite(c.env.DB, c.req.param('id'));
+  const site = await getSite(c.env.DB, c.get('user').company_id, c.req.param('id'));
   const { results } = await c.env.DB.prepare(
     'SELECT * FROM devices WHERE site_id = ? ORDER BY name',
   )
@@ -171,7 +155,7 @@ adminRoutes.get('/sites/:id/devices', async (c) => {
 
 adminRoutes.post('/sites/:id/devices', async (c) => {
   const db = c.env.DB;
-  const site = await getSite(db, c.req.param('id'));
+  const site = await getSite(db, c.get('user').company_id, c.req.param('id'));
   const body = await readJson(c, createDeviceRequestSchema);
   const id = crypto.randomUUID();
   try {
@@ -209,6 +193,7 @@ const DEVICE_FIELDS = ['name', 'ip', 'type', 'enabled'] as const;
 adminRoutes.patch('/sites/:id/devices/:deviceId', async (c) => {
   const db = c.env.DB;
   const { id: siteId, deviceId } = c.req.param();
+  await getSite(db, c.get('user').company_id, siteId);
   const body = await readJson(c, updateDeviceRequestSchema);
   const fields = DEVICE_FIELDS.filter((f) => body[f] !== undefined);
   const values = fields.map((f) => (f === 'enabled' ? (body.enabled ? 1 : 0) : (body[f] ?? null)));
@@ -248,6 +233,7 @@ adminRoutes.patch('/sites/:id/devices/:deviceId', async (c) => {
 adminRoutes.delete('/sites/:id/devices/:deviceId', async (c) => {
   const db = c.env.DB;
   const { id: siteId, deviceId } = c.req.param();
+  await getSite(db, c.get('user').company_id, siteId);
   const [, res] = await db.batch([
     db
       .prepare(
@@ -272,15 +258,19 @@ adminRoutes.get('/overview', async (c) => {
             COALESCE(SUM(d.status = 'unknown'), 0) AS devices_unknown
        FROM sites s
        LEFT JOIN devices d ON d.site_id = s.id AND d.enabled = 1
+      WHERE s.company_id = ?
       GROUP BY s.id
       ORDER BY s.name`,
-  ).all<OverviewSite>();
+  )
+    .bind(c.get('user').company_id)
+    .all<OverviewSite>();
   return c.json<OverviewResponse>({ sites: results });
 });
 
 adminRoutes.get('/events', async (c) => {
   const q = parseWith(eventsQuerySchema, c.req.query());
   const filters: [string, string | number | undefined][] = [
+    ['e.site_id IN (SELECT id FROM sites WHERE company_id = ?)', c.get('user').company_id],
     ['e.site_id = ?', q.site_id],
     ['e.device_id = ?', q.device_id],
     ['e.event = ?', q.event],
@@ -290,7 +280,7 @@ adminRoutes.get('/events', async (c) => {
   const active = filters.filter(([, v]) => v !== undefined) as [string, string | number][];
   const where = active.map(([sql]) => sql);
   const params = active.map(([, v]) => v);
-  const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+  const whereSql = `WHERE ${where.join(' AND ')}`;
 
   const [count, page] = await c.env.DB.batch([
     c.env.DB.prepare(`SELECT COUNT(*) AS total FROM events e ${whereSql}`).bind(...params),

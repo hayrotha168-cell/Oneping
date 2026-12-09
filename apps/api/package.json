@@ -7,13 +7,12 @@
     "dev": "wrangler dev",
     "build": "tsc -p tsconfig.json && wrangler deploy --dry-run --outdir dist",
     "typecheck": "tsc -p tsconfig.json",
-    "cf-typegen": "wrangler types",
+    "cf-typegen": "wrangler types --strict-vars=false",
     "db:migrate:local": "wrangler d1 migrations apply netwatch --local",
     "db:migrate:remote": "wrangler d1 migrations apply netwatch --remote",
     "deploy": "pnpm --filter @netwatch/dashboard build && wrangler deploy",
     "db:seed:local": "node scripts/seed.ts && wrangler d1 execute netwatch --local --file=.wrangler/seed.sql -y",
-    "test": "vitest run",
-    "admin:create": "node scripts/create-admin.ts"
+    "test": "vitest run"
   },
   "dependencies": {
     "@netwatch/shared": "workspace:*",

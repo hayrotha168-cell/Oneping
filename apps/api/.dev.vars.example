@@ -1,2 +1,10 @@
 TELEGRAM_BOT_TOKEN=
 JWT_SECRET=change-me-local-dev-secret
+
+# Local dashboard origin (Vite) and dev-only login.
+APP_URL=http://localhost:5173
+DEV_LOGIN=1
+# Optional: test Google sign-in locally (add http://localhost:5173/api/auth/google/callback
+# as a redirect URI on the OAuth client).
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
