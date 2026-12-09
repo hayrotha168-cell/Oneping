@@ -61,6 +61,10 @@ export interface AgentVersionSite {
   /** Version the site's agent last reported; null before its first heartbeat. */
   agent_version: string | null;
   hostname: string | null;
+  /** The PC's LAN IPv4 (agents 0.1.7+). */
+  local_ip: string | null;
+  /** The site's internet IP, as the API sees the agent's heartbeats. */
+  public_ip: string | null;
   /** Version an owner approved for this site; the agent offers it to the PC user. */
   update_to: string | null;
   /** The update is forced: the agent installs it on its own. */

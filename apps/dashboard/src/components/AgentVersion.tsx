@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { Link } from 'react-router';
 import { compareVersions } from '@netwatch/shared';
 import { api } from '../lib/api';
@@ -52,5 +53,80 @@ export function AgentVersionTag({
         </span>
       )}
     </Link>
+  );
+}
+
+/** Agents before this version do not report the PC's LAN IP. */
+const LOCAL_IP_MIN_AGENT_VERSION = '0.1.7';
+
+/** PC name, PC (LAN) IP and public IP of a site's agent, for the site header. */
+export function AgentPcInfo({ siteId }: { siteId: string }) {
+  const q = useAgentVersions();
+  const site = q.data?.sites.find((s) => s.id === siteId);
+  if (!site?.agent_version) return null;
+  const oldAgent = compareVersions(site.agent_version, LOCAL_IP_MIN_AGENT_VERSION) < 0;
+  return (
+    <div className="mb-6 flex flex-wrap gap-x-10 gap-y-3 rounded-lg border border-black/10 bg-white/70 px-4 py-3">
+      <PcFact label="PC name" value={site.hostname} />
+      <PcFact
+        label="PC IP"
+        value={site.local_ip}
+        missing={oldAgent ? `needs agent v${LOCAL_IP_MIN_AGENT_VERSION}` : undefined}
+      />
+      <PcFact label="Public IP" value={site.public_ip} />
+    </div>
+  );
+}
+
+function PcFact({
+  label,
+  value,
+  missing,
+}: {
+  label: string;
+  value: string | null;
+  missing?: string;
+}) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="min-w-0">
+      <div className="font-mono text-[11px] font-medium tracking-[0.14em] text-neutral-500 uppercase">
+        {label}
+      </div>
+      {value ? (
+        <button
+          type="button"
+          title="Copy"
+          onClick={() =>
+            void navigator.clipboard?.writeText(value).then(() => {
+              setCopied(true);
+              setTimeout(() => setCopied(false), 1500);
+            })
+          }
+          className="mt-0.5 font-mono text-sm text-black hover:underline"
+        >
+          {value}
+          {copied && <span className="ml-2 text-xs text-neutral-500">copied</span>}
+        </button>
+      ) : (
+        <div className="mt-0.5 font-mono text-sm text-neutral-400">{missing ?? '—'}</div>
+      )}
+    </div>
+  );
+}
+
+/** "DESKTOP-1 · 192.168.1.20" under the version in the Sites list. */
+export function AgentPcLine({ siteId }: { siteId: string }) {
+  const q = useAgentVersions();
+  const site = q.data?.sites.find((s) => s.id === siteId);
+  if (!site?.hostname) return null;
+  return (
+    <div
+      className="mt-0.5 font-mono text-[11px] whitespace-nowrap text-neutral-500"
+      title={site.public_ip ? `Public IP ${site.public_ip}` : undefined}
+    >
+      {site.hostname}
+      {site.local_ip && ` · ${site.local_ip}`}
+    </div>
   );
 }

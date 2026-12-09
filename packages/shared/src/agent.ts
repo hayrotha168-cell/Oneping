@@ -71,6 +71,9 @@ export const heartbeatRequestSchema = z.object({
     )
     .max(5000),
   agent_version: z.string().trim().min(1).max(64),
+  /** The PC's name and LAN IPv4 (agents 0.1.7+). */
+  hostname: z.string().trim().min(1).max(255).nullish(),
+  local_ip: z.ipv4().nullish(),
 });
 export type HeartbeatRequest = z.infer<typeof heartbeatRequestSchema>;
 export interface HeartbeatResponse {

@@ -134,6 +134,28 @@ describe('agent version manager', () => {
     expect((await beat('0.1.5')).update_now).toBe(false);
   });
 
+  it('shows the agent PC name, LAN IP and public IP from heartbeats', async () => {
+    const f = await setupSite();
+    const beat = (body: Record<string, unknown>) =>
+      call('/api/agent/heartbeat', {
+        token: f.token,
+        headers: { 'CF-Connecting-IP': '203.0.113.7' },
+        body: { statuses: [], agent_version: '0.1.7', ...body },
+      });
+    expect((await beat({ hostname: 'FRONT-PC', local_ip: '192.168.1.20' })).status).toBe(200);
+    // An older agent sends neither: the last known values stay.
+    expect((await beat({ agent_version: '0.1.6' })).status).toBe(200);
+    expect((await beat({ local_ip: 'not-an-ip' })).status).toBe(400);
+    const list = await json<AgentVersionsResponse>(
+      await call('/api/admin/agent-versions', { cookie: f.cookie }),
+    );
+    expect(list.sites[0]).toMatchObject({
+      hostname: 'FRONT-PC',
+      local_ip: '192.168.1.20',
+      public_ip: '203.0.113.7',
+    });
+  });
+
   it('cancels an approval', async () => {
     const f = await setupSite();
     await call('/api/admin/agent-updates', {

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { AgentVersionTag } from '../components/AgentVersion';
+import { AgentPcLine, AgentVersionTag } from '../components/AgentVersion';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { SITE_STATUSES } from '@netwatch/shared';
@@ -183,6 +183,7 @@ function SiteRow({ site: s, i, onOpen }: { site: OverviewSite; i: number; onOpen
       </Td>
       <Td>
         <AgentVersionTag siteId={s.id} compact />
+        <AgentPcLine siteId={s.id} />
       </Td>
       <Td>
         {hasPin ? (

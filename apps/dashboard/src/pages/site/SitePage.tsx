@@ -4,7 +4,7 @@ import { api, errorMessage } from '../../lib/api';
 import { formatLocalTime, timeAgo } from '../../lib/format';
 import { PageHeader } from '../../components/Layout';
 import { SiteLogo } from '../../components/SiteLogo';
-import { AgentVersionTag } from '../../components/AgentVersion';
+import { AgentPcInfo, AgentVersionTag } from '../../components/AgentVersion';
 import { Alert, LoadingBar, SiteStatusBadge, cx } from '../../components/ui';
 import { EventsView } from '../../components/EventsView';
 import { DevicesTab } from './DevicesTab';
@@ -67,6 +67,7 @@ export function SitePage() {
           Last heartbeat {timeAgo(s.last_heartbeat_at)} · config v{s.config_version}
         </span>
       </PageHeader>
+      <AgentPcInfo siteId={s.id} />
 
       <div role="tablist" className="mb-6 flex gap-1 border-b border-black/10">
         {TABS.map(([key, label]) => (

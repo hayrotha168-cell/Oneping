@@ -249,7 +249,19 @@ agentRoutes.post('/heartbeat', async (c) => {
          WHERE devices.site_id = ?1 AND devices.id = json_extract(j.value, '$.device_id')`,
       )
       .bind(agent.site_id, now, JSON.stringify(body.statuses)),
-    db.prepare('UPDATE agents SET version = ? WHERE id = ?').bind(body.agent_version, agent.id),
+    db
+      .prepare(
+        `UPDATE agents SET version = ?1, public_ip = COALESCE(?2, public_ip),
+           local_ip = COALESCE(?3, local_ip), hostname = COALESCE(?4, hostname)
+          WHERE id = ?5`,
+      )
+      .bind(
+        body.agent_version,
+        c.req.header('CF-Connecting-IP') ?? null,
+        body.local_ip ?? null,
+        body.hostname ?? null,
+        agent.id,
+      ),
     db
       .prepare(
         `UPDATE sites SET last_heartbeat_at = ?, site_status = 'online'

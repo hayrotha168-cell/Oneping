@@ -15,7 +15,7 @@ updateRoutes.get('/agent-versions', async (c) => {
     releases.latest(c.env),
     c.env.DB.prepare(
       `SELECT s.id, s.name, s.site_status, s.last_heartbeat_at, s.agent_update_to AS update_to, s.agent_update_force AS update_force,
-              a.version AS agent_version, a.hostname
+              a.version AS agent_version, a.hostname, a.local_ip, a.public_ip
          FROM sites s
          LEFT JOIN agents a ON a.id = (
            SELECT id FROM agents WHERE site_id = s.id AND revoked = 0

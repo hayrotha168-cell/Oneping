@@ -82,12 +82,27 @@ struct RegisterResponse {
     site_id: String,
 }
 
+/// This PC's name.
+fn hostname() -> String {
+    std::env::var("COMPUTERNAME")
+        .or_else(|_| std::env::var("HOSTNAME"))
+        .unwrap_or_else(|_| "unknown".into())
+}
+
+/// This PC's LAN IPv4 on its default network interface (a private address preferred).
+fn local_ip() -> Option<String> {
+    let iface = netdev::get_default_interface().ok()?;
+    let ips: Vec<_> = iface.ipv4.iter().map(|n| n.addr()).collect();
+    ips.iter()
+        .find(|ip| ip.is_private())
+        .or_else(|| ips.first())
+        .map(ToString::to_string)
+}
+
 /// Registers with an install key, then pulls config immediately.
 pub async fn register(state: &Arc<AgentState>, api_url: &str, install_key: &str) -> Result<()> {
     let api_url = normalize_api_url(api_url)?;
-    let hostname = std::env::var("COMPUTERNAME")
-        .or_else(|_| std::env::var("HOSTNAME"))
-        .unwrap_or_else(|_| "unknown".into());
+    let hostname = hostname();
     let res = state
         .http
         .post(url(&api_url, "/api/agent/register"))
@@ -174,7 +189,12 @@ pub async fn heartbeat(state: &Arc<AgentState>) -> Result<()> {
         .http
         .post(url(&creds.api_url, "/api/agent/heartbeat"))
         .bearer_auth(&creds.token)
-        .json(&json!({ "statuses": statuses, "agent_version": AGENT_VERSION }))
+        .json(&json!({
+            "statuses": statuses,
+            "agent_version": AGENT_VERSION,
+            "hostname": hostname(),
+            "local_ip": local_ip(),
+        }))
         .send()
         .await?;
     let hb: HeartbeatResponse = check(res).await?.json().await?;
