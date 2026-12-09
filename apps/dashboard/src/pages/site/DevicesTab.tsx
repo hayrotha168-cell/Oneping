@@ -1,6 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { DEVICE_TYPES, createDeviceRequestSchema } from '@netwatch/shared';
+import {
+  DEVICE_TYPES,
+  HOSTNAME_MIN_AGENT_VERSION,
+  HOST_MESSAGE,
+  compareVersions,
+  createDeviceRequestSchema,
+  isIpAddress,
+} from '@netwatch/shared';
 import type { Device, DeviceType, Site } from '@netwatch/shared';
 import { api, errorMessage } from '../../lib/api';
 import { formatLocalTime, timeAgo } from '../../lib/format';
@@ -75,7 +82,7 @@ export function DevicesTab({ site }: { site: Site }) {
             <tr>
               <Th className="w-8" />
               <Th>Name</Th>
-              <Th>IP</Th>
+              <Th>Address</Th>
               <Th>Type</Th>
               <Th className="text-right">Latency</Th>
               <Th>Last seen</Th>
@@ -231,7 +238,7 @@ function DeviceModal({
       const errs: Record<string, string> = {};
       for (const issue of parsed.error.issues) {
         const key = String(issue.path[0] ?? '');
-        errs[key] ??= key === 'ip' ? 'Enter a valid IPv4 or IPv6 address' : issue.message;
+        errs[key] ??= key === 'ip' ? HOST_MESSAGE : issue.message;
       }
       setFieldErrors(errs);
       return;
@@ -269,17 +276,24 @@ function DeviceModal({
             />
           )}
         </Field>
-        <Field label="IP address" error={fieldErrors.ip}>
+        <Field
+          label="IP address or domain"
+          hint="e.g. 192.168.1.1 or google.com (no http:// or port)"
+          error={fieldErrors.ip}
+        >
           {(id) => (
             <Input
               id={id}
               value={ip}
               onChange={(e) => setIp(e.target.value)}
-              placeholder="192.168.1.1"
+              placeholder="192.168.1.1 or google.com"
               className="font-mono"
+              autoCapitalize="none"
+              spellCheck={false}
             />
           )}
         </Field>
+        <OldAgentNote siteId={siteId} address={ip} />
         <Field label="Type">
           {(id) => (
             <Select id={id} value={type} onChange={(e) => setType(e.target.value as DeviceType)}>
@@ -303,5 +317,19 @@ function DeviceModal({
       </form>
       {save.isError && <Alert>{errorMessage(save.error)}</Alert>}
     </Modal>
+  );
+}
+
+/** Agents before 0.1.4 cannot resolve domain names and would report the device as down. */
+function OldAgentNote({ siteId, address }: { siteId: string; address: string }) {
+  const versions = useQuery({ queryKey: ['agent-versions'], queryFn: api.agentVersions });
+  const agent = versions.data?.sites.find((s) => s.id === siteId)?.agent_version;
+  const isName = address.trim() !== '' && !isIpAddress(address);
+  if (!isName || !agent || compareVersions(agent, HOSTNAME_MIN_AGENT_VERSION) >= 0) return null;
+  return (
+    <Alert tone="info">
+      This site's agent is version {agent}. Domain names need agent {HOSTNAME_MIN_AGENT_VERSION} or
+      newer; until the PC is updated (Versions page) this device will show as down.
+    </Alert>
   );
 }

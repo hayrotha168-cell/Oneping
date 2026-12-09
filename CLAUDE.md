@@ -74,6 +74,10 @@ starts from empty tables, and Telegram is stubbed with `mockTelegram()` (spies o
   `cargo run --example headless -- --api http://localhost:8787 --key DEMO-SITE-0000-0001 --data ./tmp-agent`
 - Default API URL comes from `NETWATCH_API_URL` at build time (falls back to `http://localhost:8787`).
 - Autostart is only registered in release builds.
+- A device's `ip` may be an IPv4/IPv6 address or a host name (`deviceAddressSchema`, lower-cased; the field keeps
+  its name). `pinger.rs` `resolve()` looks names up through Windows DNS before each ping (IPv4 first); a name
+  that does not resolve counts as a failed ping. Agents before 0.1.4 report such devices as DOWN, and the
+  Add device dialog warns when the site's agent is older (`HOSTNAME_MIN_AGENT_VERSION`).
 
 ### Reports
 

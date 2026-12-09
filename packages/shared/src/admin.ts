@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import { deviceTypeSchema, eventTypeSchema, ipSchema, unixMsSchema, uuidSchema } from './common';
+import {
+  deviceAddressSchema,
+  deviceTypeSchema,
+  eventTypeSchema,
+  unixMsSchema,
+  uuidSchema,
+} from './common';
 import type { DeviceStatus, DeviceType, EventType, SiteStatus } from './common';
 
 // Sites
@@ -86,7 +92,8 @@ export interface Site {
 // Devices
 export const createDeviceRequestSchema = z.object({
   name: z.string().trim().min(1).max(120),
-  ip: ipSchema,
+  /** IPv4/IPv6 address or host name (the field keeps its name for the API contract). */
+  ip: deviceAddressSchema,
   type: deviceTypeSchema,
   enabled: z.boolean().optional(),
 });

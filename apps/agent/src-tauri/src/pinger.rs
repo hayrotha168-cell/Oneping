@@ -1,7 +1,7 @@
 //! Ping loop and the per-device up/down state machine.
 
 use std::collections::HashMap;
-use std::net::IpAddr;
+use std::net::{IpAddr, ToSocketAddrs};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -109,13 +109,33 @@ impl Transition {
     }
 }
 
-/// One ICMP echo. `Some(rtt_ms)` on reply, `None` on timeout/unreachable/bad address.
-async fn ping_once(ip: String, timeout_ms: u32) -> Option<u32> {
-    let addr: IpAddr = ip.parse().ok()?;
-    tokio::task::spawn_blocking(move || ping_blocking(addr, timeout_ms))
-        .await
-        .ok()
-        .flatten()
+/// Extra time allowed for a DNS lookup on top of the ping timeout.
+const DNS_ALLOWANCE: Duration = Duration::from_secs(5);
+
+/// The address to ping: a literal IP as-is, a host name looked up through Windows DNS
+/// (which caches), preferring IPv4. `None` when the name does not resolve.
+fn resolve(host: &str) -> Option<IpAddr> {
+    let host = host.trim().trim_end_matches('.');
+    if let Ok(ip) = host.parse::<IpAddr>() {
+        return Some(ip);
+    }
+    let addrs: Vec<IpAddr> = (host, 0).to_socket_addrs().ok()?.map(|a| a.ip()).collect();
+    addrs
+        .iter()
+        .find(|a| a.is_ipv4())
+        .or_else(|| addrs.first())
+        .copied()
+}
+
+/// One ICMP echo to an IP address or host name. `Some(rtt_ms)` on reply, `None` on timeout,
+/// unreachable, or a name that does not resolve (all count as a failed ping).
+async fn ping_once(host: String, timeout_ms: u32) -> Option<u32> {
+    let limit = Duration::from_millis(u64::from(timeout_ms)) + DNS_ALLOWANCE;
+    let job = tokio::task::spawn_blocking(move || {
+        let addr = resolve(&host)?;
+        ping_blocking(addr, timeout_ms)
+    });
+    tokio::time::timeout(limit, job).await.ok()?.ok().flatten()
 }
 
 #[cfg(windows)]
@@ -265,11 +285,25 @@ mod tests {
         assert_eq!(json["downtime_sec"], 60);
     }
 
+    #[test]
+    fn resolves_ips_and_names() {
+        assert_eq!(resolve("10.0.0.1"), Some("10.0.0.1".parse().unwrap()));
+        assert_eq!(resolve(" ::1 "), Some("::1".parse().unwrap()));
+        assert!(resolve("localhost").is_some_and(|a| a.is_loopback()));
+        assert!(resolve("localhost.").is_some());
+        assert_eq!(resolve("no-such-host.invalid"), None);
+    }
+
     #[tokio::test]
     async fn loopback_answers_ping() {
         if cfg!(windows) {
             assert!(ping_once("127.0.0.1".into(), 1000).await.is_some());
-            assert!(ping_once("not-an-ip".into(), 1000).await.is_none());
+            assert!(ping_once("localhost".into(), 1000).await.is_some());
+            assert!(
+                ping_once("no-such-host.invalid".into(), 1000)
+                    .await
+                    .is_none()
+            );
         }
     }
 }
