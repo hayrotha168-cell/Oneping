@@ -1,52 +1,37 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router';
-import {
-  APIProvider,
-  AdvancedMarker,
-  InfoWindow,
-  Map,
-  Pin,
-  useMap,
-  useMapsLibrary,
-} from '@vis.gl/react-google-maps';
-import type { MapMouseEvent } from '@vis.gl/react-google-maps';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+import { MapContainer, Marker, Popup, TileLayer, useMap, useMapEvents } from 'react-leaflet';
 import type { OverviewSite, SiteLocation, SiteStatus } from '@netwatch/shared';
-import { Button, Input, cx } from './ui';
+import { Button, Input } from './ui';
 
-/** Browser key (restricted to this site's domains in Google Cloud), so it may ship in the bundle. */
-const MAPS_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY ?? '';
-const MAP_ID = import.meta.env.VITE_GOOGLE_MAPS_MAP_ID || 'DEMO_MAP_ID';
+// OpenStreetMap: no API key. Tile and search use follow the OSM usage policies (light use only).
+const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const ATTRIBUTION =
+  '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors';
 /** Phnom Penh: where the map opens before a pin is set. */
-const DEFAULT_CENTER = { lat: 11.5564, lng: 104.9282 };
-
-export const mapsEnabled = MAPS_KEY !== '';
+const DEFAULT_CENTER: L.LatLngTuple = [11.5564, 104.9282];
 
 const round = (n: number) => Math.round(n * 1e6) / 1e6;
 
-function MapsProvider({ children, height }: { children: ReactNode; height: number }) {
-  if (!mapsEnabled) {
-    return (
-      <div
-        style={{ height }}
-        className="grid place-items-center rounded-lg border border-dashed border-black/15 bg-black/[0.02] p-4 text-center text-sm text-neutral-500"
-      >
-        Google Maps is not set up yet (VITE_GOOGLE_MAPS_API_KEY).
-      </div>
-    );
-  }
-  return (
-    <APIProvider apiKey={MAPS_KEY} language="en" region="KH">
-      {children}
-    </APIProvider>
-  );
-}
-
-const STATUS_PIN: Record<SiteStatus, { background: string; border: string }> = {
-  online: { background: '#10b981', border: '#047857' },
-  offline: { background: '#ef4444', border: '#b91c1c' },
-  unknown: { background: '#a3a3a3', border: '#525252' },
+const STATUS_COLOR: Record<SiteStatus, string> = {
+  online: '#10b981',
+  offline: '#ef4444',
+  unknown: '#a3a3a3',
 };
+
+/** Round pin drawn in CSS (Leaflet's default marker images do not survive bundling). */
+function dotIcon(color: string, size = 18): L.DivIcon {
+  return L.divIcon({
+    className: '',
+    iconSize: [size, size],
+    iconAnchor: [size / 2, size / 2],
+    popupAnchor: [0, -size / 2],
+    html: `<span style="display:block;width:${size}px;height:${size}px;border-radius:9999px;background:${color};border:3px solid #fff;box-shadow:0 0 0 1px rgb(0 0 0 / .35),0 2px 6px rgb(0 0 0 / .35)"></span>`,
+  });
+}
+const PICK_ICON = dotIcon('#0a0a0a', 22);
 
 // ---------- Picker ----------
 
@@ -61,117 +46,125 @@ export function LocationPicker({
   height?: number;
 }) {
   const has = value.latitude !== null && value.longitude !== null;
+  const pos: L.LatLngTuple | null = has ? [value.latitude!, value.longitude!] : null;
   const set = (lat: number, lng: number) =>
     onChange({ latitude: round(lat), longitude: round(lng) });
+  /** Search and "My location" zoom in to the result; clicks and drags keep the view. */
+  const [flyTo, setFlyTo] = useState<L.LatLngTuple | null>(null);
+  const jump = (lat: number, lng: number) => {
+    set(lat, lng);
+    setFlyTo([lat, lng]);
+  };
   return (
-    <MapsProvider height={height}>
-      <div className="space-y-2">
-        <AddressSearch onFound={set} />
-        <div style={{ height }} className="overflow-hidden rounded-lg border border-black/15">
-          <Map
-            mapId={MAP_ID}
-            defaultCenter={has ? { lat: value.latitude!, lng: value.longitude! } : DEFAULT_CENTER}
-            defaultZoom={has ? 15 : 7}
-            gestureHandling="cooperative"
-            disableDefaultUI
-            zoomControl
-            clickableIcons={false}
-            onClick={(e: MapMouseEvent) => {
-              const p = e.detail.latLng;
-              if (p) set(p.lat, p.lng);
-            }}
-          >
-            {has && (
-              <AdvancedMarker
-                position={{ lat: value.latitude!, lng: value.longitude! }}
-                draggable
-                onDragEnd={(e) => {
-                  const p = e.latLng;
-                  if (p) set(p.lat(), p.lng());
-                }}
-              >
-                <Pin background="#0a0a0a" borderColor="#0a0a0a" glyphColor="#fff" />
-              </AdvancedMarker>
-            )}
-            <PanTo location={value} />
-          </Map>
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-500">
-          <span className="font-mono">
-            {has
-              ? `${value.latitude}, ${value.longitude}`
-              : 'Click the map to drop a pin (optional)'}
-          </span>
-          <span className="flex gap-1">
-            <MyLocationButton onFound={set} />
-            {has && (
-              <Button variant="ghost" onClick={() => onChange({ latitude: null, longitude: null })}>
-                Clear pin
-              </Button>
-            )}
-          </span>
-        </div>
+    <div className="space-y-2">
+      <AddressSearch onFound={jump} />
+      <div style={{ height }} className="isolate overflow-hidden rounded-lg border border-black/15">
+        <MapContainer
+          center={pos ?? DEFAULT_CENTER}
+          zoom={pos ? 15 : 7}
+          scrollWheelZoom={false}
+          className="h-full w-full"
+        >
+          <TileLayer url={TILE_URL} attribution={ATTRIBUTION} />
+          <ClickToPlace onPick={set} />
+          {pos && (
+            <Marker
+              position={pos}
+              icon={PICK_ICON}
+              draggable
+              eventHandlers={{
+                dragend: (e) => {
+                  const p = (e.target as L.Marker).getLatLng();
+                  set(p.lat, p.lng);
+                },
+              }}
+            />
+          )}
+          <FlyTo target={flyTo} />
+        </MapContainer>
       </div>
-    </MapsProvider>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-500">
+        <span className="font-mono">
+          {has ? `${value.latitude}, ${value.longitude}` : 'Click the map to drop a pin (optional)'}
+        </span>
+        <span className="flex gap-1">
+          <MyLocationButton onFound={jump} />
+          {has && (
+            <Button variant="ghost" onClick={() => onChange({ latitude: null, longitude: null })}>
+              Clear pin
+            </Button>
+          )}
+        </span>
+      </div>
+    </div>
   );
 }
 
-/** Keeps the pin in view when it is set from the search box or "My location". */
-function PanTo({ location }: { location: SiteLocation }) {
-  const map = useMap();
-  const { latitude, longitude } = location;
-  useEffect(() => {
-    if (!map || latitude === null || longitude === null) return;
-    const bounds = map.getBounds();
-    const p = { lat: latitude, lng: longitude };
-    if (!bounds?.contains(p)) {
-      map.panTo(p);
-      if ((map.getZoom() ?? 0) < 14) map.setZoom(15);
-    }
-  }, [map, latitude, longitude]);
+function ClickToPlace({ onPick }: { onPick: (lat: number, lng: number) => void }) {
+  useMapEvents({ click: (e) => onPick(e.latlng.lat, e.latlng.lng) });
   return null;
 }
 
+/** Zooms to a found place. */
+function FlyTo({ target }: { target: L.LatLngTuple | null }) {
+  const map = useMap();
+  useEffect(() => {
+    if (target) map.flyTo(target, Math.max(map.getZoom(), 16), { duration: 0.8 });
+  }, [map, target]);
+  return null;
+}
+
+interface NominatimHit {
+  lat: string;
+  lon: string;
+  display_name: string;
+}
+
+/** Address search with OpenStreetMap Nominatim (one request per click, as its policy asks). */
 function AddressSearch({ onFound }: { onFound: (lat: number, lng: number) => void }) {
-  const geocoding = useMapsLibrary('geocoding');
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
   const search = async () => {
-    if (!geocoding || !q.trim()) return;
+    if (!q.trim()) return;
     setBusy(true);
-    setError(null);
+    setNote(null);
     try {
-      const { results } = await new geocoding.Geocoder().geocode({
-        address: q,
-        region: 'kh',
-      });
-      const loc = results[0]?.geometry.location;
-      if (loc) onFound(loc.lat(), loc.lng());
-      else setError('Not found');
+      const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=kh&q=${encodeURIComponent(q.trim())}`;
+      const res = await fetch(url, { headers: { 'Accept-Language': 'en' } });
+      const hits = (await res.json()) as NominatimHit[];
+      const hit = hits[0];
+      if (hit) {
+        onFound(Number(hit.lat), Number(hit.lon));
+        setNote(hit.display_name);
+      } else {
+        setNote('Not found');
+      }
     } catch {
-      setError('Not found');
+      setNote('Search is unavailable');
     } finally {
       setBusy(false);
     }
   };
   return (
-    <div className="flex gap-2">
-      <Input
-        value={q}
-        placeholder="Search an address or place"
-        onChange={(e) => setQ(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') {
-            e.preventDefault();
-            void search();
-          }
-        }}
-      />
-      <Button variant="secondary" onClick={() => void search()} disabled={busy || !geocoding}>
-        Find
-      </Button>
-      {error && <span className="self-center text-xs text-red-600">{error}</span>}
+    <div className="space-y-1">
+      <div className="flex gap-2">
+        <Input
+          value={q}
+          placeholder="Search an address or place in Cambodia"
+          onChange={(e) => setQ(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              void search();
+            }
+          }}
+        />
+        <Button variant="secondary" onClick={() => void search()} disabled={busy}>
+          {busy ? 'Finding…' : 'Find'}
+        </Button>
+      </div>
+      {note && <p className="truncate text-xs text-neutral-500">{note}</p>}
     </div>
   );
 }
@@ -208,102 +201,83 @@ export function SitesMap({ sites, height = 360 }: { sites: OverviewSite[]; heigh
     () => sites.filter((s) => s.latitude !== null && s.longitude !== null),
     [sites],
   );
-  const [open, setOpen] = useState<string | null>(null);
   const navigate = useNavigate();
-  const selected = pinned.find((s) => s.id === open);
   return (
-    <MapsProvider height={height}>
-      <div
-        style={{ height }}
-        className="relative overflow-hidden rounded-xl border border-black/10"
+    <div
+      style={{ height }}
+      className="relative isolate overflow-hidden rounded-xl border border-black/10"
+    >
+      <MapContainer
+        center={DEFAULT_CENTER}
+        zoom={7}
+        scrollWheelZoom={false}
+        className="h-full w-full"
       >
-        <Map
-          mapId={MAP_ID}
-          defaultCenter={DEFAULT_CENTER}
-          defaultZoom={7}
-          gestureHandling="cooperative"
-          disableDefaultUI
-          zoomControl
-          fullscreenControl
-          clickableIcons={false}
-        >
-          {pinned.map((s) => (
-            <AdvancedMarker
-              key={s.id}
-              position={{ lat: s.latitude!, lng: s.longitude! }}
-              title={s.name}
-              onClick={() => setOpen(s.id)}
-            >
-              <Pin {...STATUS_PIN[s.site_status]} glyphColor="#fff" />
-            </AdvancedMarker>
-          ))}
-          {selected && (
-            <InfoWindow
-              position={{ lat: selected.latitude!, lng: selected.longitude! }}
-              pixelOffset={[0, -36]}
-              onCloseClick={() => setOpen(null)}
-              headerContent={<strong className="text-sm text-black">{selected.name}</strong>}
-            >
-              <div className="space-y-1 text-xs text-neutral-700">
-                <div className="font-mono uppercase">{selected.site_status}</div>
+        <TileLayer url={TILE_URL} attribution={ATTRIBUTION} />
+        {pinned.map((s) => (
+          <Marker
+            key={s.id}
+            position={[s.latitude!, s.longitude!]}
+            icon={dotIcon(STATUS_COLOR[s.site_status])}
+            title={s.name}
+          >
+            <Popup>
+              <div className="space-y-1 font-sans text-xs text-neutral-700">
+                <div className="text-sm font-semibold text-black">{s.name}</div>
+                <div className="font-mono uppercase">{s.site_status}</div>
                 <div>
-                  {selected.devices_up} up · {selected.devices_down} down · {selected.devices_total}{' '}
-                  total
+                  {s.devices_up} up · {s.devices_down} down · {s.devices_total} total
                 </div>
                 <button
                   type="button"
                   className="mt-1 font-medium text-black underline"
-                  onClick={() => navigate(`/sites/${selected.id}`)}
+                  onClick={() => navigate(`/sites/${s.id}`)}
                 >
                   Open site →
                 </button>
               </div>
-            </InfoWindow>
-          )}
-          <FitBounds sites={pinned} />
-        </Map>
-        {pinned.length === 0 && (
-          <div className="pointer-events-none absolute inset-x-0 bottom-3 text-center">
-            <span className="rounded-md bg-white/90 px-2 py-1 text-xs text-neutral-600 shadow">
-              No site has a location yet — set one in a site's Settings.
-            </span>
-          </div>
-        )}
-        <Legend />
-      </div>
-    </MapsProvider>
+            </Popup>
+          </Marker>
+        ))}
+        <FitBounds sites={pinned} />
+      </MapContainer>
+      {pinned.length === 0 && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-3 z-[1000] text-center">
+          <span className="rounded-md bg-white/90 px-2 py-1 text-xs text-neutral-600 shadow">
+            No site has a location yet — set one in a site's Settings.
+          </span>
+        </div>
+      )}
+      <Legend />
+    </div>
   );
 }
 
-/** Fits the map to the pins once (and when the set of pinned sites changes). */
+/** Fits the map to the pins when the set of pinned sites changes. */
 function FitBounds({ sites }: { sites: OverviewSite[] }) {
   const map = useMap();
-  const core = useMapsLibrary('core');
   const key = sites.map((s) => `${s.id}:${s.latitude}:${s.longitude}`).join('|');
   useEffect(() => {
-    if (!map || !core || sites.length === 0) return;
+    if (sites.length === 0) return;
     if (sites.length === 1) {
-      map.setCenter({ lat: sites[0]!.latitude!, lng: sites[0]!.longitude! });
-      map.setZoom(14);
+      map.setView([sites[0]!.latitude!, sites[0]!.longitude!], 14);
       return;
     }
-    const b = new core.LatLngBounds();
-    for (const s of sites) b.extend({ lat: s.latitude!, lng: s.longitude! });
-    map.fitBounds(b, 48);
+    map.fitBounds(
+      sites.map((s): L.LatLngTuple => [s.latitude!, s.longitude!]),
+      { padding: [40, 40], maxZoom: 15 },
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps -- refit only when pins change
-  }, [map, core, key]);
+  }, [map, key]);
   return null;
 }
 
 function Legend() {
   return (
-    <div className="absolute top-3 left-3 flex gap-3 rounded-md bg-white/90 px-2.5 py-1.5 font-mono text-[10px] tracking-wider text-neutral-700 uppercase shadow">
+    <div className="absolute top-3 right-3 z-[1000] flex gap-3 rounded-md bg-white/90 px-2.5 py-1.5 font-mono text-[10px] tracking-wider text-neutral-700 uppercase shadow">
       {(['online', 'offline', 'unknown'] as const).map((s) => (
         <span key={s} className="flex items-center gap-1.5">
-          <span
-            className={cx('h-2 w-2 rounded-full')}
-            style={{ background: STATUS_PIN[s].background }}
-          />
+          <span className="h-2 w-2 rounded-full" style={{ background: STATUS_COLOR[s] }} />
           {s}
         </span>
       ))}

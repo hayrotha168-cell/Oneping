@@ -122,12 +122,10 @@ starts from empty tables, and Telegram is stubbed with `mockTelegram()` (spies o
 
 ### Site map
 
-- `sites.latitude/longitude` (migration 0004, both or neither). `components/SiteMap.tsx` (`@vis.gl/react-google-maps`):
-  `LocationPicker` (New site dialog, Settings → Location; click/drag pin, address search via Geocoding,
-  My location) and `SitesMap` on Overview (pins coloured by site status).
-- Needs `VITE_GOOGLE_MAPS_API_KEY` (browser key restricted by HTTP referrer to the dashboard origins;
-  APIs: Maps JavaScript + Geocoding) in `.env.production` / `.env.development.local`. Without it the map
-  shows a notice. `VITE_GOOGLE_MAPS_MAP_ID` defaults to `DEMO_MAP_ID`.
+- `sites.latitude/longitude` (migration 0004, both or neither). `components/SiteMap.tsx` (Leaflet + react-leaflet,
+  OpenStreetMap tiles, no API key): `LocationPicker` (New site dialog, Settings → Location; click/drag pin,
+  address search via OSM Nominatim limited to Cambodia, My location) and `SitesMap` on Overview (pins
+  coloured by site status). Respect the OSM tile/Nominatim usage policies (light use, one search per click).
 
 ### UI theme
 

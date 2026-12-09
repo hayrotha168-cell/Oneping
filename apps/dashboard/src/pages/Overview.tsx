@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import type { OverviewSite, SiteLocation } from '@netwatch/shared';
 import { api, errorMessage } from '../lib/api';
-import { LocationPicker, SitesMap, mapsEnabled } from '../components/SiteMap';
+import { LocationPicker, SitesMap } from '../components/SiteMap';
 import { formatLocalTime, timeAgo } from '../lib/format';
 import { PageHeader } from '../components/Layout';
 import {
@@ -79,7 +79,7 @@ export function OverviewPage() {
         </Card>
       )}
 
-      {sites.length > 0 && mapsEnabled && (
+      {sites.length > 0 && (
         <div className="stagger mb-8" style={staggerStyle(4)}>
           <SitesMap sites={sites} />
         </div>
