@@ -5,7 +5,7 @@ import { siteSettingsSchema } from '@netwatch/shared';
 import type { Site, SiteLocation } from '@netwatch/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { api, errorMessage } from '../../lib/api';
-import { Alert, Button, Card, ConfirmModal, Field, Input } from '../../components/ui';
+import { Alert, Button, Card, ConfirmModal, Field, Input, cx } from '../../components/ui';
 import { useSiteInvalidation } from './DevicesTab';
 import { LocationPicker } from '../../components/SiteMap';
 import { LogoPicker } from '../../components/SiteLogo';
@@ -14,10 +14,12 @@ import { formatLocalTime } from '../../lib/format';
 import { TelegramGroupsCard } from '../../components/TelegramGroups';
 import { t } from '../../lib/i18n';
 
-// Telegram groups are linked from Telegram (TelegramGroupsCard), not typed here.
+// Telegram groups are linked from Telegram (TelegramGroupsCard), not typed here; the offline
+// alert switch saves on its own (OfflineAlertCard).
 const formSchema = siteSettingsSchema.omit({
   telegram_chat_id: true,
   telegram_report_chat_id: true,
+  offline_alert: true,
 });
 
 const RANGE_MESSAGES: Record<string, string> = {
@@ -189,11 +191,62 @@ export function SettingsTab({ site }: { site: Site }) {
       </div>
 
       <div className="space-y-6">
+        <OfflineAlertCard site={site} />
         <TelegramTest site={site} />
         <DailyReportCard site={site} unsaved={values.report_time !== site.report_time} />
         <DangerZone site={site} />
       </div>
     </div>
+  );
+}
+
+/** Turns the Telegram message for "agent offline" / "agent back online" on or off (saved at once). */
+function OfflineAlertCard({ site }: { site: Site }) {
+  const invalidate = useSiteInvalidation(site.id);
+  const toggle = useMutation({
+    mutationFn: (on: boolean) => api.updateSite(site.id, { offline_alert: on }),
+    onSuccess: () => invalidate(),
+  });
+  const on = toggle.isPending ? toggle.variables : site.offline_alert;
+  return (
+    <Card className="p-5">
+      <div className="flex items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <h3 className="font-medium text-black">{t('Agent offline alert')}</h3>
+          <p className="mt-1 text-sm text-neutral-500">
+            {on
+              ? t('A Telegram message is sent when the agent goes offline and when it is back.')
+              : t(
+                  'Off: no Telegram message when the agent goes offline. The site still shows Offline and the event is logged.',
+                )}
+          </p>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={on}
+          aria-label={t('Agent offline alert')}
+          disabled={toggle.isPending}
+          onClick={() => toggle.mutate(!on)}
+          className={cx(
+            'relative mt-0.5 h-6 w-11 shrink-0 rounded-full border transition-colors disabled:opacity-60',
+            on ? 'border-black bg-black' : 'border-black/20 bg-black/10',
+          )}
+        >
+          <span
+            className={cx(
+              'absolute top-0.5 left-0.5 h-[18px] w-[18px] rounded-full bg-white shadow transition-transform',
+              on && 'translate-x-5',
+            )}
+          />
+        </button>
+      </div>
+      {toggle.isError && (
+        <div className="mt-3">
+          <Alert>{errorMessage(toggle.error)}</Alert>
+        </div>
+      )}
+    </Card>
   );
 }
 

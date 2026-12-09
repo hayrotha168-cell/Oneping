@@ -235,7 +235,7 @@ agentRoutes.post('/heartbeat', async (c) => {
       .prepare(
         `UPDATE sites SET site_status = 'online'
           WHERE id = ? AND site_status = 'offline'
-          RETURNING name, telegram_chat_id`,
+          RETURNING name, telegram_chat_id, offline_alert`,
       )
       .bind(agent.site_id),
     db
@@ -275,7 +275,8 @@ agentRoutes.post('/heartbeat', async (c) => {
   if (configVersion === undefined)
     throw new HTTPException(401, { message: 'Site no longer exists' });
 
-  const back = cameBack?.results[0] as Pick<SiteRow, 'name' | 'telegram_chat_id'> | undefined;
+  const back = cameBack?.results[0] as
+    Pick<SiteRow, 'name' | 'telegram_chat_id' | 'offline_alert'> | undefined;
   if (back) {
     await insertEvents(
       db,
@@ -292,9 +293,10 @@ agentRoutes.post('/heartbeat', async (c) => {
       ],
       now,
     );
-    c.executionCtx.waitUntil(
-      sendTelegram(c.env, back.telegram_chat_id, siteOnlineMessage(back.name)),
-    );
+    if (back.offline_alert === 1)
+      c.executionCtx.waitUntil(
+        sendTelegram(c.env, back.telegram_chat_id, siteOnlineMessage(back.name)),
+      );
   }
 
   return c.json<HeartbeatResponse>({

@@ -29,6 +29,8 @@ export const siteSettingsSchema = z.object({
   /** Daily PDF report; null turns the report off. */
   telegram_report_chat_id: telegramChatId,
   report_time: reportTimeSchema,
+  /** Telegram alert when the agent goes offline and comes back (the status changes either way). */
+  offline_alert: z.boolean(),
 });
 
 /** Map pin (WGS84). Both null clears it; latitude and longitude always travel together. */
@@ -76,6 +78,8 @@ export interface Site {
   report_time: string;
   /** End of the period of the last report the cron sent. */
   last_report_at: number | null;
+  /** Telegram alert when the agent goes offline / back online. */
+  offline_alert: boolean;
   ping_interval_sec: number;
   ping_timeout_ms: number;
   fail_threshold: number;

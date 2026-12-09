@@ -478,4 +478,10 @@ export const KM: Record<string, string> = {
   'the OnePing bot': 'bot របស់ OnePing',
   // components/AgentDownload.tsx
   BUILT: 'បង្កើតនៅ',
+  // pages/site/SettingsTab.tsx (offline alert)
+  'Agent offline alert': 'ជូនដំណឹងពេល Agent ដាច់',
+  'A Telegram message is sent when the agent goes offline and when it is back.':
+    'ផ្ញើសារ Telegram នៅពេល Agent ដាច់ និងនៅពេលវាត្រឡប់មកវិញ។',
+  'Off: no Telegram message when the agent goes offline. The site still shows Offline and the event is logged.':
+    'បិទ៖ មិនផ្ញើសារ Telegram ពេល Agent ដាច់ទេ។ ទីតាំងនៅតែបង្ហាញ ដាច់ ហើយព្រឹត្តិការណ៍នៅតែត្រូវបានកត់ត្រា។',
 };

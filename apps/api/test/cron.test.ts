@@ -60,6 +60,41 @@ describe('scheduled() offline detection', () => {
     expect(results.map((r) => r.event)).toEqual(['SITE_OFFLINE', 'SITE_ONLINE']);
   });
 
+  it('sends no offline/online message when the site turned the alert off', async () => {
+    const f = await setupSite();
+    const tg = mockTelegram();
+    const patch = await call(`/api/admin/sites/${f.siteId}`, {
+      method: 'PATCH',
+      cookie: f.cookie,
+      body: { offline_alert: false },
+    });
+    expect(patch.status).toBe(200);
+    expect(((await patch.json()) as { offline_alert: boolean }).offline_alert).toBe(false);
+    await call('/api/agent/heartbeat', {
+      token: f.token,
+      body: { agent_version: '1', statuses: [] },
+    });
+    const hb = await env.DB.prepare('SELECT last_heartbeat_at AS t FROM sites WHERE id = ?')
+      .bind(f.siteId)
+      .first<{ t: number }>();
+    await runCron((hb?.t ?? 0) + 3 * 60_000 + 1);
+    const site = await env.DB.prepare('SELECT site_status FROM sites WHERE id = ?')
+      .bind(f.siteId)
+      .first<{ site_status: string }>();
+    expect(site?.site_status).toBe('offline');
+    await call('/api/agent/heartbeat', {
+      token: f.token,
+      body: { agent_version: '1', statuses: [] },
+    });
+    expect(tg.texts()).toEqual([]);
+    const { results } = await env.DB.prepare(
+      'SELECT event FROM events WHERE site_id = ? AND device_id IS NULL ORDER BY rowid',
+    )
+      .bind(f.siteId)
+      .all<{ event: string }>();
+    expect(results.map((r) => r.event)).toEqual(['SITE_OFFLINE', 'SITE_ONLINE']);
+  });
+
   it('holds the offline alert while the agent installs an update', async () => {
     const f = await setupSite();
     const tg = mockTelegram();

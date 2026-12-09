@@ -8,17 +8,18 @@ import type { SiteRow } from './types';
  * Marks online sites with a stale heartbeat as offline, except while their agent installs an
  * update (`agent_updating_until`; afterwards the alert goes out if it still has not come back).
  * The conditional UPDATE means each
- * outage is alerted exactly once; the next heartbeat flips the site back online.
+ * outage is alerted exactly once; the next heartbeat flips the site back online. Sites with
+ * `offline_alert = 0` still change status and log the event, but send no Telegram message.
  */
 export async function detectOfflineSites(env: Env, now: number): Promise<string[]> {
   const { results } = await env.DB.prepare(
     `UPDATE sites SET site_status = 'offline'
       WHERE site_status = 'online' AND last_heartbeat_at IS NOT NULL AND last_heartbeat_at < ?1
         AND (agent_updating_until IS NULL OR agent_updating_until <= ?2)
-      RETURNING id, name, telegram_chat_id`,
+      RETURNING id, name, telegram_chat_id, offline_alert`,
   )
     .bind(now - SITE_OFFLINE_AFTER_MS, now)
-    .all<Pick<SiteRow, 'id' | 'name' | 'telegram_chat_id'>>();
+    .all<Pick<SiteRow, 'id' | 'name' | 'telegram_chat_id' | 'offline_alert'>>();
 
   for (const site of results) {
     await insertEvents(
@@ -36,7 +37,8 @@ export async function detectOfflineSites(env: Env, now: number): Promise<string[
       ],
       now,
     );
-    await sendTelegram(env, site.telegram_chat_id, siteOfflineMessage(site.name));
+    if (site.offline_alert === 1)
+      await sendTelegram(env, site.telegram_chat_id, siteOfflineMessage(site.name));
   }
   return results.map((s) => s.id);
 }

@@ -132,6 +132,8 @@ starts from empty tables, and Telegram is stubbed with `mockTelegram()` (spies o
 - **No offline alert during updates** (migration 0011 `sites.agent_updating_until`): agents 0.1.6+ call
   `POST /api/agent/updating` before installing, and a forced `/api/agent/update` offer sets it too (for 0.1.5). The cron
   skips the site-offline alert until then (`AGENT_UPDATE_GRACE_MS`, 10 min); later it alerts as usual.
+- **Offline alert switch** (migration 0013 `sites.offline_alert`, default on): Settings → Agent offline alert. Off = the cron and
+  heartbeat still flip the site offline/online and log `SITE_OFFLINE`/`SITE_ONLINE`, but send no Telegram message.
 - **Agent PC info** (migration 0012 `agents.public_ip/local_ip`): each heartbeat stores `CF-Connecting-IP` as the public IP and,
   from agents 0.1.7, the PC name and LAN IPv4. Shown on the site page (`AgentPcInfo`) and in the Sites list (`AgentPcLine`).
 - Signing: `release` signs with `~/.tauri/oneping-updater.key` (or `TAURI_SIGNING_PRIVATE_KEY`); the public

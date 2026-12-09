@@ -48,7 +48,7 @@ adminRoutes.route('/', scanRoutes);
 
 // ---------- Sites ----------
 
-const toSite = (r: SiteRow): Site => ({ ...r });
+const toSite = (r: SiteRow): Site => ({ ...r, offline_alert: r.offline_alert === 1 });
 const toDevice = (r: DeviceRow): Device => ({ ...r, enabled: r.enabled === 1 });
 
 /** A site of the caller's company; any other site is reported as not found. */
@@ -121,6 +121,7 @@ const SITE_FIELDS = [
   'ping_interval_sec',
   'ping_timeout_ms',
   'fail_threshold',
+  'offline_alert',
   'latitude',
   'longitude',
 ] as const;
@@ -138,7 +139,14 @@ adminRoutes.patch('/sites/:id', async (c) => {
             config_version = config_version + 1
       WHERE id = ? AND company_id = ?`,
   )
-    .bind(...fields.map((f) => body[f] ?? null), id, c.get('user').company_id)
+    .bind(
+      ...fields.map((f) => {
+        const v = body[f];
+        return typeof v === 'boolean' ? Number(v) : (v ?? null);
+      }),
+      id,
+      c.get('user').company_id,
+    )
     .run();
   if (res.meta.changes === 0) notFound('Site');
   return c.json(toSite(await getSite(c.env.DB, c.get('user').company_id, id)));
