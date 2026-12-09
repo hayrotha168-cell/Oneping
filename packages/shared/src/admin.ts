@@ -263,3 +263,9 @@ export type DeleteDevicesRequest = z.infer<typeof deleteDevicesRequestSchema>;
 export interface DeleteDevicesResponse {
   deleted: number;
 }
+
+// POST /api/admin/sites/:id/agent/disconnect
+export interface AgentDisconnectResponse {
+  /** Agents disconnected (0 when the site had none). */
+  disconnected: number;
+}

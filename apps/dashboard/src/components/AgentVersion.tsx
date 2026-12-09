@@ -1,9 +1,9 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { compareVersions } from '@netwatch/shared';
-import { api } from '../lib/api';
-import { cx } from './ui';
+import { api, errorMessage } from '../lib/api';
+import { Button, ConfirmModal, cx } from './ui';
 
 export const AGENT_VERSIONS_KEY = ['agent-versions'];
 
@@ -74,6 +74,61 @@ export function AgentPcInfo({ siteId }: { siteId: string }) {
         missing={oldAgent ? `needs agent v${LOCAL_IP_MIN_AGENT_VERSION}` : undefined}
       />
       <PcFact label="Public IP" value={site.public_ip} />
+      <DisconnectAgent siteId={siteId} hostname={site.hostname} />
+    </div>
+  );
+}
+
+/** Agents before this version cannot reset themselves: they show "Rejected" until reinstalled. */
+const SELF_RESET_MIN_AGENT_VERSION = '0.1.8';
+
+/** Disconnects the site's agent (its PC stops monitoring; connect again with the install key). */
+function DisconnectAgent({ siteId, hostname }: { siteId: string; hostname: string | null }) {
+  const qc = useQueryClient();
+  const q = useAgentVersions();
+  const version = q.data?.sites.find((s) => s.id === siteId)?.agent_version ?? null;
+  const [open, setOpen] = useState(false);
+  const disconnect = useMutation({
+    mutationFn: () => api.disconnectAgent(siteId),
+    onSuccess: () => {
+      setOpen(false);
+      for (const key of [AGENT_VERSIONS_KEY, ['site', siteId], ['devices', siteId], ['overview']]) {
+        void qc.invalidateQueries({ queryKey: key });
+      }
+    },
+  });
+  const selfResets = !!version && compareVersions(version, SELF_RESET_MIN_AGENT_VERSION) >= 0;
+  return (
+    <div className="ml-auto self-center">
+      <Button
+        variant="secondary"
+        className="border-red-600/40 text-red-600 hover:border-red-600 hover:bg-red-50"
+        onClick={() => setOpen(true)}
+      >
+        Disconnect
+      </Button>
+      <ConfirmModal
+        open={open}
+        title="Disconnect agent"
+        message={
+          <>
+            Disconnect <strong>{hostname ?? 'this PC'}</strong> from this site? It stops monitoring
+            right away and the site shows Awaiting agent (no offline alert).{' '}
+            {selfResets
+              ? 'Within 5 minutes the agent clears its data and shows the connect form.'
+              : `Its agent (v${version ?? '?'}) cannot reset itself: it shows Rejected until OnePing is reinstalled on that PC.`}{' '}
+            To connect a PC again, use the install key on the Install tab.
+          </>
+        }
+        confirmLabel="Disconnect"
+        busy={disconnect.isPending}
+        error={disconnect.isError ? errorMessage(disconnect.error) : null}
+        onConfirm={() => disconnect.mutate()}
+        onClose={() => {
+          setOpen(false);
+          disconnect.reset();
+        }}
+      />
     </div>
   );
 }

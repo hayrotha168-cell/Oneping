@@ -8,7 +8,7 @@ import type {
   HeartbeatResponse,
 } from '@netwatch/shared';
 import { releases } from '../src/lib/releases';
-import { call, json, login, setupSite } from './helpers';
+import { call, json, login, mockTelegram, setupSite } from './helpers';
 
 const MANIFEST: AgentManifest = {
   version: '0.2.0',
@@ -154,6 +154,51 @@ describe('agent version manager', () => {
       local_ip: '192.168.1.20',
       public_ip: '203.0.113.7',
     });
+  });
+
+  it('disconnects the agent: token rejected, site awaiting agent, no offline alert', async () => {
+    const f = await setupSite();
+    const tg = mockTelegram();
+    await call('/api/agent/heartbeat', {
+      token: f.token,
+      body: { agent_version: '0.1.8', statuses: [] },
+    });
+    const res = await call(`/api/admin/sites/${f.siteId}/agent/disconnect`, {
+      method: 'POST',
+      cookie: f.cookie,
+    });
+    expect(await json(res)).toEqual({ disconnected: 1 });
+
+    const hb = await call('/api/agent/heartbeat', {
+      token: f.token,
+      body: { agent_version: '0.1.8', statuses: [] },
+    });
+    expect(hb.status).toBe(401);
+    const site = await env.DB.prepare(
+      'SELECT site_status, last_heartbeat_at FROM sites WHERE id = ?',
+    )
+      .bind(f.siteId)
+      .first<{ site_status: string; last_heartbeat_at: number | null }>();
+    expect(site).toEqual({ site_status: 'unknown', last_heartbeat_at: null });
+    const list = await json<AgentVersionsResponse>(
+      await call('/api/admin/agent-versions', { cookie: f.cookie }),
+    );
+    expect(list.sites[0]?.agent_version).toBeNull();
+
+    // A new registration with the install key works again.
+    const reg = await call('/api/agent/register', {
+      body: { install_key: f.installKey, hostname: 'NEW-PC', version: '0.1.8' },
+    });
+    expect(reg.status).toBe(201);
+    expect(tg.texts()).toEqual([]);
+
+    // Another company's site: 404.
+    const stranger = await login('stranger@example.com', 'Stranger');
+    const other = await call(`/api/admin/sites/${f.siteId}/agent/disconnect`, {
+      method: 'POST',
+      cookie: stranger,
+    });
+    expect(other.status).toBe(404);
   });
 
   it('cancels an approval', async () => {

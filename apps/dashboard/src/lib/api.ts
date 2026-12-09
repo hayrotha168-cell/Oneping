@@ -142,6 +142,8 @@ export const api = {
     request<{ logo_updated_at: number }>('PUT', `${sitePath(id)}/logo`, logo),
   deleteLogo: (id: string) => request<void>('DELETE', `${sitePath(id)}/logo`),
   rotateKey: (id: string) => request<Site>('POST', `${sitePath(id)}/rotate-key`),
+  disconnectAgent: (id: string) =>
+    request<{ disconnected: number }>('POST', `${sitePath(id)}/agent/disconnect`),
   telegramTest: (id: string) => request<{ ok: true }>('POST', `${sitePath(id)}/telegram-test`),
   telegramInfo: (id: string) => request<TelegramLinkInfo>('GET', `${sitePath(id)}/telegram`),
   telegramDisconnect: (id: string, kind: TelegramGroupKind) =>

@@ -9,6 +9,7 @@ import {
   deleteDevicesRequestSchema,
 } from '@netwatch/shared';
 import type {
+  AgentDisconnectResponse,
   DeleteDevicesResponse,
   Device,
   EventRow,
@@ -152,6 +153,29 @@ adminRoutes.delete('/sites/:id', async (c) => {
     db.prepare('DELETE FROM sites WHERE id = ?').bind(site.id),
   ]);
   return c.body(null, 204);
+});
+
+/**
+ * Disconnects the site's agent: its token stops working (agents 0.1.8+ then clear their data and
+ * show the connect form). The site goes back to "awaiting agent", so no offline alert is sent.
+ */
+adminRoutes.post('/sites/:id/agent/disconnect', async (c) => {
+  const db = c.env.DB;
+  const site = await getSite(db, c.get('user').company_id, c.req.param('id'));
+  const [res] = await db.batch([
+    db.prepare('UPDATE agents SET revoked = 1 WHERE site_id = ? AND revoked = 0').bind(site.id),
+    db
+      .prepare(
+        `UPDATE sites SET site_status = 'unknown', last_heartbeat_at = NULL,
+           agent_update_to = NULL, agent_update_force = 0, agent_updating_until = NULL
+          WHERE id = ?`,
+      )
+      .bind(site.id),
+    db
+      .prepare("UPDATE devices SET status = 'unknown', latency_ms = NULL WHERE site_id = ?")
+      .bind(site.id),
+  ]);
+  return c.json<AgentDisconnectResponse>({ disconnected: res?.meta.changes ?? 0 });
 });
 
 adminRoutes.post('/sites/:id/rotate-key', async (c) => {
