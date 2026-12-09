@@ -73,7 +73,7 @@ Nobody can sign in to production until at least one of these is configured.
 **Telegram**
 
 1. In @BotFather send `/setdomain`, pick the alert bot and enter `oneping.1dev.biz`.
-2. Put the bot's username (without @) in `[vars] TELEGRAM_BOT_USERNAME` and make sure
+2. Store the bot token (the username is looked up from it automatically):
    `TELEGRAM_BOT_TOKEN` is set (the same token sends alerts and checks logins).
 
 Then deploy: `pnpm --filter @netwatch/api run deploy`.

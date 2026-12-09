@@ -7,6 +7,7 @@ import type { AuthProviders, InviteInfo } from '@netwatch/shared';
 import { endSession, startSession } from '../lib/auth';
 import { INVITE_COOKIE, SignInError, completeSignIn, findValidInvite } from '../lib/identity';
 import { readJson } from '../lib/http';
+import { botUsername } from '../lib/telegram';
 import {
   exchangeGoogleCode,
   googleAuthUrl,
@@ -30,7 +31,6 @@ const cookieOpts = {
 
 const appUrl = (env: Env) => env.APP_URL.replace(/\/$/, '');
 const googleEnabled = (env: Env) => Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
-const telegramEnabled = (env: Env) => Boolean(env.TELEGRAM_BOT_USERNAME && env.TELEGRAM_BOT_TOKEN);
 const googleRedirectUri = (env: Env) => `${appUrl(env)}/api/auth/google/callback`;
 
 /** Signs in (or links) and sends the browser back to the dashboard; errors go to /login. */
@@ -51,10 +51,10 @@ async function finish(c: Context<AppEnv>, load: () => Promise<ExternalProfile>) 
   }
 }
 
-authRoutes.get('/providers', (c) =>
+authRoutes.get('/providers', async (c) =>
   c.json<AuthProviders>({
     google: googleEnabled(c.env),
-    telegram: telegramEnabled(c.env) ? c.env.TELEGRAM_BOT_USERNAME : null,
+    telegram: c.env.TELEGRAM_BOT_TOKEN ? await botUsername(c.env) : null,
     dev: c.env.DEV_LOGIN === '1',
   }),
 );
@@ -105,7 +105,7 @@ const TELEGRAM_FIELDS = ['id', 'first_name', 'last_name', 'username', 'photo_url
 
 authRoutes.get('/telegram/callback', (c) =>
   finish(c, async () => {
-    if (!telegramEnabled(c.env)) throw new SignInError('Telegram sign-in is off');
+    if (!c.env.TELEGRAM_BOT_TOKEN) throw new SignInError('Telegram sign-in is off');
     const q = c.req.query();
     const params: Record<string, string> = {};
     for (const k of [...TELEGRAM_FIELDS, 'hash']) {

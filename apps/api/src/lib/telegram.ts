@@ -8,6 +8,36 @@ export interface TelegramResult {
   error?: string;
 }
 
+let botCache: { token: string; username: string } | undefined;
+
+/**
+ * The bot's @username for the Login Widget: TELEGRAM_BOT_USERNAME if set, otherwise looked up
+ * once from the token with getMe and cached per isolate. null when there is no usable token.
+ */
+export async function botUsername(
+  env: Pick<Env, 'TELEGRAM_BOT_TOKEN' | 'TELEGRAM_BOT_USERNAME'>,
+): Promise<string | null> {
+  const configured = env.TELEGRAM_BOT_USERNAME?.trim().replace(/^@/, '');
+  if (configured) return configured;
+  const token = env.TELEGRAM_BOT_TOKEN;
+  if (!token) return null;
+  if (botCache?.token === token) return botCache.username;
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${token}/getMe`);
+    const body: { ok?: boolean; result?: { username?: string } } = await res.json();
+    const username = body.ok ? body.result?.username : undefined;
+    if (!username) {
+      console.warn(`telegram getMe failed: HTTP ${res.status}`);
+      return null;
+    }
+    botCache = { token, username };
+    return username;
+  } catch {
+    console.warn('telegram getMe failed: network error');
+    return null;
+  }
+}
+
 /** Sends a plain-text message. Never logs or returns the bot token. */
 export async function sendTelegram(
   env: Pick<Env, 'TELEGRAM_BOT_TOKEN'>,

@@ -19,7 +19,7 @@ run_worker_first = ["/api/*"]
 APP_URL = "https://oneping.1dev.biz"   # dashboard origin: OAuth redirect URI and invite links
 GOOGLE_CLIENT_ID = "273507897885-ism9jukhoq395grgfte5gqrtqpboj7cc.apps.googleusercontent.com"
 # ^ Google Cloud OAuth client (Web application)
-TELEGRAM_BOT_USERNAME = ""             # bot for the Telegram Login Widget, without @
+TELEGRAM_BOT_USERNAME = ""             # optional: found from TELEGRAM_BOT_TOKEN (getMe) when empty
 
 [triggers]
 crons = ["* * * * *"]
