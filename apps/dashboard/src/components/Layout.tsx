@@ -5,6 +5,7 @@ import { DISPLAY_TIME_ZONE } from '@netwatch/shared';
 import { api } from '../lib/api';
 import { ME_KEY, useMe } from '../lib/auth';
 import { AgentDownloadButton } from './AgentDownload';
+import { InstallAppBanner } from './InstallApp';
 import { Button, cx } from './ui';
 
 const navCls = ({ isActive }: { isActive: boolean }) =>
@@ -15,6 +16,64 @@ const navCls = ({ isActive }: { isActive: boolean }) =>
       ? 'text-black after:scale-x-100'
       : 'text-neutral-500 after:scale-x-0 hover:text-neutral-800',
   );
+
+const NAV = [
+  { to: '/', label: 'Overview', end: true, icon: 'M3 12l9-8 9 8M5 10v10h5v-6h4v6h5V10' },
+  {
+    to: '/sites',
+    label: 'Sites',
+    end: false,
+    icon: 'M4 21V7l8-4 8 4v14M9 21v-5h6v5M8 10h2m4 0h2M8 14h2m4 0h2',
+  },
+  { to: '/events', label: 'Events', end: false, icon: 'M3 12h4l3-8 4 16 3-8h4' },
+  { to: '/versions', label: 'Versions', end: false, icon: 'M12 3v12m0 0-4-4m4 4 4-4M4 17v3h16v-3' },
+  {
+    to: '/company',
+    label: 'Company',
+    end: false,
+    icon: 'M16 19v-1a4 4 0 0 0-8 0v1M12 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6M20 19v-1a3 3 0 0 0-2.5-3M17 5.5a3 3 0 0 1 0 5.5M4 19v-1a3 3 0 0 1 2.5-3M7 5.5a3 3 0 0 0 0 5.5',
+  },
+] as const;
+
+/** Phone navigation: a tab bar fixed to the bottom of the screen (hidden from md up). */
+function BottomNav() {
+  return (
+    <nav
+      aria-label="Main"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-black/10 bg-white/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden"
+    >
+      <div className="grid grid-cols-5">
+        {NAV.map((n) => (
+          <NavLink
+            key={n.to}
+            to={n.to}
+            end={n.end}
+            className={({ isActive }) =>
+              cx(
+                'flex flex-col items-center gap-1 py-2 font-mono text-[10px] tracking-wider uppercase transition-colors',
+                isActive ? 'text-black' : 'text-neutral-400',
+              )
+            }
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+              className="h-5 w-5"
+            >
+              <path d={n.icon} />
+            </svg>
+            {n.label}
+          </NavLink>
+        ))}
+      </div>
+    </nav>
+  );
+}
 
 export function Logo({ className }: { className?: string }) {
   return (
@@ -68,28 +127,18 @@ export function Layout() {
     <div className="min-h-screen text-neutral-800">
       <div className="bg-grid" />
       <header className="sticky top-0 z-40 border-b border-black/10 bg-white/70 backdrop-blur-xl">
-        <div className="mx-auto flex h-14 max-w-6xl items-center gap-8 px-4">
+        <div className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4 md:gap-8">
           <NavLink to="/" aria-label="OnePing home">
             <Logo />
           </NavLink>
-          <nav className="flex gap-1">
-            <NavLink to="/" end className={navCls}>
-              Overview
-            </NavLink>
-            <NavLink to="/sites" className={navCls}>
-              Sites
-            </NavLink>
-            <NavLink to="/events" className={navCls}>
-              Events
-            </NavLink>
-            <NavLink to="/versions" className={navCls}>
-              Versions
-            </NavLink>
-            <NavLink to="/company" className={navCls}>
-              Company
-            </NavLink>
+          <nav className="hidden gap-1 md:flex">
+            {NAV.map((n) => (
+              <NavLink key={n.to} to={n.to} end={n.end} className={navCls}>
+                {n.label}
+              </NavLink>
+            ))}
           </nav>
-          <div className="ml-auto flex items-center gap-4">
+          <div className="ml-auto flex items-center gap-2 md:gap-4">
             <Clock />
             <AgentDownloadButton compact />
             {me.data && (
@@ -106,7 +155,7 @@ export function Layout() {
                 </span>
               </NavLink>
             )}
-            <Button variant="ghost" onClick={logout}>
+            <Button variant="ghost" onClick={logout} className="px-2 md:px-3.5">
               Log out
             </Button>
           </div>
@@ -117,9 +166,14 @@ export function Layout() {
         </div>
       </header>
       {/* key re-runs the entrance animation on every page change */}
-      <main key={location.pathname} className="animate-rise mx-auto max-w-6xl px-4 py-8">
+      <main
+        key={location.pathname}
+        className="animate-rise mx-auto max-w-6xl px-4 pt-6 pb-[calc(5rem+env(safe-area-inset-bottom))] md:py-8"
+      >
+        <InstallAppBanner />
         <Outlet />
       </main>
+      <BottomNav />
     </div>
   );
 }

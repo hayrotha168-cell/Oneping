@@ -75,7 +75,7 @@ export function SettingsTab({ site }: { site: Site }) {
   const timeoutTooLong = values.ping_timeout_ms >= values.ping_interval_sec * 1000;
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px]">
       <div className="space-y-6">
         <Card className="p-5">
           <form className="space-y-4" onSubmit={submit} noValidate>

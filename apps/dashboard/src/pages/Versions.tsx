@@ -90,7 +90,7 @@ export function VersionsPage() {
         )}
       </PageHeader>
 
-      <div className="grid gap-6 lg:grid-cols-[300px_1fr]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[300px_1fr]">
         <Card glow className="h-fit p-5">
           <Label>Latest release</Label>
           {latest ? (

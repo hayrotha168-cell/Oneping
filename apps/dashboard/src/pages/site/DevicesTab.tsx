@@ -81,7 +81,7 @@ export function DevicesTab({ site }: { site: Site }) {
 
   return (
     <>
-      <div className="mb-3 flex items-center justify-between">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         {selected.length > 0 ? (
           <div className="flex items-center gap-2 text-sm">
             <span className="font-medium text-black">{selected.length} selected</span>
@@ -109,7 +109,62 @@ export function DevicesTab({ site }: { site: Site }) {
         </div>
       </div>
       {devices.isError && <Alert>{errorMessage(devices.error)}</Alert>}
-      <Card className="overflow-x-auto">
+      <div className="space-y-2 md:hidden">
+        {list.map((d) => (
+          <Card
+            key={d.id}
+            className={cx(
+              'flex items-start gap-3 p-3',
+              !d.enabled && 'opacity-50',
+              checked.has(d.id) && 'ring-1 ring-black/40',
+            )}
+          >
+            <input
+              type="checkbox"
+              aria-label={`Select ${d.name}`}
+              checked={checked.has(d.id)}
+              onChange={() => toggle(d.id)}
+              className="mt-1 h-5 w-5 shrink-0 cursor-pointer accent-black"
+            />
+            <button
+              type="button"
+              className="min-w-0 flex-1 text-left"
+              onClick={() => setViewing(d)}
+            >
+              <div className="flex items-center gap-2">
+                <StatusDot status={d.enabled ? d.status : 'unknown'} />
+                <span className="truncate font-medium text-black">{d.name}</span>
+              </div>
+              <div className="mt-1 font-mono text-xs text-neutral-700">{d.ip}</div>
+              <div className="mt-1 flex flex-wrap gap-x-3 text-xs text-neutral-500">
+                <span>{d.type}</span>
+                <span className="font-mono">
+                  {d.latency_ms != null ? `${d.latency_ms} ms` : '—'}
+                </span>
+                <span>seen {timeAgo(d.last_seen_at)}</span>
+              </div>
+            </button>
+            <div className="flex shrink-0 flex-col items-end">
+              <Button variant="ghost" className="px-2 py-1" onClick={() => setEditing(d)}>
+                Edit
+              </Button>
+              <Button
+                variant="ghost"
+                className="px-2 py-1 text-red-600"
+                onClick={() => setDeleting(d)}
+              >
+                Delete
+              </Button>
+            </div>
+          </Card>
+        ))}
+        {devices.isSuccess && list.length === 0 && (
+          <Card className="px-4 py-8 text-center text-sm text-neutral-500">
+            No devices yet. Add the routers, switches, NVRs and cameras to monitor.
+          </Card>
+        )}
+      </div>
+      <Card className="hidden overflow-x-auto md:block">
         <table className="min-w-full divide-y divide-black/10">
           <thead className="bg-black/[0.02]">
             <tr>

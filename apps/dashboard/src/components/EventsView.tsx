@@ -190,7 +190,39 @@ export function EventsView({ fixedSiteId }: { fixedSiteId?: string }) {
 
       {events.isError && <Alert>{errorMessage(events.error)}</Alert>}
 
-      <Card className="overflow-x-auto">
+      <Card className="divide-y divide-black/5 md:hidden">
+        {events.data?.items.map((e) => (
+          <div key={e.id} className="flex items-start justify-between gap-3 px-3 py-2.5">
+            <div className="min-w-0">
+              <div className="truncate text-sm text-black">
+                {e.device_id === null ? 'Site' : (e.device_name ?? 'deleted device')}
+                {e.device_ip && (
+                  <span className="ml-2 font-mono text-xs text-neutral-500">{e.device_ip}</span>
+                )}
+              </div>
+              <div className="mt-0.5 font-mono text-[11px] text-neutral-500 tabular-nums">
+                {formatLocalTime(e.occurred_at)}
+                {!fixedSiteId && e.site_name && ` · ${e.site_name}`}
+              </div>
+            </div>
+            <div className="shrink-0 text-right">
+              <EventBadge event={e.event} />
+              {e.downtime_sec != null && (
+                <div className="mt-1 text-xs text-neutral-500 tabular-nums">
+                  {formatDuration(e.downtime_sec)}
+                </div>
+              )}
+            </div>
+          </div>
+        ))}
+        {events.isSuccess && total === 0 && (
+          <div className="px-3 py-8 text-center text-sm text-neutral-500">
+            No events{hasFilters ? ' match these filters' : ' yet'}.
+          </div>
+        )}
+        {events.isPending && <LoadingBar />}
+      </Card>
+      <Card className="hidden overflow-x-auto md:block">
         <table className="min-w-full divide-y divide-black/10">
           <thead className="bg-black/[0.02]">
             <tr>
@@ -224,7 +256,7 @@ export function EventsView({ fixedSiteId }: { fixedSiteId?: string }) {
         </table>
       </Card>
 
-      <div className="flex items-center justify-between text-sm text-neutral-600">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-neutral-600">
         <span>
           {first}–{last} of {total}
         </span>

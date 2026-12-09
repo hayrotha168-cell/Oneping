@@ -197,6 +197,17 @@ starts from empty tables, and Telegram is stubbed with `mockTelegram()` (spies o
   Agent: `public/logo-mark.png`; app/tray icons from `pnpm --filter @netwatch/agent tauri icon ../../assets/brand/app-icon.png`
   (delete the android/ios folders it adds).
 
+### Mobile and PWA
+
+- Below `md` (768 px) the header keeps logo, AGENT and Log out; page links move to a bottom tab bar (`BottomNav` in
+  `Layout.tsx`). Sites, Devices and Events render cards on phones (`md:hidden`) and tables from `md` up. Page grids use
+  `grid-cols-1` so wide tables scroll inside their card instead of widening the page.
+- PWA: `public/manifest.webmanifest`, icons `icon-192/512` + `icon-maskable-512` (from `assets/brand/oneping-mark.png`),
+  `public/sw.js` (registered in production builds only, `components/InstallApp.tsx`): pages network-first with the
+  cached shell offline, `/assets/*` cache-first; `/api`, `/downloads` and `/version.json` are never cached. Bump
+  `CACHE` in sw.js when its rules change. `InstallAppBanner` offers Install (Android) or the Add to Home Screen hint (iPhone).
+  The Claude browser pane cannot register service workers; test in Chrome.
+
 ### UI theme
 
 White background, black text, "terminal" style (`src/index.css`): dot-grid background, mono uppercase labels

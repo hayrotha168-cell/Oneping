@@ -55,7 +55,7 @@ export function InstallTab({ site }: { site: Site }) {
   });
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px]">
       <Card className="space-y-5 p-5">
         <CopyField label="Install key" value={site.install_key} />
         <CopyField label="API URL" value={AGENT_API_URL} />

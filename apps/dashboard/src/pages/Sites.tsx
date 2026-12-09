@@ -97,7 +97,17 @@ export function SitesPage() {
             </div>
           </div>
 
-          <Card className="overflow-x-auto">
+          <div className="space-y-2 md:hidden">
+            {sites.length === 0 && (
+              <Card className="px-4 py-8 text-center text-sm text-neutral-500">
+                {all.length === 0 ? 'No sites yet.' : 'No sites match these filters.'}
+              </Card>
+            )}
+            {sites.map((s, i) => (
+              <SiteCard key={s.id} site={s} i={i} onOpen={() => navigate(`/sites/${s.id}`)} />
+            ))}
+          </div>
+          <Card className="hidden overflow-x-auto md:block">
             <table className="w-full">
               <thead className="border-b border-black/10">
                 <tr>
@@ -144,6 +154,52 @@ export function SitesPage() {
 
       <CreateSiteModal open={creating} onClose={() => setCreating(false)} />
     </>
+  );
+}
+
+/** Phone layout of a site row. */
+function SiteCard({ site: s, i, onOpen }: { site: OverviewSite; i: number; onOpen: () => void }) {
+  return (
+    <div className="stagger cursor-pointer" style={staggerStyle(i)} onClick={onOpen}>
+      <Card className="p-4 transition-colors active:bg-black/[0.03]">
+        <div className="flex items-center gap-3">
+          <SiteLogo siteId={s.id} version={s.logo_updated_at} name={s.name} size={40} />
+          <div className="min-w-0 flex-1">
+            <Link
+              to={`/sites/${s.id}`}
+              className="block truncate font-medium text-black"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {s.name}
+            </Link>
+            <div className="mt-1">
+              <SiteStatusBadge status={s.site_status} />
+            </div>
+          </div>
+          <span className="font-mono text-xs text-neutral-400">→</span>
+        </div>
+        <div className="mt-3 grid grid-cols-3 gap-2 border-t border-black/5 pt-3 text-center font-mono">
+          <div>
+            <div className="text-lg text-emerald-700">{s.devices_up}</div>
+            <div className="text-[10px] tracking-wider text-neutral-500 uppercase">Up</div>
+          </div>
+          <div>
+            <div className={cx('text-lg', s.devices_down ? 'text-red-600' : 'text-black')}>
+              {s.devices_down}
+            </div>
+            <div className="text-[10px] tracking-wider text-neutral-500 uppercase">Down</div>
+          </div>
+          <div>
+            <div className="text-lg text-neutral-500">{s.devices_unknown}</div>
+            <div className="text-[10px] tracking-wider text-neutral-500 uppercase">Unknown</div>
+          </div>
+        </div>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-neutral-500">
+          <span className="font-mono">Heartbeat {timeAgo(s.last_heartbeat_at)}</span>
+          <AgentVersionTag siteId={s.id} compact />
+        </div>
+      </Card>
+    </div>
   );
 }
 

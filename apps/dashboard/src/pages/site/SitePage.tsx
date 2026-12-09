@@ -69,7 +69,10 @@ export function SitePage() {
       </PageHeader>
       <AgentPcInfo siteId={s.id} />
 
-      <div role="tablist" className="mb-6 flex gap-1 border-b border-black/10">
+      <div
+        role="tablist"
+        className="mb-6 flex gap-1 overflow-x-auto border-b border-black/10 whitespace-nowrap"
+      >
         {TABS.map(([key, label]) => (
           <button
             key={key}
