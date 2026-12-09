@@ -5,6 +5,7 @@ import type { OverviewSite, SiteLocation } from '@netwatch/shared';
 import { api, errorMessage } from '../lib/api';
 import { LocationPicker, SitesMap } from '../components/SiteMap';
 import { LogoPicker, SiteLogo } from '../components/SiteLogo';
+import { DEFAULT_DEVICES_KEY } from '../components/DeviceSettings';
 import { formatLocalTime, timeAgo } from '../lib/format';
 import { PageHeader } from '../components/Layout';
 import {
@@ -218,11 +219,21 @@ export function CreateSiteModal({ open, onClose }: { open: boolean; onClose: () 
   const [name, setName] = useState('');
   const [location, setLocation] = useState<SiteLocation>(NO_LOCATION);
   const [logo, setLogo] = useState<{ blob: Blob; url: string } | null>(null);
+  const [withDefaults, setWithDefaults] = useState(true);
+  const defaults = useQuery({
+    queryKey: DEFAULT_DEVICES_KEY,
+    queryFn: api.defaultDevices,
+    enabled: open,
+  });
   const qc = useQueryClient();
   const navigate = useNavigate();
   const create = useMutation({
     mutationFn: async () => {
-      const site = await api.createSite({ name, ...location });
+      const site = await api.createSite({
+        name,
+        ...location,
+        add_default_devices: withDefaults,
+      });
       // The site exists even if the logo upload fails; it can be added in Settings.
       if (logo) await api.uploadLogo(site.id, logo.blob).catch(() => undefined);
       return site;
@@ -283,6 +294,26 @@ export function CreateSiteModal({ open, onClose }: { open: boolean; onClose: () 
             onRemove={() => setLogo(null)}
           />
         </div>
+        {(defaults.data?.length ?? 0) > 0 && (
+          <label className="mt-4 flex items-start gap-2 text-sm text-neutral-700">
+            <input
+              type="checkbox"
+              checked={withDefaults}
+              onChange={(e) => setWithDefaults(e.target.checked)}
+              className="mt-0.5 h-4 w-4 rounded border-black/10"
+            />
+            <span>
+              Add the default devices ({defaults.data?.map((d) => d.name).join(', ')}).{' '}
+              <Link
+                to="/company"
+                className="text-black underline decoration-black/30"
+                onClick={onClose}
+              >
+                Edit list
+              </Link>
+            </span>
+          </label>
+        )}
         <div className="mt-4 space-y-1.5">
           <Label>Location</Label>
           <LocationPicker value={location} onChange={setLocation} />

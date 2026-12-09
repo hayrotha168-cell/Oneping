@@ -49,6 +49,8 @@ export const createSiteRequestSchema = siteSettingsSchema
   .partial()
   .extend({ name: z.string().trim().min(1).max(120) })
   .extend(siteLocationSchema.partial().shape)
+  /** Copy the company's default devices into the new site (default true). */
+  .extend({ add_default_devices: z.boolean().optional() })
   .refine(locationPaired, LOCATION_PAIR_MESSAGE);
 export type CreateSiteRequest = z.infer<typeof createSiteRequestSchema>;
 
@@ -198,3 +200,35 @@ export const LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const;
 export type LogoType = (typeof LOGO_TYPES)[number];
 /** The dashboard resizes logos to 256 px before uploading, so this is generous. */
 export const LOGO_MAX_BYTES = 200 * 1024;
+
+// Device types: GET/POST /api/admin/device-types, PATCH/DELETE /api/admin/device-types/:name (owner)
+export const deviceTypeRequestSchema = z.object({ name: deviceTypeSchema });
+export type DeviceTypeRequest = z.infer<typeof deviceTypeRequestSchema>;
+export interface DeviceTypeInfo {
+  name: string;
+  /** Devices (all sites) plus default devices using it; a type in use cannot be removed. */
+  device_count: number;
+}
+
+// Default devices for new sites: GET / PUT /api/admin/default-devices (PUT owner, replaces the list)
+export const MAX_DEFAULT_DEVICES = 50;
+export const defaultDeviceSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  ip: deviceAddressSchema,
+  type: deviceTypeSchema,
+});
+export const defaultDevicesRequestSchema = z.object({
+  devices: z
+    .array(defaultDeviceSchema)
+    .max(MAX_DEFAULT_DEVICES)
+    .refine((list) => new Set(list.map((d) => d.ip)).size === list.length, {
+      message: 'Each address can only be listed once',
+    }),
+});
+export type DefaultDevicesRequest = z.infer<typeof defaultDevicesRequestSchema>;
+export interface DefaultDevice {
+  id: string;
+  name: string;
+  ip: string;
+  type: string;
+}

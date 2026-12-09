@@ -152,6 +152,16 @@ starts from empty tables, and Telegram is stubbed with `mockTelegram()` (spies o
 - Routes (`routes/dailyReport.ts`): `GET /api/admin/sites/:id/daily-report` (PDF, last 24 h) and
   `POST .../daily-report/send` (to the report chat now). Settings → Daily report card in the dashboard.
 
+### Device types and default devices
+
+- `device_types` (per company, `name COLLATE NOCASE`) and `default_devices` (migration 0007). `devices.type` stores the
+  type **name**; a rename (`PATCH /api/admin/device-types/:name`) updates devices and default devices and bumps the
+  affected sites' `config_version`. A type in use cannot be removed. Device create/update store the company's spelling.
+- New companies get `DEFAULT_DEVICE_TYPES` / `DEFAULT_SITE_DEVICES` (`lib/companySeed.ts`); `POST /sites` copies the
+  company's default devices unless `add_default_devices: false` (tests' `setupSite` passes false).
+- Address `gateway` = the agent PC's default gateway (`pinger.rs`, netdev), read on every ping.
+- Dashboard: Company page → Device types and Default devices cards (`components/DeviceSettings.tsx`, owners edit).
+
 ### UI theme
 
 White background, black text, "terminal" style (`src/index.css`): dot-grid background, mono uppercase labels

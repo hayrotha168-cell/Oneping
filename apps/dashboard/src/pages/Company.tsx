@@ -5,6 +5,7 @@ import { api, errorMessage } from '../lib/api';
 import { ME_KEY, useMe } from '../lib/auth';
 import { formatLocalTime, timeAgo } from '../lib/format';
 import { PageHeader } from '../components/Layout';
+import { DefaultDevicesCard, DeviceTypesCard } from '../components/DeviceSettings';
 import { GoogleButton, TelegramLogin, useProviders } from '../components/SignIn';
 import {
   Alert,
@@ -42,7 +43,11 @@ export function CompanyPage() {
         <div className="space-y-6">
           {isOwner && <CompanyName name={me.data.company.name} />}
           <SignInMethods me={me.data} />
+          <DeviceTypesCard isOwner={isOwner} />
         </div>
+      </div>
+      <div className="mt-6">
+        <DefaultDevicesCard isOwner={isOwner} />
       </div>
     </>
   );

@@ -87,14 +87,14 @@ describe('devices', () => {
 
     const dup = await call(base, {
       cookie: f.cookie,
-      body: { name: 'Dup', ip: '10.0.0.1', type: 'ap' },
+      body: { name: 'Dup', ip: '10.0.0.1', type: 'Access point' },
     });
     expect(dup.status).toBe(409);
     expect(await version(f.siteId)).toBe(3);
 
     const badIp = await call(base, {
       cookie: f.cookie,
-      body: { name: 'X', ip: '999.1.1.1', type: 'ap' },
+      body: { name: 'X', ip: '999.1.1.1', type: 'Access point' },
     });
     expect(badIp.status).toBe(400);
 

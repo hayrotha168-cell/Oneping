@@ -112,12 +112,28 @@ impl Transition {
 /// Extra time allowed for a DNS lookup on top of the ping timeout.
 const DNS_ALLOWANCE: Duration = Duration::from_secs(5);
 
-/// The address to ping: a literal IP as-is, a host name looked up through Windows DNS
-/// (which caches), preferring IPv4. `None` when the name does not resolve.
+/// Device address meaning "this PC's default gateway" (the dashboard's default Gateway device).
+const GATEWAY_ADDRESS: &str = "gateway";
+
+/// The PC's current default gateway, preferring IPv4. Read on every ping, so a new router or
+/// DHCP lease is followed without changing the device.
+fn default_gateway() -> Option<IpAddr> {
+    let gw = netdev::get_default_gateway().ok()?;
+    gw.ipv4
+        .first()
+        .map(|a| IpAddr::V4(*a))
+        .or_else(|| gw.ipv6.first().map(|a| IpAddr::V6(*a)))
+}
+
+/// The address to ping: a literal IP as-is, `gateway` as the PC's default gateway, a host name
+/// looked up through Windows DNS (which caches), preferring IPv4. `None` when it does not resolve.
 fn resolve(host: &str) -> Option<IpAddr> {
     let host = host.trim().trim_end_matches('.');
     if let Ok(ip) = host.parse::<IpAddr>() {
         return Some(ip);
+    }
+    if host.eq_ignore_ascii_case(GATEWAY_ADDRESS) {
+        return default_gateway();
     }
     let addrs: Vec<IpAddr> = (host, 0).to_socket_addrs().ok()?.map(|a| a.ip()).collect();
     addrs
@@ -292,6 +308,14 @@ mod tests {
         assert!(resolve("localhost").is_some_and(|a| a.is_loopback()));
         assert!(resolve("localhost.").is_some());
         assert_eq!(resolve("no-such-host.invalid"), None);
+    }
+
+    #[test]
+    fn gateway_is_the_default_gateway() {
+        // Machines without a network have no gateway; then it must not fall back to DNS.
+        assert_eq!(resolve("gateway"), default_gateway());
+        assert_eq!(resolve("GATEWAY"), default_gateway());
+        println!("default gateway: {:?}", default_gateway());
     }
 
     #[tokio::test]

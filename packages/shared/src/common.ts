@@ -1,7 +1,30 @@
 import { z } from 'zod';
 
-export const DEVICE_TYPES = ['router', 'switch', 'ap', 'nvr', 'camera', 'server', 'other'] as const;
-export type DeviceType = (typeof DEVICE_TYPES)[number];
+/** Device types are a per-company list (Company page); devices store the type's name. */
+export type DeviceType = string;
+/** The list a new company starts with. */
+export const DEFAULT_DEVICE_TYPES = [
+  'Router',
+  'Switch',
+  'Access point',
+  'NVR',
+  'Camera',
+  'Server',
+  'Domain name',
+  'Other',
+] as const;
+
+/** Device address meaning "the agent PC's default gateway" (agent 0.1.4+). */
+export const GATEWAY_ADDRESS = 'gateway';
+
+/** The devices a new company's sites start with (editable on the Company page). */
+export const DEFAULT_SITE_DEVICES = [
+  { name: 'Gateway', ip: GATEWAY_ADDRESS, type: 'Router' },
+  { name: 'Google', ip: 'www.google.com', type: 'Domain name' },
+  { name: 'Cloudflare', ip: 'www.cloudflare.com', type: 'Domain name' },
+  { name: 'TC', ip: 'www.tc.com.kh', type: 'Domain name' },
+  { name: 'Facebook', ip: 'www.facebook.com', type: 'Domain name' },
+] as const;
 
 export const EVENT_TYPES = ['DOWN', 'UP', 'SITE_OFFLINE', 'SITE_ONLINE'] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
@@ -47,7 +70,7 @@ export const isIpAddress = (s: string) => ipSchema.safeParse(s.trim()).success;
 
 /** First agent version that resolves host names; older agents report such devices as DOWN. */
 export const HOSTNAME_MIN_AGENT_VERSION = '0.1.4';
-export const deviceTypeSchema = z.enum(DEVICE_TYPES);
+export const deviceTypeSchema = z.string().trim().min(1).max(40);
 export const eventTypeSchema = z.enum(EVENT_TYPES);
 /** Unix epoch milliseconds (UTC). */
 export const unixMsSchema = z.number().int().nonnegative();

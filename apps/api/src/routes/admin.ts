@@ -24,6 +24,8 @@ import { reportRoutes } from './reports';
 import { updateRoutes } from './updates';
 import { logoRoutes } from './logos';
 import { dailyReportRoutes } from './dailyReport';
+import { deviceSettingsRoutes } from './deviceSettings';
+import { canonicalType } from '../lib/companySeed';
 import type { AppEnv, DeviceRow, SiteRow } from '../types';
 
 export const adminRoutes = new Hono<AppEnv>();
@@ -35,6 +37,7 @@ adminRoutes.route('/', companyRoutes);
 adminRoutes.route('/', updateRoutes);
 adminRoutes.route('/', logoRoutes);
 adminRoutes.route('/', dailyReportRoutes);
+adminRoutes.route('/', deviceSettingsRoutes);
 
 // ---------- Sites ----------
 
@@ -84,6 +87,18 @@ adminRoutes.post('/sites', async (c) => {
       Date.now(),
     )
     .run();
+  if (body.add_default_devices !== false) {
+    await c.env.DB.prepare(
+      `INSERT OR IGNORE INTO devices (id, site_id, name, ip, type, enabled, created_at)
+       SELECT lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-4' ||
+              substr(lower(hex(randomblob(2))), 2) || '-8' ||
+              substr(lower(hex(randomblob(2))), 2) || '-' || lower(hex(randomblob(6))),
+              ?1, name, ip, type, 1, ?2
+         FROM default_devices WHERE company_id = ?3 ORDER BY position`,
+    )
+      .bind(id, Date.now(), c.get('user').company_id)
+      .run();
+  }
   return c.json(toSite(await getSite(c.env.DB, c.get('user').company_id, id)), 201);
 });
 
@@ -172,6 +187,7 @@ adminRoutes.post('/sites/:id/devices', async (c) => {
   const db = c.env.DB;
   const site = await getSite(db, c.get('user').company_id, c.req.param('id'));
   const body = await readJson(c, createDeviceRequestSchema);
+  body.type = await requireType(db, site.company_id, body.type);
   const id = crypto.randomUUID();
   try {
     await db.batch([
@@ -205,11 +221,19 @@ adminRoutes.post('/sites/:id/devices', async (c) => {
 
 const DEVICE_FIELDS = ['name', 'ip', 'type', 'enabled'] as const;
 
+/** The company's spelling of a device type; 400 when it has no such type. */
+async function requireType(db: D1Database, companyId: string, type: string): Promise<string> {
+  const name = await canonicalType(db, companyId, type);
+  if (!name) throw new HTTPException(400, { message: `Unknown device type "${type}"` });
+  return name;
+}
+
 adminRoutes.patch('/sites/:id/devices/:deviceId', async (c) => {
   const db = c.env.DB;
   const { id: siteId, deviceId } = c.req.param();
-  await getSite(db, c.get('user').company_id, siteId);
+  const site = await getSite(db, c.get('user').company_id, siteId);
   const body = await readJson(c, updateDeviceRequestSchema);
+  if (body.type !== undefined) body.type = await requireType(db, site.company_id, body.type);
   const fields = DEVICE_FIELDS.filter((f) => body[f] !== undefined);
   const values = fields.map((f) => (f === 'enabled' ? (body.enabled ? 1 : 0) : (body[f] ?? null)));
   let changes: number;

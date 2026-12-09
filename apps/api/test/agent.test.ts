@@ -103,8 +103,8 @@ describe('POST /api/agent/events', () => {
     expect(device).toEqual({ status: 'up', latency_ms: 4 });
 
     expect(tg.texts()).toEqual([
-      '🔴 DEVICE DOWN\nSite: Test Site\nDevice: Router (router)\nIP: 10.0.0.1\nTime: 2026-01-15 10:00 (Asia/Phnom_Penh)',
-      '🟢 DEVICE RECOVERED\nSite: Test Site\nDevice: Router (router) — IP 10.0.0.1\nDowntime: 1h 12m',
+      '🔴 DEVICE DOWN\nSite: Test Site\nDevice: Router (Router)\nIP: 10.0.0.1\nTime: 2026-01-15 10:00 (Asia/Phnom_Penh)',
+      '🟢 DEVICE RECOVERED\nSite: Test Site\nDevice: Router (Router) — IP 10.0.0.1\nDowntime: 1h 12m',
     ]);
     expect(String(tg.spy.mock.calls[0]?.[0])).toContain('/bottest-bot-token/sendMessage');
 

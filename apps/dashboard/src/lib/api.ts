@@ -1,5 +1,8 @@
 import type {
   AuthProviders,
+  DefaultDevice,
+  DefaultDevicesRequest,
+  DeviceTypeInfo,
   CreateDeviceRequest,
   CreatedInvite,
   DevLoginRequest,
@@ -103,6 +106,18 @@ export const api = {
   renameCompany: (name: string) =>
     request<{ id: string; name: string }>('PATCH', '/api/admin/company', { name }),
   members: () => request<Member[]>('GET', '/api/admin/members'),
+  deviceTypes: () => request<DeviceTypeInfo[]>('GET', '/api/admin/device-types'),
+  addDeviceType: (name: string) =>
+    request<DeviceTypeInfo[]>('POST', '/api/admin/device-types', { name }),
+  renameDeviceType: (from: string, name: string) =>
+    request<DeviceTypeInfo[]>('PATCH', `/api/admin/device-types/${encodeURIComponent(from)}`, {
+      name,
+    }),
+  deleteDeviceType: (name: string) =>
+    request<void>('DELETE', `/api/admin/device-types/${encodeURIComponent(name)}`),
+  defaultDevices: () => request<DefaultDevice[]>('GET', '/api/admin/default-devices'),
+  saveDefaultDevices: (devices: DefaultDevicesRequest['devices']) =>
+    request<DefaultDevice[]>('PUT', '/api/admin/default-devices', { devices }),
   setRole: (id: string, role: Role) =>
     request<{ id: string; role: Role }>('PATCH', `/api/admin/members/${encodeURIComponent(id)}`, {
       role,

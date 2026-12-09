@@ -1,3 +1,4 @@
+import { companySeed } from './companySeed';
 import type { Context } from 'hono';
 import { deleteCookie, getCookie } from 'hono/cookie';
 import type { Role } from '@netwatch/shared';
@@ -122,6 +123,7 @@ export async function completeSignIn(c: Context<AppEnv>, p: ExternalProfile): Pr
         )
         .bind(userId, companyId, p.name, p.email, p.avatar_url, now),
       identityInsert(db, userId, p, now),
+      ...companySeed(db, companyId, now),
     ]);
   }
 

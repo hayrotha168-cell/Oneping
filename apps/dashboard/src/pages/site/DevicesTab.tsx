@@ -1,14 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import {
-  DEVICE_TYPES,
   HOSTNAME_MIN_AGENT_VERSION,
   HOST_MESSAGE,
   compareVersions,
   createDeviceRequestSchema,
   isIpAddress,
 } from '@netwatch/shared';
-import type { Device, DeviceType, Site } from '@netwatch/shared';
+import type { Device, Site } from '@netwatch/shared';
 import { api, errorMessage } from '../../lib/api';
 import { formatLocalTime, timeAgo } from '../../lib/format';
 import {
@@ -26,17 +25,8 @@ import {
   cx,
   staggerStyle,
 } from '../../components/ui';
+import { useDeviceTypes } from '../../components/DeviceSettings';
 import { DeviceLog } from './DeviceLog';
-
-export const DEVICE_TYPE_LABELS: Record<DeviceType, string> = {
-  router: 'Router',
-  switch: 'Switch',
-  ap: 'Access point',
-  nvr: 'NVR',
-  camera: 'Camera',
-  server: 'Server',
-  other: 'Other',
-};
 
 export function useSiteInvalidation(siteId: string) {
   const qc = useQueryClient();
@@ -111,7 +101,7 @@ export function DevicesTab({ site }: { site: Site }) {
                   )}
                 </Td>
                 <Td className="font-mono text-xs text-neutral-800">{d.ip}</Td>
-                <Td>{DEVICE_TYPE_LABELS[d.type]}</Td>
+                <Td>{d.type}</Td>
                 <Td className="text-right font-mono text-xs tabular-nums">
                   {d.latency_ms != null ? `${d.latency_ms} ms` : '—'}
                 </Td>
@@ -210,7 +200,11 @@ function DeviceModal({
 }) {
   const [name, setName] = useState(device?.name ?? '');
   const [ip, setIp] = useState(device?.ip ?? '');
-  const [type, setType] = useState<DeviceType>(device?.type ?? 'router');
+  const types = useDeviceTypes();
+  const typeNames = (types.data ?? []).map((t) => t.name);
+  const [chosenType, setType] = useState<string | null>(device?.type ?? null);
+  // New devices default to the first type once the list has loaded.
+  const type = chosenType ?? typeNames[0] ?? 'Other';
   const [enabled, setEnabled] = useState(device?.enabled ?? true);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const invalidate = useSiteInvalidation(siteId);
@@ -278,7 +272,7 @@ function DeviceModal({
         </Field>
         <Field
           label="IP address or domain"
-          hint="e.g. 192.168.1.1 or google.com (no http:// or port)"
+          hint="e.g. 192.168.1.1, google.com, or gateway (the agent PC's default gateway)"
           error={fieldErrors.ip}
         >
           {(id) => (
@@ -296,10 +290,10 @@ function DeviceModal({
         <OldAgentNote siteId={siteId} address={ip} />
         <Field label="Type">
           {(id) => (
-            <Select id={id} value={type} onChange={(e) => setType(e.target.value as DeviceType)}>
-              {DEVICE_TYPES.map((t) => (
+            <Select id={id} value={type} onChange={(e) => setType(e.target.value)}>
+              {[...new Set([...typeNames, type])].map((t) => (
                 <option key={t} value={t}>
-                  {DEVICE_TYPE_LABELS[t]}
+                  {t}
                 </option>
               ))}
             </Select>

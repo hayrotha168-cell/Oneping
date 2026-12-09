@@ -13,7 +13,6 @@ import {
   StatusDot,
   cx,
 } from '../../components/ui';
-import { DEVICE_TYPE_LABELS } from './DevicesTab';
 
 const PAGE_SIZE = 25;
 const WEEK_MS = 7 * 86_400_000;
@@ -81,7 +80,7 @@ export function DeviceLog({
           </span>
         </span>
         <span className="font-mono text-xs text-neutral-800">{d.ip}</span>
-        <span className="text-neutral-600">{DEVICE_TYPE_LABELS[d.type]}</span>
+        <span className="text-neutral-600">{d.type}</span>
         <span className="font-mono text-xs text-neutral-600">
           {d.latency_ms != null ? `${d.latency_ms} ms` : '—'}
         </span>

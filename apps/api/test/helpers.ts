@@ -74,7 +74,7 @@ export async function setupSite(): Promise<Fixture> {
   const site = await json<{ id: string; install_key: string }>(
     await call('/api/admin/sites', {
       cookie,
-      body: { name: 'Test Site', telegram_chat_id: '-1001234567890' },
+      body: { name: 'Test Site', telegram_chat_id: '-1001234567890', add_default_devices: false },
     }),
   );
   const deviceIds: string[] = [];
