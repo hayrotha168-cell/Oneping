@@ -200,6 +200,16 @@ impl AgentState {
     ) {
         let mut queued = false;
         let mut changed = false;
+        // Names and IPs for the log, as configured right now.
+        let names: HashMap<String, (String, String)> = self
+            .config()
+            .map(|c| {
+                c.devices
+                    .into_iter()
+                    .map(|d| (d.id, (d.name, d.ip)))
+                    .collect()
+            })
+            .unwrap_or_default();
         let mut devices = lock(&self.devices);
         let db = self.db();
         for (id, result) in results {
@@ -209,6 +219,12 @@ impl AgentState {
                 let ev = tr.into_event(id);
                 if let Err(e) = db.enqueue(&ev, now) {
                     eprintln!("failed to queue event: {e:#}");
+                }
+                let (name, ip) = names
+                    .get(id)
+                    .map_or(("?", "?"), |(n, i)| (n.as_str(), i.as_str()));
+                if let Err(e) = db.log_event(&ev, name, ip) {
+                    eprintln!("failed to log event: {e:#}");
                 }
                 queued = true;
             }
@@ -223,6 +239,14 @@ impl AgentState {
         if changed {
             self.status_changed.notify_one();
         }
+    }
+
+    /// The agent window's log: the last 7 days, newest first (at most 2000 rows).
+    pub fn event_log(&self, now: i64) -> Vec<crate::model::LogEntry> {
+        let db = self.db();
+        let _ = db.purge_log(now);
+        db.event_log(now - crate::db::LOG_RETENTION_MS, 2000)
+            .unwrap_or_default()
     }
 
     /// Current status of every configured device (for heartbeat and UI).

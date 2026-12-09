@@ -56,6 +56,12 @@ fn get_status(state: AppState<'_>) -> StatusView {
     state.status()
 }
 
+/// Device DOWN/UP events of the last 7 days, newest first.
+#[tauri::command]
+fn get_log(state: AppState<'_>) -> Vec<model::LogEntry> {
+    state.event_log(model::now_ms())
+}
+
 #[tauri::command]
 fn default_api_url() -> &'static str {
     DEFAULT_API_URL
@@ -89,6 +95,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             get_status,
+            get_log,
             default_api_url,
             register,
             get_update,

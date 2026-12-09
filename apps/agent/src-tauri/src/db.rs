@@ -5,7 +5,7 @@ use std::path::Path;
 use anyhow::{Context, Result};
 use rusqlite::{Connection, OptionalExtension, params};
 
-use crate::model::{AgentConfig, CachedDevice, DeviceStatus, QueuedEvent};
+use crate::model::{AgentConfig, CachedDevice, DeviceStatus, LogEntry, QueuedEvent};
 
 const MIGRATIONS: &[&str] = &[
     // v1
@@ -26,6 +26,18 @@ const MIGRATIONS: &[&str] = &[
        created_at INTEGER NOT NULL
      );
      CREATE INDEX idx_events_queue_unsynced ON events_queue(synced, created_at);",
+    // v2: the 7-day log shown in the agent window (name and IP kept, devices may be removed later)
+    "CREATE TABLE event_log (
+       id TEXT PRIMARY KEY,
+       device_id TEXT NOT NULL,
+       device_name TEXT NOT NULL,
+       ip TEXT NOT NULL,
+       event TEXT NOT NULL,
+       latency_ms INTEGER,
+       downtime_sec INTEGER,
+       occurred_at INTEGER NOT NULL
+     );
+     CREATE INDEX idx_event_log_time ON event_log(occurred_at);",
 ];
 
 /// Keys in the `config` table.
@@ -43,6 +55,8 @@ pub mod keys {
 }
 
 pub const RETENTION_MS: i64 = 30 * 24 * 3600 * 1000;
+/// How long the agent window keeps its event log.
+pub const LOG_RETENTION_MS: i64 = 7 * 24 * 3600 * 1000;
 
 pub struct Db {
     conn: Connection,
@@ -103,7 +117,7 @@ impl Db {
     /// rejected this agent, so they can never be delivered).
     pub fn reset_all(&self) -> Result<()> {
         self.conn
-            .execute_batch("DELETE FROM config; DELETE FROM devices; DELETE FROM events_queue;")?;
+            .execute_batch("DELETE FROM config; DELETE FROM devices; DELETE FROM events_queue; DELETE FROM event_log;")?;
         Ok(())
     }
 
@@ -228,6 +242,59 @@ impl Db {
         Ok(())
     }
 
+    /// Adds an event to the 7-day log (idempotent by event id).
+    pub fn log_event(&self, ev: &QueuedEvent, device_name: &str, ip: &str) -> Result<()> {
+        let event = match ev.event {
+            crate::model::EventKind::Down => "DOWN",
+            crate::model::EventKind::Up => "UP",
+        };
+        self.conn.execute(
+            "INSERT OR IGNORE INTO event_log
+               (id, device_id, device_name, ip, event, latency_ms, downtime_sec, occurred_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            params![
+                ev.id,
+                ev.device_id,
+                device_name,
+                ip,
+                event,
+                ev.latency_ms,
+                ev.downtime_sec,
+                ev.occurred_at
+            ],
+        )?;
+        Ok(())
+    }
+
+    /// Log entries since `since`, newest first.
+    pub fn event_log(&self, since: i64, limit: usize) -> Result<Vec<LogEntry>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT id, device_name, ip, event, latency_ms, downtime_sec, occurred_at
+               FROM event_log WHERE occurred_at >= ?1
+              ORDER BY occurred_at DESC, rowid DESC LIMIT ?2",
+        )?;
+        let rows = stmt.query_map(params![since, i64::try_from(limit)?], |r| {
+            Ok(LogEntry {
+                id: r.get(0)?,
+                device_name: r.get(1)?,
+                ip: r.get(2)?,
+                event: r.get(3)?,
+                latency_ms: r.get(4)?,
+                downtime_sec: r.get(5)?,
+                occurred_at: r.get(6)?,
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+    }
+
+    /// Drops log entries older than 7 days.
+    pub fn purge_log(&self, now: i64) -> Result<usize> {
+        Ok(self.conn.execute(
+            "DELETE FROM event_log WHERE occurred_at < ?",
+            [now - LOG_RETENTION_MS],
+        )?)
+    }
+
     /// Drops queue rows older than the retention window.
     pub fn purge_old(&self, now: i64) -> Result<usize> {
         Ok(self.conn.execute(
@@ -276,6 +343,54 @@ mod tests {
         assert_eq!(devices[0].status, DeviceStatus::Down);
         assert_eq!(devices[0].down_since, Some(100));
         assert_eq!(db.cached_config().unwrap().unwrap().version, 2);
+    }
+
+    #[test]
+    fn log_keeps_seven_days_newest_first() {
+        let db = Db::open_in_memory().unwrap();
+        let ev = |id: &str, kind, at| QueuedEvent {
+            id: id.into(),
+            device_id: "d1".into(),
+            event: kind,
+            latency_ms: None,
+            downtime_sec: if kind == EventKind::Up {
+                Some(90)
+            } else {
+                None
+            },
+            occurred_at: at,
+        };
+        let day = 24 * 3600 * 1000;
+        let now = 10 * day;
+        db.log_event(
+            &ev("old", EventKind::Down, now - 8 * day),
+            "Router",
+            "10.0.0.1",
+        )
+        .unwrap();
+        db.log_event(
+            &ev("down", EventKind::Down, now - 2 * day),
+            "Router",
+            "10.0.0.1",
+        )
+        .unwrap();
+        db.log_event(&ev("up", EventKind::Up, now - day), "Router", "10.0.0.1")
+            .unwrap();
+        db.log_event(&ev("up", EventKind::Up, now - day), "Router", "10.0.0.1")
+            .unwrap();
+
+        let rows = db.event_log(now - LOG_RETENTION_MS, 100).unwrap();
+        assert_eq!(
+            rows.iter().map(|r| r.id.as_str()).collect::<Vec<_>>(),
+            ["up", "down"]
+        );
+        assert_eq!(rows[0].event, "UP");
+        assert_eq!(rows[0].downtime_sec, Some(90));
+        assert_eq!(rows[0].device_name, "Router");
+
+        assert_eq!(db.purge_log(now).unwrap(), 1);
+        db.reset_all().unwrap();
+        assert!(db.event_log(0, 100).unwrap().is_empty());
     }
 
     #[test]

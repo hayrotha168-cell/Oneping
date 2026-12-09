@@ -255,3 +255,57 @@ button.secondary:hover:not(:disabled) {
   line-height: 1.45;
   max-width: 420px;
 }
+
+/* Devices | Log tabs */
+.tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid #e5e5e5;
+  margin-bottom: 12px;
+}
+.tabs button {
+  background: none;
+  color: #737373;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  padding: 8px 12px;
+  font-family: Consolas, monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 12px;
+}
+.tabs button:hover:not(:disabled) {
+  background: none;
+  color: #171717;
+}
+.tabs button.active {
+  color: #000;
+  border-bottom-color: #000;
+}
+.log-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+.log-bar select {
+  padding: 4px 8px;
+  border: 1px solid #d4d4d4;
+  border-radius: 6px;
+  background: white;
+  font: inherit;
+}
+.nowrap {
+  white-space: nowrap;
+}
+.ev-down {
+  color: #dc2626;
+  font-weight: 600;
+}
+.ev-up {
+  color: #16a34a;
+  font-weight: 600;
+}

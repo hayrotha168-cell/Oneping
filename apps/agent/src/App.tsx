@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { DISPLAY_TIME_ZONE } from '@netwatch/shared';
-import type { StatusView } from './types';
+import type { LogEntry, StatusView } from './types';
 import { UpdatePopup } from './UpdatePopup';
 import './app.css';
 
@@ -111,6 +111,7 @@ function RegisterScreen({
 }
 
 function StatusScreen({ status }: { status: StatusView }) {
+  const [tab, setTab] = useState<'devices' | 'log'>('devices');
   const c = status.connection;
   const up = status.devices.filter((d) => d.status === 'up').length;
   const down = status.devices.filter((d) => d.status === 'down').length;
@@ -145,38 +146,154 @@ function StatusScreen({ status }: { status: StatusView }) {
       </section>
       {c.last_error && !c.api_connected && <p className="error">{c.last_error}</p>}
 
+      <div className="tabs" role="tablist">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'devices'}
+          className={tab === 'devices' ? 'active' : ''}
+          onClick={() => setTab('devices')}
+        >
+          Devices
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'log'}
+          className={tab === 'log' ? 'active' : ''}
+          onClick={() => setTab('log')}
+        >
+          Log (7 days)
+        </button>
+      </div>
+
+      {tab === 'log' ? (
+        <EventLog />
+      ) : (
+        <table>
+          <thead>
+            <tr>
+              <th />
+              <th>Name</th>
+              <th>IP</th>
+              <th>Type</th>
+              <th className="num">Latency</th>
+            </tr>
+          </thead>
+          <tbody>
+            {status.devices.map((d) => (
+              <tr key={d.id}>
+                <td>
+                  <span className={`dot ${d.status}`} title={d.status} />
+                </td>
+                <td>{d.name}</td>
+                <td className="mono">{d.ip}</td>
+                <td>{d.type}</td>
+                <td className="num">{d.latency_ms != null ? `${d.latency_ms} ms` : '—'}</td>
+              </tr>
+            ))}
+            {status.devices.length === 0 && (
+              <tr>
+                <td colSpan={5} className="muted center">
+                  No devices yet. Add them in the dashboard.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      )}
+    </main>
+  );
+}
+
+/** "1 h 5 min", "45 s". */
+function formatDuration(sec: number): string {
+  if (sec < 60) return `${sec} s`;
+  const d = Math.floor(sec / 86400);
+  const h = Math.floor((sec % 86400) / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  return [d && `${d} d`, h && `${h} h`, m && `${m} min`].filter(Boolean).join(' ');
+}
+
+/** Device DOWN/UP events of the last 7 days, kept on this PC (refreshes every 5 s). */
+function EventLog() {
+  const [rows, setRows] = useState<LogEntry[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [filter, setFilter] = useState<'all' | 'DOWN' | 'UP'>('all');
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = () => {
+      invoke<LogEntry[]>('get_log')
+        .then((r) => {
+          if (!cancelled) {
+            setRows(r);
+            setError(null);
+          }
+        })
+        .catch((e: unknown) => !cancelled && setError(String(e)));
+    };
+    load();
+    const t = window.setInterval(load, 5000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(t);
+    };
+  }, []);
+
+  if (error) return <p className="error">{error}</p>;
+  if (!rows) return <p className="muted">Loading…</p>;
+  const shown = filter === 'all' ? rows : rows.filter((r) => r.event === filter);
+  const downs = rows.filter((r) => r.event === 'DOWN').length;
+
+  return (
+    <>
+      <div className="log-bar">
+        <span className="muted">
+          {rows.length} events · {downs} down · kept on this PC for 7 days
+        </span>
+        <select value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)}>
+          <option value="all">All events</option>
+          <option value="DOWN">Down only</option>
+          <option value="UP">Up only</option>
+        </select>
+      </div>
       <table>
         <thead>
           <tr>
             <th />
-            <th>Name</th>
+            <th>Time</th>
+            <th>Device</th>
             <th>IP</th>
-            <th>Type</th>
-            <th className="num">Latency</th>
+            <th>Event</th>
+            <th className="num">Downtime</th>
           </tr>
         </thead>
         <tbody>
-          {status.devices.map((d) => (
-            <tr key={d.id}>
+          {shown.map((r) => (
+            <tr key={r.id}>
               <td>
-                <span className={`dot ${d.status}`} title={d.status} />
+                <span className={`dot ${r.event === 'UP' ? 'up' : 'down'}`} />
               </td>
-              <td>{d.name}</td>
-              <td className="mono">{d.ip}</td>
-              <td>{d.type}</td>
-              <td className="num">{d.latency_ms != null ? `${d.latency_ms} ms` : '—'}</td>
+              <td className="mono nowrap">{timeFmt.format(new Date(r.occurred_at))}</td>
+              <td>{r.device_name}</td>
+              <td className="mono">{r.ip}</td>
+              <td className={r.event === 'UP' ? 'ev-up' : 'ev-down'}>{r.event}</td>
+              <td className="num">
+                {r.downtime_sec != null ? formatDuration(r.downtime_sec) : ''}
+              </td>
             </tr>
           ))}
-          {status.devices.length === 0 && (
+          {shown.length === 0 && (
             <tr>
-              <td colSpan={5} className="muted center">
-                No devices yet. Add them in the dashboard.
+              <td colSpan={6} className="muted center">
+                No events in the last 7 days.
               </td>
             </tr>
           )}
         </tbody>
       </table>
-    </main>
+    </>
   );
 }
 

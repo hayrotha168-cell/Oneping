@@ -87,6 +87,19 @@ pub struct QueuedEvent {
     pub occurred_at: i64,
 }
 
+/// One row of the agent window's 7-day log.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct LogEntry {
+    pub id: String,
+    pub device_name: String,
+    pub ip: String,
+    /// "DOWN" or "UP".
+    pub event: String,
+    pub latency_ms: Option<u32>,
+    pub downtime_sec: Option<i64>,
+    pub occurred_at: i64,
+}
+
 pub fn now_ms() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)

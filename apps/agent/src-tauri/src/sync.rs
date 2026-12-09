@@ -255,6 +255,7 @@ pub async fn flush_queue(state: &Arc<AgentState>) -> Result<usize> {
         }
     }
     state.db().purge_old(now_ms())?;
+    state.db().purge_log(now_ms())?;
     Ok(total)
 }
 

@@ -10,6 +10,17 @@ export interface DeviceView {
   latency_ms: number | null;
 }
 
+/** One row of the 7-day log (`get_log`). Mirrors `LogEntry` in src-tauri/src/model.rs. */
+export interface LogEntry {
+  id: string;
+  device_name: string;
+  ip: string;
+  event: 'DOWN' | 'UP';
+  latency_ms: number | null;
+  downtime_sec: number | null;
+  occurred_at: number;
+}
+
 export interface StatusView {
   registered: boolean;
   version: string;
