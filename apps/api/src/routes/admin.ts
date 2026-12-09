@@ -21,6 +21,7 @@ import { isUniqueViolation, notFound, parseWith, readJson } from '../lib/http';
 import { sendTelegram, testMessage } from '../lib/telegram';
 import { companyRoutes } from './company';
 import { reportRoutes } from './reports';
+import { updateRoutes } from './updates';
 import type { AppEnv, DeviceRow, SiteRow } from '../types';
 
 export const adminRoutes = new Hono<AppEnv>();
@@ -29,6 +30,7 @@ adminRoutes.use('*', userAuth);
 
 adminRoutes.route('/reports', reportRoutes);
 adminRoutes.route('/', companyRoutes);
+adminRoutes.route('/', updateRoutes);
 
 // ---------- Sites ----------
 

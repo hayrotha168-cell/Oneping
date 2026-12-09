@@ -4,6 +4,7 @@ pub mod pinger;
 pub mod state;
 pub mod sync;
 mod tray;
+pub mod update;
 
 use std::sync::Arc;
 
@@ -12,6 +13,7 @@ use tauri_plugin_autostart::ManagerExt;
 
 use crate::db::Db;
 use crate::state::{AgentState, StatusView};
+use crate::update::{UpdateInfo, Updates};
 
 /// Default API URL shown on the first-run screen. Override at build time with NETWATCH_API_URL.
 pub const DEFAULT_API_URL: &str = match option_env!("NETWATCH_API_URL") {
@@ -20,6 +22,28 @@ pub const DEFAULT_API_URL: &str = match option_env!("NETWATCH_API_URL") {
 };
 
 type AppState<'a> = tauri::State<'a, Arc<AgentState>>;
+type UpdateState<'a> = tauri::State<'a, Arc<Updates>>;
+
+/// The approved update waiting for the PC user, if any.
+#[tauri::command]
+fn get_update(updates: UpdateState<'_>) -> Option<UpdateInfo> {
+    updates.pending()
+}
+
+/// "Later": hide the popup for a few hours.
+#[tauri::command]
+fn snooze_update(updates: UpdateState<'_>) {
+    updates.snooze();
+}
+
+/// "Install now": on success the app restarts into the new version and never returns.
+#[tauri::command]
+async fn install_update(app: tauri::AppHandle, updates: UpdateState<'_>) -> Result<(), String> {
+    let updates = updates.inner().clone();
+    update::install(&app, &updates)
+        .await
+        .map_err(|e| format!("{e:#}"))
+}
 
 #[tauri::command]
 fn get_status(state: AppState<'_>) -> StatusView {
@@ -56,10 +80,14 @@ pub fn run() {
                 .arg("--minimized")
                 .build(),
         )
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             get_status,
             default_api_url,
-            register
+            register,
+            get_update,
+            snooze_update,
+            install_update
         ])
         .on_window_event(|window, event| {
             // Closing the window keeps the agent running in the tray.
@@ -75,6 +103,13 @@ pub fn run() {
             app.manage(state.clone());
 
             tray::create(app.handle(), state.clone())?;
+            let updates = Arc::new(Updates::default());
+            app.manage(updates.clone());
+            tauri::async_runtime::spawn(update::update_loop(
+                app.handle().clone(),
+                state.clone(),
+                updates,
+            ));
             tauri::async_runtime::spawn(sync::run_loops(state));
 
             // Register for start-up on boot (release builds only, so dev runs don't).

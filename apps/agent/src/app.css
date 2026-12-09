@@ -153,3 +153,76 @@ th:first-child {
 .dot.down {
   background: #dc2626;
 }
+
+/* Update popup */
+.overlay {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(255 255 255 / 0.7);
+  backdrop-filter: blur(4px);
+  animation: fade 0.2s ease-out;
+}
+.popup {
+  width: 100%;
+  max-width: 400px;
+  background: #fff;
+  border: 1px solid #e5e5e5;
+  border-radius: 12px;
+  padding: 20px;
+  box-shadow: 0 12px 48px rgb(0 0 0 / 0.14);
+  animation: pop 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.popup .label {
+  font-family: Consolas, monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-size: 11px;
+  color: #737373;
+}
+.popup h2 {
+  font-size: 18px;
+  margin: 6px 0 8px;
+}
+.popup .notes {
+  white-space: pre-line;
+  border-left: 2px solid #0a0a0a;
+  padding-left: 10px;
+  margin: 12px 0;
+}
+.popup .actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+.popup .actions button {
+  padding: 8px 16px;
+}
+button.secondary {
+  background: #fff;
+  color: #0a0a0a;
+  border: 1px solid #d4d4d4;
+}
+button.secondary:hover:not(:disabled) {
+  background: #f5f5f5;
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .overlay,
+  .popup {
+    animation: none;
+  }
+}

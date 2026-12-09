@@ -39,6 +39,8 @@ export interface Site {
   config_version: number;
   last_heartbeat_at: number | null;
   site_status: SiteStatus;
+  /** Agent version an owner approved for this site (see /api/admin/agent-versions). */
+  agent_update_to: string | null;
   created_at: number;
 }
 

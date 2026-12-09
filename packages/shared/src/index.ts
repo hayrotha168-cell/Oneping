@@ -3,3 +3,4 @@ export * from './agent';
 export * from './admin';
 export * from './auth';
 export * from './format';
+export * from './updates';

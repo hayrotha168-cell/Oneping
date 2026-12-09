@@ -3,6 +3,7 @@
 // Runtime types generated with workerd@1.20261203.1 2026-11-01 nodejs_compat
 interface __BaseEnv_Env {
 	DB: D1Database;
+	ASSETS: Fetcher;
 	APP_URL: string;
 	GOOGLE_CLIENT_ID: string;
 	TELEGRAM_BOT_USERNAME: string;

@@ -1,0 +1,137 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { compareVersions } from '@netwatch/shared';
+import type { AgentManifest, AgentUpdateResponse, AgentVersionsResponse } from '@netwatch/shared';
+import { releases } from '../src/lib/releases';
+import { call, json, login, setupSite } from './helpers';
+
+const MANIFEST: AgentManifest = {
+  version: '0.2.0',
+  api_url: 'https://app.test',
+  built_at: Date.UTC(2026, 11, 9),
+  notes: 'Faster pings',
+  files: [
+    {
+      kind: 'exe',
+      name: 'OnePing-Agent-Setup.exe',
+      size: 2_000_000,
+      sha256: 'ab'.repeat(32),
+      signature: 'sig==',
+    },
+    { kind: 'msi', name: 'OnePing-Agent.msi', size: 3_000_000, sha256: 'cd'.repeat(32) },
+  ],
+};
+
+let manifest: AgentManifest | null;
+beforeEach(() => {
+  manifest = MANIFEST;
+  vi.spyOn(releases, 'latest').mockImplementation(async () => manifest);
+});
+afterEach(() => vi.restoreAllMocks());
+
+describe('compareVersions', () => {
+  it('compares numerically', () => {
+    expect(compareVersions('0.1.10', '0.1.9')).toBe(1);
+    expect(compareVersions('0.2', '0.2.0')).toBe(0);
+    expect(compareVersions('0.1.2', '1.0.0')).toBe(-1);
+  });
+});
+
+describe('agent version manager', () => {
+  it('lists each site with its agent version and the latest release', async () => {
+    const f = await setupSite();
+    const body = await json<AgentVersionsResponse>(
+      await call('/api/admin/agent-versions', { cookie: f.cookie }),
+    );
+    expect(body.latest).toEqual({
+      version: '0.2.0',
+      notes: 'Faster pings',
+      built_at: MANIFEST.built_at,
+      size: 2_000_000,
+    });
+    expect(body.sites).toEqual([
+      expect.objectContaining({
+        id: f.siteId,
+        agent_version: '0.1.0',
+        hostname: 'PC-01',
+        update_to: null,
+      }),
+    ]);
+  });
+
+  it('offers the update to the agent only after an owner approves it', async () => {
+    const f = await setupSite();
+    const check = () => call('/api/agent/update?current=0.1.0', { token: f.token });
+    expect((await check()).status).toBe(204);
+
+    const ok = await call('/api/admin/agent-updates', {
+      cookie: f.cookie,
+      body: { site_ids: [f.siteId], version: '0.2.0' },
+    });
+    expect(await json(ok)).toEqual({ updated: 1 });
+
+    const res = await check();
+    expect(res.status).toBe(200);
+    expect(await json<AgentUpdateResponse>(res)).toEqual({
+      version: '0.2.0',
+      url: `https://app.test/downloads/OnePing-Agent-Setup.exe?v=${'ab'.repeat(6)}`,
+      signature: 'sig==',
+      notes: 'Faster pings',
+      pub_date: '2026-12-09T00:00:00.000Z',
+    });
+
+    // Already on that version, or a newer one: nothing to install.
+    expect((await call('/api/agent/update?current=0.2.0', { token: f.token })).status).toBe(204);
+    expect((await call('/api/agent/update?current=0.3.0', { token: f.token })).status).toBe(204);
+
+    // A newer release replaces the approved one: wait for a new approval.
+    manifest = { ...MANIFEST, version: '0.2.1' };
+    expect((await check()).status).toBe(204);
+  });
+
+  it('cancels an approval', async () => {
+    const f = await setupSite();
+    await call('/api/admin/agent-updates', {
+      cookie: f.cookie,
+      body: { site_ids: [f.siteId], version: '0.2.0' },
+    });
+    const del = await call(`/api/admin/agent-updates/${f.siteId}`, {
+      method: 'DELETE',
+      cookie: f.cookie,
+    });
+    expect(del.status).toBe(204);
+    expect((await call('/api/agent/update?current=0.1.0', { token: f.token })).status).toBe(204);
+  });
+
+  it('rejects versions that are not the latest release, and other companies’ sites', async () => {
+    const f = await setupSite();
+    const stale = await call('/api/admin/agent-updates', {
+      cookie: f.cookie,
+      body: { site_ids: [f.siteId], version: '0.1.5' },
+    });
+    expect(stale.status).toBe(409);
+
+    manifest = null;
+    const none = await call('/api/admin/agent-updates', {
+      cookie: f.cookie,
+      body: { site_ids: [f.siteId], version: '0.2.0' },
+    });
+    expect(none.status).toBe(409);
+    manifest = MANIFEST;
+
+    const other = await login('other@test.local', 'Other Owner');
+    const res = await call('/api/admin/agent-updates', {
+      cookie: other,
+      body: { site_ids: [f.siteId], version: '0.2.0' },
+    });
+    expect(await json(res)).toEqual({ updated: 0 });
+    const del = await call(`/api/admin/agent-updates/${f.siteId}`, {
+      method: 'DELETE',
+      cookie: other,
+    });
+    expect(del.status).toBe(404);
+  });
+
+  it('needs an agent token for /api/agent/update', async () => {
+    expect((await call('/api/agent/update?current=0.1.0')).status).toBe(401);
+  });
+});

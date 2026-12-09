@@ -7,6 +7,7 @@ import { JoinPage } from './pages/Join';
 import { LoginPage } from './pages/Login';
 import { OverviewPage } from './pages/Overview';
 import { SitePage } from './pages/site/SitePage';
+import { VersionsPage } from './pages/Versions';
 
 export function App() {
   return (
@@ -23,6 +24,7 @@ export function App() {
         <Route index element={<OverviewPage />} />
         <Route path="/sites/:id" element={<SitePage />} />
         <Route path="/events" element={<EventsPage />} />
+        <Route path="/versions" element={<VersionsPage />} />
         <Route path="/company" element={<CompanyPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

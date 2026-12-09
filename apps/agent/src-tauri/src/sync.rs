@@ -199,7 +199,7 @@ fn creds(state: &AgentState) -> Result<Credentials> {
     state.credentials().ok_or_else(|| anyhow!("not registered"))
 }
 
-async fn wait_registered(state: &AgentState) {
+pub(crate) async fn wait_registered(state: &AgentState) {
     while !state.is_registered() {
         tokio::select! {
             _ = state.registered.notified() => {}

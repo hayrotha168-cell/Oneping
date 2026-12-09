@@ -16,6 +16,7 @@ import type {
   Site,
   UpdateDeviceRequest,
   UpdateSiteRequest,
+  AgentVersionsResponse,
 } from '@netwatch/shared';
 
 /** Empty = same origin (Vite proxies /api in dev). Set VITE_API_URL for a separate API host. */
@@ -126,6 +127,15 @@ export const api = {
     request<Device>('PATCH', `${sitePath(siteId)}/devices/${encodeURIComponent(deviceId)}`, body),
   deleteDevice: (siteId: string, deviceId: string) =>
     request<void>('DELETE', `${sitePath(siteId)}/devices/${encodeURIComponent(deviceId)}`),
+
+  agentVersions: () => request<AgentVersionsResponse>('GET', '/api/admin/agent-versions'),
+  approveUpdate: (siteIds: string[], version: string) =>
+    request<{ updated: number }>('POST', '/api/admin/agent-updates', {
+      site_ids: siteIds,
+      version,
+    }),
+  cancelUpdate: (siteId: string) =>
+    request<void>('DELETE', `/api/admin/agent-updates/${encodeURIComponent(siteId)}`),
 
   events: (q: EventsQuery) =>
     request<EventsResponse>('GET', `/api/admin/events${toQueryString({ ...q })}`),

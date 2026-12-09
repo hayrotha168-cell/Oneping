@@ -87,7 +87,7 @@ starts from empty tables, and Telegram is stubbed with `mockTelegram()` (spies o
 
 ### Dashboard
 
-- Routes (React Router 8, declarative): `/login`, `/join/:token`, `/company`, `/` overview, `/sites/:id?tab=devices|settings|install|events`, `/events`.
+- Routes (React Router 8, declarative): `/login`, `/join/:token`, `/company`, `/` overview, `/sites/:id?tab=devices|settings|install|events`, `/events`, `/versions`.
 - `src/lib/api.ts` is the only place that calls the API (`credentials: 'include'`, throws `ApiError`).
   A 401 anywhere clears the cached `['me']` query, and `RequireAuth` redirects to `/login`.
 - Event filters live in the URL (`site_id, device_id, event, from, to, page`); dates are `YYYY-MM-DD` in Phnom Penh time.
@@ -105,6 +105,20 @@ starts from empty tables, and Telegram is stubbed with `mockTelegram()` (spies o
   with `agent.json` (version, size, sha256). They ship with the next deploy; the Install tab and the
   header **AGENT** button read `agent.json`. Links carry `?v=<sha>` so the edge cache never serves an
   older build. Downloads are public (they hold no secrets; registering needs an install key).
+- Deploys: **ask the operator before every production deploy, remote migration or installer publish.**
+
+### Agent updates (Phase 7)
+
+- Version manager: dashboard `/versions` (`routes/updates.ts`). An owner approves the latest release for
+  a site (`sites.agent_update_to`); `GET /api/agent/update?current=` then offers it (Tauri updater JSON,
+  else 204). The release comes from `/downloads/agent.json` via the Worker `ASSETS` binding
+  (`lib/releases.ts`; tests mock `releases.latest`).
+- Agent: `src-tauri/src/update.rs` checks every 10 min and emits `update-available`; `src/UpdatePopup.tsx`
+  shows Install now / Later. Installs are NSIS passive and restart the agent.
+- Signing: `release` signs with `~/.tauri/oneping-updater.key` (or `TAURI_SIGNING_PRIVATE_KEY`); the public
+  key is in `tauri.conf.json`. Losing the private key means every PC must be reinstalled by hand.
+- Bump the version in `tauri.conf.json`, `Cargo.toml` and `package.json` together (`release` checks the
+  first two). Release notes: `pnpm --filter @netwatch/agent release -- --notes "..."`.
 
 ### UI theme
 

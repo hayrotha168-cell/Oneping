@@ -1,0 +1,189 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { compareVersions } from '@netwatch/shared';
+import type { AgentVersionSite } from '@netwatch/shared';
+import { Link } from 'react-router';
+import { api, errorMessage } from '../lib/api';
+import { useMe } from '../lib/auth';
+import { formatLocalTime, timeAgo } from '../lib/format';
+import { PageHeader } from '../components/Layout';
+import {
+  Alert,
+  Button,
+  Card,
+  Label,
+  LoadingBar,
+  SiteStatusBadge,
+  Td,
+  Th,
+  cx,
+  staggerStyle,
+} from '../components/ui';
+
+const VERSIONS_KEY = ['agent-versions'];
+
+type RowState = 'current' | 'approved' | 'outdated' | 'unknown';
+
+function rowState(site: AgentVersionSite, latest: string | undefined): RowState {
+  if (!latest || !site.agent_version) return 'unknown';
+  if (compareVersions(site.agent_version, latest) >= 0) return 'current';
+  return site.update_to === latest ? 'approved' : 'outdated';
+}
+
+const STATE_LABEL: Record<RowState, string> = {
+  current: 'Up to date',
+  approved: 'Waiting for PC',
+  outdated: 'Update available',
+  unknown: 'No agent yet',
+};
+
+/** Agent version manager: which version each site runs; owners approve updates per site. */
+export function VersionsPage() {
+  const qc = useQueryClient();
+  const me = useMe();
+  const isOwner = me.data?.role === 'owner';
+  const q = useQuery({
+    queryKey: VERSIONS_KEY,
+    queryFn: api.agentVersions,
+    refetchInterval: 30_000,
+  });
+  const refresh = () => qc.invalidateQueries({ queryKey: VERSIONS_KEY });
+  const approve = useMutation({
+    mutationFn: (siteIds: string[]) => api.approveUpdate(siteIds, q.data?.latest?.version ?? ''),
+    onSuccess: refresh,
+  });
+  const cancel = useMutation({ mutationFn: api.cancelUpdate, onSuccess: refresh });
+
+  if (q.isPending) return <LoadingBar />;
+  if (q.isError) return <Alert>{errorMessage(q.error)}</Alert>;
+  const { latest, sites } = q.data;
+  const outdated = sites.filter((s) => rowState(s, latest?.version) === 'outdated');
+  const error = approve.error ?? cancel.error;
+
+  return (
+    <>
+      <PageHeader title="Agent versions" eyebrow="Version manager">
+        {isOwner && outdated.length > 0 && (
+          <Button
+            disabled={approve.isPending}
+            onClick={() => approve.mutate(outdated.map((s) => s.id))}
+          >
+            Update all ({outdated.length})
+          </Button>
+        )}
+      </PageHeader>
+
+      <div className="grid gap-6 lg:grid-cols-[300px_1fr]">
+        <Card glow className="h-fit p-5">
+          <Label>Latest release</Label>
+          {latest ? (
+            <>
+              <div className="mt-2 font-mono text-3xl font-semibold text-black">
+                v{latest.version}
+              </div>
+              <div className="mt-1 text-xs text-neutral-500">
+                Built {formatLocalTime(latest.built_at)} · {(latest.size / 1_048_576).toFixed(1)} MB
+              </div>
+              {latest.notes && (
+                <p className="mt-4 text-sm whitespace-pre-line text-neutral-700">{latest.notes}</p>
+              )}
+            </>
+          ) : (
+            <p className="mt-2 text-sm text-neutral-500">No installer has been published yet.</p>
+          )}
+          <p className="mt-5 border-t border-black/10 pt-4 text-xs text-neutral-500">
+            {isOwner
+              ? 'Click Update for a site. Its PC then shows a popup and installs when someone there clicks Install now.'
+              : 'Only company owners can approve updates.'}
+          </p>
+        </Card>
+
+        <div className="space-y-3">
+          {error && <Alert>{errorMessage(error)}</Alert>}
+          <Card className="overflow-x-auto">
+            <table className="w-full">
+              <thead className="border-b border-black/10">
+                <tr>
+                  <Th>Site</Th>
+                  <Th>PC</Th>
+                  <Th>Version</Th>
+                  <Th>Update</Th>
+                  {isOwner && <Th className="text-right">Action</Th>}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-black/5">
+                {sites.length === 0 && (
+                  <tr>
+                    <Td colSpan={5} className="py-8 text-center text-neutral-500">
+                      No sites yet.
+                    </Td>
+                  </tr>
+                )}
+                {sites.map((s, i) => {
+                  const state = rowState(s, latest?.version);
+                  return (
+                    <tr key={s.id} className="stagger" style={staggerStyle(i)}>
+                      <Td>
+                        <Link
+                          to={`/sites/${s.id}`}
+                          className="font-medium text-black hover:underline"
+                        >
+                          {s.name}
+                        </Link>
+                        <div className="mt-1">
+                          <SiteStatusBadge status={s.site_status} />
+                        </div>
+                      </Td>
+                      <Td>
+                        <div className="font-mono text-xs">{s.hostname ?? '—'}</div>
+                        <div className="text-xs text-neutral-500">
+                          seen {timeAgo(s.last_heartbeat_at)}
+                        </div>
+                      </Td>
+                      <Td className="font-mono">{s.agent_version ? `v${s.agent_version}` : '—'}</Td>
+                      <Td>
+                        <span
+                          className={cx(
+                            'font-mono text-[11px] tracking-wider uppercase',
+                            state === 'current' && 'text-emerald-700',
+                            state === 'outdated' && 'text-black',
+                            state === 'approved' && 'text-neutral-700',
+                            state === 'unknown' && 'text-neutral-400',
+                          )}
+                        >
+                          {STATE_LABEL[state]}
+                          {state === 'approved' && latest && ` · v${latest.version}`}
+                        </span>
+                      </Td>
+                      {isOwner && (
+                        <Td className="text-right">
+                          {state === 'outdated' && (
+                            <Button
+                              variant="secondary"
+                              disabled={approve.isPending}
+                              onClick={() => approve.mutate([s.id])}
+                            >
+                              Update
+                            </Button>
+                          )}
+                          {state === 'approved' && (
+                            <Button
+                              variant="ghost"
+                              disabled={cancel.isPending}
+                              onClick={() => cancel.mutate(s.id)}
+                            >
+                              Cancel
+                            </Button>
+                          )}
+                        </Td>
+                      )}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </Card>
+        </div>
+      </div>
+    </>
+  );
+}

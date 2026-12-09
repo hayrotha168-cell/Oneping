@@ -1,0 +1,72 @@
+import { z } from 'zod';
+import { uuidSchema } from './common';
+import type { SiteStatus } from './common';
+
+/** Compares dotted numeric versions ("0.1.10" > "0.1.9"). Missing parts count as 0. */
+export function compareVersions(a: string, b: string): number {
+  const pa = a.split(/[.+-]/).map((n) => Number.parseInt(n, 10) || 0);
+  const pb = b.split(/[.+-]/).map((n) => Number.parseInt(n, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (d !== 0) return d < 0 ? -1 : 1;
+  }
+  return 0;
+}
+
+/** /downloads/agent.json, written by `pnpm --filter @netwatch/agent release`. */
+export interface AgentManifestFile {
+  kind: 'exe' | 'msi';
+  name: string;
+  size: number;
+  sha256: string;
+  /** Tauri updater signature (minisign) of this file; set on the exe. */
+  signature?: string;
+}
+export interface AgentManifest {
+  version: string;
+  api_url: string;
+  built_at: number;
+  notes?: string;
+  files: AgentManifestFile[];
+}
+
+// GET /api/agent/update?current=<version>  (agent token; 204 = nothing to install)
+/** Tauri updater "dynamic server" response. */
+export interface AgentUpdateResponse {
+  version: string;
+  url: string;
+  signature: string;
+  notes: string;
+  pub_date: string;
+}
+
+// GET /api/admin/agent-versions
+export interface AgentRelease {
+  version: string;
+  notes: string;
+  built_at: number;
+  size: number;
+}
+export interface AgentVersionSite {
+  id: string;
+  name: string;
+  site_status: SiteStatus;
+  last_heartbeat_at: number | null;
+  /** Version the site's agent last reported; null before its first heartbeat. */
+  agent_version: string | null;
+  hostname: string | null;
+  /** Version an owner approved for this site; the agent offers it to the PC user. */
+  update_to: string | null;
+}
+export interface AgentVersionsResponse {
+  /** Latest published installer; null when none is published. */
+  latest: AgentRelease | null;
+  sites: AgentVersionSite[];
+}
+
+// POST /api/admin/agent-updates  (owner)
+export const approveUpdateSchema = z.object({
+  site_ids: z.array(uuidSchema).min(1).max(500),
+  version: z.string().trim().min(1).max(64),
+});
+export type ApproveUpdateRequest = z.infer<typeof approveUpdateSchema>;

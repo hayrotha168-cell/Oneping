@@ -46,6 +46,7 @@ export interface SiteRow {
   config_version: number;
   last_heartbeat_at: number | null;
   site_status: SiteStatus;
+  agent_update_to: string | null;
   created_at: number;
 }
 

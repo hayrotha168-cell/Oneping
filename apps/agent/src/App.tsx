@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { DISPLAY_TIME_ZONE } from '@netwatch/shared';
 import type { StatusView } from './types';
+import { UpdatePopup } from './UpdatePopup';
 import './app.css';
 
 const timeFmt = new Intl.DateTimeFormat('en-GB', {
@@ -39,7 +40,10 @@ export function App() {
     return <main className="center">{loadError ?? 'Loading…'}</main>;
   }
   return status.registered ? (
-    <StatusScreen status={status} />
+    <>
+      <StatusScreen status={status} />
+      <UpdatePopup />
+    </>
   ) : (
     <RegisterScreen onRegistered={setStatus} />
   );

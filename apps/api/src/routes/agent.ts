@@ -2,16 +2,19 @@ import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import {
   agentEventsRequestSchema,
+  compareVersions,
   heartbeatRequestSchema,
   registerRequestSchema,
 } from '@netwatch/shared';
 import type {
   AgentConfigResponse,
   AgentEventsResponse,
+  AgentUpdateResponse,
   HeartbeatResponse,
   RegisterResponse,
 } from '@netwatch/shared';
 import { agentAuth } from '../lib/auth';
+import { downloadUrl, releases } from '../lib/releases';
 import { generateAgentToken, normalizeInstallKey, sha256Hex } from '../lib/crypto';
 import { insertEvents } from '../lib/events';
 import { readJson } from '../lib/http';
@@ -47,6 +50,40 @@ agentRoutes.post('/register', async (c) => {
 agentRoutes.use('/config', agentAuth);
 agentRoutes.use('/events', agentAuth);
 agentRoutes.use('/heartbeat', agentAuth);
+agentRoutes.use('/update', agentAuth);
+
+/**
+ * The update this agent may install: the version an owner approved for its site, when it is the
+ * published installer and newer than `current`. 204 = nothing to do. Tauri updater format.
+ */
+agentRoutes.get('/update', async (c) => {
+  const { site_id } = c.get('agent');
+  const current = c.req.query('current') ?? '0';
+  const [site, latest] = await Promise.all([
+    c.env.DB.prepare('SELECT agent_update_to FROM sites WHERE id = ?')
+      .bind(site_id)
+      .first<Pick<SiteRow, 'agent_update_to'>>(),
+    releases.latest(c.env),
+  ]);
+  const target = site?.agent_update_to;
+  const exe = latest?.files.find((f) => f.kind === 'exe');
+  if (
+    !target ||
+    !latest ||
+    !exe?.signature ||
+    latest.version !== target ||
+    compareVersions(target, current) <= 0
+  ) {
+    return c.body(null, 204);
+  }
+  return c.json<AgentUpdateResponse>({
+    version: latest.version,
+    url: downloadUrl(c.env, exe),
+    signature: exe.signature,
+    notes: latest.notes ?? '',
+    pub_date: new Date(latest.built_at).toISOString(),
+  });
+});
 
 agentRoutes.get('/config', async (c) => {
   const { site_id } = c.get('agent');

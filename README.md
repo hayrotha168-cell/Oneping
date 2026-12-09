@@ -47,6 +47,15 @@ alerted.
 If the key may have leaked, use **Rotate key** on the Install tab; agents already registered keep
 working.
 
+## Update the agent on site PCs
+
+1. Bump the agent version, run the release command below, and deploy.
+2. In the dashboard open **Versions** and click **Update** for a site (or **Update all**). Only owners can.
+3. That PC shows a popup; the agent installs when someone there clicks **Install now** and restarts.
+
+Agents before 0.1.3 cannot update themselves: install 0.1.3 on those PCs by hand once.
+Back up `C:Users<you>.taurioneping-updater.key`: without it new versions cannot be signed.
+
 ## Operator tasks
 
 Run from the repository root (Cloudflare login: `pnpm --filter @netwatch/api exec wrangler login`).
@@ -55,7 +64,7 @@ Run from the repository root (Cloudflare login: `pnpm --filter @netwatch/api exe
 | ----------------------------------------------- | ------------------------------------------------------------------------- |
 | Set the Telegram bot token                      | `pnpm --filter @netwatch/api exec wrangler secret put TELEGRAM_BOT_TOKEN` |
 | Apply new D1 migrations                         | `pnpm --filter @netwatch/api db:migrate:remote`                           |
-| Build and stage new agent installers            | `pnpm --filter @netwatch/agent release`                                   |
+| Build and stage new agent installers            | `pnpm --filter @netwatch/agent release -- --notes "What changed"`         |
 | Deploy the API, dashboard and staged installers | `pnpm --filter @netwatch/api run deploy`                                  |
 
 ### Turn on Google and Telegram sign-in (once)

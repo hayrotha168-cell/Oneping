@@ -312,6 +312,27 @@ Dashboard: login page with "Continue with Google" + Telegram widget, `/join/:tok
 - **Done when:** two people sign up (one Google, one Telegram) and see only their own company;
   an invite link adds a member to a company; each company has multiple sites with devices.
 
+### Phase 7 — Agent version manager and update popup (approved 2026-12-09)
+The owner chose: a company owner approves an update per site in the dashboard, then the site PC
+shows a popup and installs only when someone clicks **Install now**; production deploys wait for
+the operator's OK.
+
+- Migration `0003_agent_updates.sql`: `sites.agent_update_to` (approved version, NULL = none).
+- `GET /api/agent/update?current=<v>` (agent token): Tauri updater JSON when the approved version is
+  the published installer and newer than `current`, else 204.
+- `GET /api/admin/agent-versions` (latest release + each site's agent version/hostname/approval);
+  `POST /api/admin/agent-updates` `{site_ids, version}` and `DELETE /api/admin/agent-updates/:siteId`
+  (owner). Only the latest published version can be approved.
+- The release is read from the static `/downloads/agent.json` (Worker `ASSETS` binding), which now
+  carries `notes` and the exe's updater `signature`.
+- Agent: `tauri-plugin-updater`, checks every 10 min, popup with Install now / Later (4 h snooze),
+  signed with `~/.tauri/oneping-updater.key` (public key in `tauri.conf.json`).
+
+- [x] API + tests, dashboard Versions page, agent updater + popup, signed release script
+- [ ] Deploy (migrate remote, deploy) after the operator confirms; install 0.1.3 by hand once
+- **Done when:** an owner clicks Update for a site, that PC shows the popup, and after Install now
+  the Versions page shows the new version as up to date.
+
 ---
 
 ## 9. Conventions

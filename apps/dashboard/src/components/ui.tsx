@@ -30,7 +30,7 @@ const variants: Record<Variant, string> = {
   secondary:
     'border border-black/15 bg-black/[0.03] text-neutral-800 hover:border-black/40 hover:bg-black/[0.08] hover:text-black disabled:text-neutral-400 disabled:hover:border-black/15',
   danger:
-    'border border-red-500/40 bg-red-500/10 text-red-700 hover:bg-red-500 hover:text-black disabled:opacity-40',
+    'border border-red-500/40 bg-red-500/10 text-red-700 hover:bg-red-500 hover:text-white disabled:opacity-40',
   ghost: 'text-neutral-600 hover:bg-black/[0.06] hover:text-black disabled:text-neutral-300',
 };
 
