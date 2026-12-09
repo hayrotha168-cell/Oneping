@@ -87,7 +87,11 @@ export function AgentDownloadCard() {
 }
 
 function ReleaseFiles({ release }: { release: AgentRelease }) {
-  const label = { exe: 'Setup (.exe) — recommended', msi: 'MSI — for IT / Group Policy' };
+  const label = {
+    exe: 'Setup (.exe) — recommended',
+    msi: 'MSI — for IT / Group Policy',
+    zip: 'ZIP — both installers + instructions',
+  };
   return (
     <>
       <div className="mt-4 space-y-2">

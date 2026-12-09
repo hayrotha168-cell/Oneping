@@ -6,7 +6,8 @@
 // NETWATCH_API_URL overrides the API URL baked into the agent.
 // Update packages are signed with the key in TAURI_SIGNING_PRIVATE_KEY, by default
 // ~/.tauri/oneping-updater.key (back it up: agents only accept updates signed by it).
-// Output: apps/dashboard/public/downloads/{OnePing-Agent-Setup.exe, OnePing-Agent.msi, agent.json}
+// Output: apps/dashboard/public/downloads/{OnePing-Agent-Setup.exe, OnePing-Agent.msi,
+//   OnePing-Agent.zip (both installers + README.txt), agent.json}
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
@@ -20,6 +21,7 @@ import {
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { zipSync } from 'fflate';
 
 const PROD_API_URL = 'https://oneping.1dev.biz';
 const agentDir = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -80,6 +82,37 @@ const files = [
   { src: find('msi', '.msi'), name: 'OnePing-Agent.msi', kind: 'msi' },
 ];
 
+/** Install steps shipped inside the ZIP (Windows line endings for Notepad). */
+const readme = [
+  `OnePing Agent ${version} for Windows`,
+  '',
+  'Install',
+  '  1. Run OnePing-Agent-Setup.exe (or OnePing-Agent.msi for IT / Group Policy installs).',
+  '     If Windows SmartScreen appears, click "More info" then "Run anyway".',
+  '  2. OnePing Agent opens after installing. The API URL is already filled in:',
+  `       ${apiUrl}`,
+  '  3. Paste the site install key from the dashboard (Site > Install tab) and click Register.',
+  '',
+  'The agent starts with Windows and runs in the system tray.',
+  'Updates: when your company approves a new version, the agent asks before installing it.',
+  '',
+].join('\r\n');
+
+const zipName = 'OnePing-Agent.zip';
+const zipPath = join(bundleDir, `OnePing-Agent_${version}.zip`);
+writeFileSync(
+  zipPath,
+  zipSync(
+    {
+      [`OnePing-Agent-${version}/OnePing-Agent-Setup.exe`]: readFileSync(files[0].src),
+      [`OnePing-Agent-${version}/OnePing-Agent.msi`]: readFileSync(files[1].src),
+      [`OnePing-Agent-${version}/README.txt`]: new TextEncoder().encode(readme),
+    },
+    { level: 9, mtime: new Date() },
+  ),
+);
+files.push({ src: zipPath, name: zipName, kind: 'zip' });
+
 mkdirSync(outDir, { recursive: true });
 const manifest = {
   version,
@@ -101,4 +134,4 @@ const manifest = {
   }),
 };
 writeFileSync(join(outDir, 'agent.json'), JSON.stringify(manifest, null, 2) + '\n');
-console.log(`Staged ${files.length} installers in ${outDir}. Deploy the API to publish them.`);
+console.log(`Staged ${files.length} downloads in ${outDir}. Deploy the API to publish them.`);

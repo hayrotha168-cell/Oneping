@@ -15,7 +15,7 @@ export function compareVersions(a: string, b: string): number {
 
 /** /downloads/agent.json, written by `pnpm --filter @netwatch/agent release`. */
 export interface AgentManifestFile {
-  kind: 'exe' | 'msi';
+  kind: 'exe' | 'msi' | 'zip';
   name: string;
   size: number;
   sha256: string;

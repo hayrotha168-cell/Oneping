@@ -102,7 +102,7 @@ starts from empty tables, and Telegram is stubbed with `mockTelegram()` (spies o
 - Secrets: `JWT_SECRET` (random, set), `TELEGRAM_BOT_TOKEN` (owner sets with `wrangler secret put`).
 - `apps/dashboard/.env.production`: empty `VITE_API_URL` (same origin), agent URL = production.
 - Installers: `release` copies the NSIS/MSI bundles to `apps/dashboard/public/downloads/` (gitignored)
-  with `agent.json` (version, size, sha256). They ship with the next deploy; the Install tab and the
+  with `agent.json` (version, notes, size, sha256, exe signature) plus `OnePing-Agent.zip` (both installers + README.txt). They ship with the next deploy; the Install tab and the
   header **AGENT** button read `agent.json`. Links carry `?v=<sha>` so the edge cache never serves an
   older build. Downloads are public (they hold no secrets; registering needs an install key).
 - Deploys: **ask the operator before every production deploy, remote migration or installer publish.**

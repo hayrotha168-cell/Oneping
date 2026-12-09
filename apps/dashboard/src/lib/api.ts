@@ -175,7 +175,7 @@ export interface AgentRelease {
   version: string;
   api_url: string;
   built_at: number;
-  files: { kind: 'exe' | 'msi'; name: string; size: number; sha256: string }[];
+  files: { kind: 'exe' | 'msi' | 'zip'; name: string; size: number; sha256: string }[];
 }
 
 export const DOWNLOADS_PATH = '/downloads';
