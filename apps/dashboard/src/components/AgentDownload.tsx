@@ -35,16 +35,21 @@ function DownloadIcon({ className }: { className?: string }) {
   );
 }
 
-/** Header shortcut to the Windows setup.exe; hidden until an installer is published. */
+/**
+ * Header shortcut to the compact ZIP (setup.exe + README); the setup.exe for releases built
+ * before the ZIP existed. Hidden until an installer is published.
+ */
 export function AgentDownloadButton({ compact = false }: { compact?: boolean }) {
   const release = useAgentRelease();
-  const exe = release.data?.files.find((f) => f.kind === 'exe');
-  if (!release.data || !exe) return null;
+  const file =
+    release.data?.files.find((f) => f.kind === 'compact') ??
+    release.data?.files.find((f) => f.kind === 'exe');
+  if (!release.data || !file) return null;
   return (
     <a
-      href={fileUrl(exe)}
+      href={fileUrl(file)}
       download
-      title={`OnePing Agent ${release.data.version} for Windows (${formatSize(exe.size)})`}
+      title={`OnePing Agent ${release.data.version} for Windows, ZIP (${formatSize(file.size)})`}
       className={cx(linkButtonCls, compact && 'px-2.5 py-1 font-mono text-xs tracking-wider')}
     >
       <DownloadIcon />
