@@ -5,11 +5,12 @@ import { BrowserRouter } from 'react-router';
 import { App } from './App';
 import { ApiError } from './lib/api';
 import { ME_KEY } from './lib/auth';
-import { registerServiceWorker } from './components/InstallApp';
+import { lockZoomInInstalledApp, registerServiceWorker } from './components/InstallApp';
 import { useLang } from './lib/i18n';
 import './index.css';
 
 registerServiceWorker();
+lockZoomInInstalledApp();
 
 const queryClient: QueryClient = new QueryClient({
   queryCache: new QueryCache({

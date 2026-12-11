@@ -17,6 +17,32 @@ function isStandalone() {
   );
 }
 
+/**
+ * In the installed app (not in a browser tab) the page does not zoom: no pinch, no double-tap and
+ * no zoom on focusing an input (inputs are 16 px there, see `.pwa` in index.css). The map still
+ * pinch-zooms itself. iOS ignores user-scalable=no, so its pinch gesture is cancelled too.
+ */
+export function lockZoomInInstalledApp() {
+  if (!isStandalone()) return;
+  document.documentElement.classList.add('pwa');
+  document
+    .querySelector('meta[name="viewport"]')
+    ?.setAttribute(
+      'content',
+      'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover',
+    );
+  const cancel = (e: Event) => e.preventDefault();
+  document.addEventListener('gesturestart', cancel);
+  document.addEventListener('gesturechange', cancel);
+  document.addEventListener(
+    'touchmove',
+    (e) => {
+      if (e.touches.length > 1) e.preventDefault();
+    },
+    { passive: false },
+  );
+}
+
 const isIos = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
 
 /** Registers the service worker (production builds only), so the dashboard can be installed. */

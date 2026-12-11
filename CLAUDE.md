@@ -221,6 +221,8 @@ starts from empty tables, and Telegram is stubbed with `mockTelegram()` (spies o
   `public/sw.js` (registered in production builds only, `components/InstallApp.tsx`): pages network-first with the
   cached shell offline, `/assets/*` cache-first; `/api`, `/downloads` and `/version.json` are never cached. Bump
   `CACHE` in sw.js when its rules change. `InstallAppBanner` offers Install (Android) or the Add to Home Screen hint (iPhone).
+  Installed app only (display-mode standalone): `lockZoomInInstalledApp` stops pinch / double-tap / input-focus zoom (viewport
+  `user-scalable=no`, iOS `gesturestart` cancelled, `html.pwa` 16 px inputs); a browser tab still zooms. Leaflet still pinch-zooms the map.
   The Claude browser pane cannot register service workers; test in Chrome.
 
 ### Language (English / Khmer)
