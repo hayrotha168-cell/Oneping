@@ -115,18 +115,24 @@ export async function sendTelegramDocument(
   }
 }
 
-/** Sends a plain-text message. Never logs or returns the bot token. */
+/** Sends a plain-text message (to a forum topic when `threadId` is set). Never logs or returns the bot token. */
 export async function sendTelegram(
   env: Pick<Env, 'TELEGRAM_BOT_TOKEN'>,
   chatId: string | null,
   text: string,
+  threadId?: number | null,
 ): Promise<TelegramResult> {
   if (!env.TELEGRAM_BOT_TOKEN || !chatId) return { ok: false, skipped: true };
   try {
     const res = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ chat_id: chatId, text, disable_web_page_preview: true }),
+      body: JSON.stringify({
+        chat_id: chatId,
+        text,
+        disable_web_page_preview: true,
+        ...(threadId ? { message_thread_id: threadId } : {}),
+      }),
     });
     return res.ok ? { ok: true } : await failure(res);
   } catch (err) {

@@ -148,6 +148,8 @@ export const api = {
   telegramInfo: (id: string) => request<TelegramLinkInfo>('GET', `${sitePath(id)}/telegram`),
   telegramDisconnect: (id: string, kind: TelegramGroupKind) =>
     request<{ ok: true }>('POST', `${sitePath(id)}/telegram/disconnect`, { kind }),
+  telegramTopicRemove: (id: string, type: string) =>
+    request<void>('DELETE', `${sitePath(id)}/telegram/topics/${encodeURIComponent(type)}`),
   sendDailyReport: (id: string) =>
     request<{ ok: true }>('POST', `${sitePath(id)}/daily-report/send`),
 

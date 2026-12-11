@@ -206,26 +206,42 @@ agentRoutes.post('/events', async (c) => {
       .bind(site_id, JSON.stringify([...latest.values()]))
       .run();
 
-    const [site, devices] = await Promise.all([
+    const [site, devices, topics] = await Promise.all([
       c.env.DB.prepare('SELECT name, telegram_chat_id FROM sites WHERE id = ?')
         .bind(site_id)
         .first<Pick<SiteRow, 'name' | 'telegram_chat_id'>>(),
       c.env.DB.prepare('SELECT id, name, ip, type FROM devices WHERE site_id = ?')
         .bind(site_id)
         .all<Pick<DeviceRow, 'id' | 'name' | 'ip' | 'type'>>(),
+      c.env.DB.prepare(
+        'SELECT device_type, chat_id, thread_id FROM telegram_topics WHERE site_id = ?',
+      )
+        .bind(site_id)
+        .all<{ device_type: string; chat_id: string; thread_id: number }>(),
     ]);
-    if (site?.telegram_chat_id) {
+    if (site) {
       const byId = new Map(devices.results.map((d) => [d.id, d]));
+      const topicOf = new Map(topics.results.map((t) => [t.device_type.toLowerCase(), t]));
       const messages = fresh.flatMap((e) => {
         const d = byId.get(e.device_id);
         if (!d) return [];
-        if (e.event === 'DOWN') return [deviceDownMessage(site.name, d, e.occurred_at)];
-        if (e.event === 'UNSTABLE') return [deviceUnstableMessage(site.name, d, e.occurred_at)];
-        return [deviceUpMessage(site.name, d, e.downtime_sec ?? null)];
+        const text =
+          e.event === 'DOWN'
+            ? deviceDownMessage(site.name, d, e.occurred_at)
+            : e.event === 'UNSTABLE'
+              ? deviceUnstableMessage(site.name, d, e.occurred_at)
+              : deviceUpMessage(site.name, d, e.downtime_sec ?? null);
+        return [{ text, topic: topicOf.get(d.type.toLowerCase()) }];
       });
       c.executionCtx.waitUntil(
         (async () => {
-          for (const text of messages) await sendTelegram(c.env, site.telegram_chat_id, text);
+          for (const { text, topic } of messages) {
+            // A device type with a topic goes there; if the topic was deleted, to the alert group.
+            const sent = topic
+              ? await sendTelegram(c.env, topic.chat_id, text, topic.thread_id)
+              : undefined;
+            if (!sent?.ok) await sendTelegram(c.env, site.telegram_chat_id, text);
+          }
         })(),
       );
     }

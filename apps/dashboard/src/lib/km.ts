@@ -496,4 +496,13 @@ export const KM: Record<string, string> = {
   'UNSTABLE when {f} or more of the last {w} pings failed but the device answers again; back UP after {w} good pings in a row. Needs agent {v}+.':
     'មិនស្ថិរភាព នៅពេល ping {f} ឬច្រើនជាងនេះ ក្នុងចំណោម {w} ចុងក្រោយបរាជ័យ ប៉ុន្តែឧបករណ៍ឆ្លើយតបវិញ។ ត្រឡប់ជាដំណើរការវិញក្រោយ ping ល្អ {w} ដងជាប់គ្នា។ ត្រូវការ Agent {v}+។',
   'UNSTABLE is off for this site.': 'មិនស្ថិរភាព ត្រូវបានបិទសម្រាប់ទីតាំងនេះ។',
+  // components/TelegramGroups.tsx (topics)
+  'Topics by device type': 'Topic តាមប្រភេទឧបករណ៍',
+  'In a group with Topics, each device type can go to its own topic (for example Camera → Camera). Other types and site messages go to the alert log group.':
+    'ក្នុងក្រុមដែលមាន Topics ប្រភេទឧបករណ៍នីមួយៗអាចទៅ Topic រៀងៗខ្លួន (ឧ. Camera → Camera)។ ប្រភេទផ្សេងទៀត និងសារទីតាំង ទៅក្រុមកំណត់ហេតុជូនដំណឹង។',
+  topic: 'Topic',
+  'Open the topic in Telegram (the bot must be in that group).':
+    'បើក Topic នៅក្នុង Telegram (bot ត្រូវតែនៅក្នុងក្រុមនោះ)។',
+  'Pick the device type and send this message inside the topic:':
+    'ជ្រើសប្រភេទឧបករណ៍ ហើយផ្ញើសារនេះនៅក្នុង Topic៖',
 };

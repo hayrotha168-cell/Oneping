@@ -174,6 +174,10 @@ starts from empty tables, and Telegram is stubbed with `mockTelegram()` (spies o
   follows group→supergroup moves and replies in Khmer + English. `GET /api/admin/sites/:id/telegram` registers the
   webhook (https only, so local dev never takes over the live bot); `POST …/telegram/disconnect {kind}` clears a group
   and changes the code. Dashboard: `components/TelegramGroups.tsx` on Settings (polls every 5 s until linked).
+- Topics (migration 0015 `telegram_topics`, per site + device type → chat + `message_thread_id`): sent as `/topic <code> <type>`
+  inside a forum topic (`linkTopic` in telegramLink.ts; type must be a company device type, renames follow). Device DOWN/UP/UNSTABLE
+  alerts of that type go to the topic; if that send fails (topic deleted) they go to the alert group. Site offline/online and
+  untyped alerts always use the alert group. Settings → Telegram groups → Topics by device type (`TopicsSection`).
 - Messages: `groupMessage()` = `🏢 site` + Khmer line + English line (RoomRental style).
 - PDF: `lib/dailyReport.ts` (data from `loadReport`) drawn with pdf-lib in `lib/pdf.ts`; standard fonts only cover
   Latin-1, so other characters (e.g. Khmer) print as "?". Sent with `sendTelegramDocument` (multipart).

@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { telegramDisconnectRequestSchema } from '@netwatch/shared';
-import type { TelegramGroupKind, TelegramLinkInfo } from '@netwatch/shared';
+import type { TelegramGroupKind, TelegramLinkInfo, TelegramTopicInfo } from '@netwatch/shared';
 import { notFound, readJson } from '../lib/http';
 import type { AppEnv, SiteRow } from '../types';
 import { bytesToBase64Url, randomBytes, timingSafeEqualStr } from '../lib/crypto';
@@ -45,6 +45,14 @@ telegramLinkRoutes.get('/sites/:id/telegram', async (c) => {
     webhook_ready: await ensureWebhook(c.env),
     alerts: { connected: !!site.telegram_chat_id, title: site.telegram_chat_title },
     report: { connected: !!site.telegram_report_chat_id, title: site.telegram_report_chat_title },
+    topics: (
+      await c.env.DB.prepare(
+        `SELECT device_type, chat_title, topic_name FROM telegram_topics
+          WHERE site_id = ? ORDER BY device_type`,
+      )
+        .bind(site.id)
+        .all<TelegramTopicInfo>()
+    ).results,
   };
   return c.json(info);
 });
@@ -64,6 +72,14 @@ telegramLinkRoutes.post('/sites/:id/telegram/disconnect', async (c) => {
   return c.json({ ok: true });
 });
 
+telegramLinkRoutes.delete('/sites/:id/telegram/topics/:type', async (c) => {
+  const site = await getSite(c.env.DB, c.get('user').company_id, c.req.param('id'));
+  await c.env.DB.prepare('DELETE FROM telegram_topics WHERE site_id = ? AND device_type = ?')
+    .bind(site.id, c.req.param('type'))
+    .run();
+  return c.body(null, 204);
+});
+
 // ---------- Bot webhook (mounted at /api/telegram) ----------
 
 interface TgChat {
@@ -75,6 +91,11 @@ interface TgMessage {
   chat: TgChat;
   text?: string;
   migrate_to_chat_id?: number;
+  /** Set on messages inside a forum topic. */
+  message_thread_id?: number;
+  is_topic_message?: boolean;
+  /** In a topic, the topic's first service message (it carries the topic name). */
+  reply_to_message?: { forum_topic_created?: { name?: string } };
 }
 interface TgUpdate {
   message?: TgMessage;
@@ -82,6 +103,8 @@ interface TgUpdate {
 }
 
 const COMMAND = /^\/(connect|report)(?:@\w+)?\s+([A-Za-z0-9_-]{8,64})$/;
+/** "/topic <code> <device type>", sent inside a forum topic. */
+const TOPIC_COMMAND = /^\/topic(?:@\w+)?\s+([A-Za-z0-9_-]{8,64})\s+(.{1,40})$/;
 
 export const telegramWebhook = new Hono<AppEnv>();
 
@@ -107,6 +130,7 @@ telegramWebhook.post('/webhook', async (c) => {
       db
         .prepare('UPDATE sites SET telegram_report_chat_id = ? WHERE telegram_report_chat_id = ?')
         .bind(next, chatId),
+      db.prepare('UPDATE telegram_topics SET chat_id = ? WHERE chat_id = ?').bind(next, chatId),
     ]);
     return c.json({ ok: true });
   }
@@ -121,6 +145,12 @@ telegramWebhook.post('/webhook', async (c) => {
           'Add this bot to a Telegram group, then send the command from OnePing (site → Settings) in that group.',
       );
     }
+    return c.json({ ok: true });
+  }
+
+  const topic = TOPIC_COMMAND.exec(text);
+  if (topic) {
+    await linkTopic(c.env, msg, topic[1] ?? '', (topic[2] ?? '').trim());
     return c.json({ ok: true });
   }
 
@@ -144,3 +174,60 @@ telegramWebhook.post('/webhook', async (c) => {
   await sendTelegram(c.env, chatId, reply);
   return c.json({ ok: true });
 });
+
+/** Links a forum topic to one device type of the site whose code is given. */
+async function linkTopic(env: Env, msg: TgMessage, code: string, typeName: string) {
+  const db = env.DB;
+  const chatId = String(msg.chat.id);
+  const threadId = msg.is_topic_message ? msg.message_thread_id : undefined;
+  const reply = (text: string) => sendTelegram(env, chatId, text, threadId);
+  const site = await db
+    .prepare('SELECT id, company_id, name FROM sites WHERE telegram_link_code = ?')
+    .bind(code)
+    .first<{ id: string; company_id: string; name: string }>();
+  if (!site) {
+    await reply(
+      'លេខកូដនេះមិនត្រឹមត្រូវទេ។\nThis code is not valid. Copy it again from the site’s Settings in OnePing.',
+    );
+    return;
+  }
+  if (!threadId) {
+    await reply(
+      `🏢 ${site.name}\nសូមផ្ញើពាក្យបញ្ជានេះនៅក្នុង Topic (មិនមែន General)។\nSend this command inside a topic (not General).`,
+    );
+    return;
+  }
+  const { results: types } = await db
+    .prepare('SELECT name FROM device_types WHERE company_id = ? ORDER BY name')
+    .bind(site.company_id)
+    .all<{ name: string }>();
+  const type = types.find((t) => t.name.toLowerCase() === typeName.toLowerCase());
+  if (!type) {
+    const list = types.map((t) => t.name).join(', ');
+    await reply(
+      `🏢 ${site.name}\nរកមិនឃើញប្រភេទ "${typeName}" ទេ។ ប្រភេទដែលមាន៖ ${list}\nNo device type "${typeName}". Types: ${list}`,
+    );
+    return;
+  }
+  await db
+    .prepare(
+      `INSERT INTO telegram_topics (site_id, device_type, chat_id, thread_id, chat_title, topic_name, created_at)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+       ON CONFLICT (site_id, device_type) DO UPDATE SET
+         chat_id = excluded.chat_id, thread_id = excluded.thread_id,
+         chat_title = excluded.chat_title, topic_name = excluded.topic_name`,
+    )
+    .bind(
+      site.id,
+      type.name,
+      chatId,
+      threadId,
+      msg.chat.title ?? null,
+      msg.reply_to_message?.forum_topic_created?.name ?? null,
+      Date.now(),
+    )
+    .run();
+  await reply(
+    `🏢 ${site.name}\n✅ Topic នេះនឹងទទួលការជូនដំណឹងរបស់ឧបករណ៍ប្រភេទ ${type.name}។\nThis topic will now get the ${type.name} device alerts.`,
+  );
+}

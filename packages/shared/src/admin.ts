@@ -269,6 +269,14 @@ export interface TelegramLinkInfo {
   webhook_ready: boolean;
   alerts: TelegramGroupInfo;
   report: TelegramGroupInfo;
+  /** Device types whose alerts go to a forum topic ("/topic <code> <type>" sent in the topic). */
+  topics: TelegramTopicInfo[];
+}
+
+export interface TelegramTopicInfo {
+  device_type: string;
+  chat_title: string | null;
+  topic_name: string | null;
 }
 
 // POST /api/admin/sites/:id/devices/delete  — several devices at once

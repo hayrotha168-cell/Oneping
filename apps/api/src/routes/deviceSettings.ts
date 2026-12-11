@@ -81,6 +81,11 @@ deviceSettingsRoutes.patch('/device-types/:name', async (c) => {
       .prepare('UPDATE default_devices SET type = ? WHERE company_id = ? AND type = ?')
       .bind(to, companyId, current.name),
     db
+      .prepare(
+        `UPDATE telegram_topics SET device_type = ? WHERE device_type = ? AND site_id IN (${COMPANY_SITES})`,
+      )
+      .bind(to, current.name, companyId),
+    db
       .prepare('UPDATE device_types SET name = ? WHERE company_id = ? AND name = ?')
       .bind(to, companyId, current.name),
   ]);
