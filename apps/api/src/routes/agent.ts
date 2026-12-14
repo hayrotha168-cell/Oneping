@@ -24,6 +24,7 @@ import {
   deviceDownMessage,
   deviceUnstableMessage,
   deviceUpMessage,
+  sendSiteAlert,
   sendTelegram,
   siteOnlineMessage,
 } from '../lib/telegram';
@@ -207,9 +208,9 @@ agentRoutes.post('/events', async (c) => {
       .run();
 
     const [site, devices, topics] = await Promise.all([
-      c.env.DB.prepare('SELECT name, telegram_chat_id FROM sites WHERE id = ?')
+      c.env.DB.prepare('SELECT name, telegram_chat_id, telegram_thread_id FROM sites WHERE id = ?')
         .bind(site_id)
-        .first<Pick<SiteRow, 'name' | 'telegram_chat_id'>>(),
+        .first<Pick<SiteRow, 'name' | 'telegram_chat_id' | 'telegram_thread_id'>>(),
       c.env.DB.prepare('SELECT id, name, ip, type FROM devices WHERE site_id = ?')
         .bind(site_id)
         .all<Pick<DeviceRow, 'id' | 'name' | 'ip' | 'type'>>(),
@@ -236,11 +237,11 @@ agentRoutes.post('/events', async (c) => {
       c.executionCtx.waitUntil(
         (async () => {
           for (const { text, topic } of messages) {
-            // A device type with a topic goes there; if the topic was deleted, to the alert group.
+            // A device type with a topic goes there; if the topic was deleted, to the alert log.
             const sent = topic
               ? await sendTelegram(c.env, topic.chat_id, text, topic.thread_id)
               : undefined;
-            if (!sent?.ok) await sendTelegram(c.env, site.telegram_chat_id, text);
+            if (!sent?.ok) await sendSiteAlert(c.env, site, text);
           }
         })(),
       );
@@ -261,7 +262,7 @@ agentRoutes.post('/heartbeat', async (c) => {
       .prepare(
         `UPDATE sites SET site_status = 'online'
           WHERE id = ? AND site_status = 'offline'
-          RETURNING name, telegram_chat_id, offline_alert`,
+          RETURNING name, telegram_chat_id, telegram_thread_id, offline_alert`,
       )
       .bind(agent.site_id),
     db
@@ -302,7 +303,7 @@ agentRoutes.post('/heartbeat', async (c) => {
     throw new HTTPException(401, { message: 'Site no longer exists' });
 
   const back = cameBack?.results[0] as
-    Pick<SiteRow, 'name' | 'telegram_chat_id' | 'offline_alert'> | undefined;
+    Pick<SiteRow, 'name' | 'telegram_chat_id' | 'telegram_thread_id' | 'offline_alert'> | undefined;
   if (back) {
     await insertEvents(
       db,
@@ -320,9 +321,7 @@ agentRoutes.post('/heartbeat', async (c) => {
       now,
     );
     if (back.offline_alert === 1)
-      c.executionCtx.waitUntil(
-        sendTelegram(c.env, back.telegram_chat_id, siteOnlineMessage(back.name)),
-      );
+      c.executionCtx.waitUntil(sendSiteAlert(c.env, back, siteOnlineMessage(back.name)));
   }
 
   return c.json<HeartbeatResponse>({

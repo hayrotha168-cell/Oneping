@@ -21,7 +21,7 @@ import type {
 import { userAuth } from '../lib/auth';
 import { generateInstallKey } from '../lib/crypto';
 import { isUniqueViolation, notFound, parseWith, readJson } from '../lib/http';
-import { sendTelegram, testMessage } from '../lib/telegram';
+import { sendSiteAlert, testMessage } from '../lib/telegram';
 import { companyRoutes } from './company';
 import { reportRoutes } from './reports';
 import { updateRoutes } from './updates';
@@ -132,10 +132,14 @@ adminRoutes.patch('/sites/:id', async (c) => {
   const id = c.req.param('id');
   const body = await readJson(c, updateSiteRequestSchema);
   const fields = SITE_FIELDS.filter((f) => body[f] !== undefined);
-  // A chat set by ID has no known group name.
+  // A chat set by ID has no known group name or topic.
   const titleReset =
-    (body.telegram_chat_id !== undefined ? ' telegram_chat_title = NULL,' : '') +
-    (body.telegram_report_chat_id !== undefined ? ' telegram_report_chat_title = NULL,' : '');
+    (body.telegram_chat_id !== undefined
+      ? ' telegram_chat_title = NULL, telegram_thread_id = NULL,'
+      : '') +
+    (body.telegram_report_chat_id !== undefined
+      ? ' telegram_report_chat_title = NULL, telegram_report_thread_id = NULL,'
+      : '');
   const res = await c.env.DB.prepare(
     `UPDATE sites SET ${fields.map((f) => `${f} = ?`).join(', ')},${titleReset}
             config_version = config_version + 1
@@ -207,7 +211,7 @@ adminRoutes.post('/sites/:id/telegram-test', async (c) => {
   if (!c.env.TELEGRAM_BOT_TOKEN) {
     throw new HTTPException(503, { message: 'TELEGRAM_BOT_TOKEN is not configured' });
   }
-  const result = await sendTelegram(c.env, site.telegram_chat_id, testMessage(site.name));
+  const result = await sendSiteAlert(c.env, site, testMessage(site.name));
   if (!result.ok) throw new HTTPException(502, { message: `Telegram error: ${result.error}` });
   return c.json({ ok: true });
 });

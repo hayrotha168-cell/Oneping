@@ -41,6 +41,9 @@ export interface SiteRow {
   install_key: string;
   telegram_chat_id: string | null;
   telegram_report_chat_id: string | null;
+  /** Forum topic of the alert log / report chat; null = the group itself. */
+  telegram_thread_id: number | null;
+  telegram_report_thread_id: number | null;
   telegram_link_code: string | null;
   telegram_chat_title: string | null;
   telegram_report_chat_title: string | null;

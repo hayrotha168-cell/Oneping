@@ -302,7 +302,8 @@ export const KM: Record<string, string> = {
   'Disconnect group': 'ផ្ដាច់ក្រុម',
   Add: 'បន្ថែម',
   'to your Telegram group.': 'ទៅក្នុងក្រុម Telegram របស់អ្នក។',
-  'Send this message in the group:': 'ផ្ញើសារនេះក្នុងក្រុម៖',
+  'Send this message in the group, or inside the topic you want:':
+    'ផ្ញើសារនេះក្នុងក្រុម ឬនៅក្នុង Topic ដែលអ្នកចង់បាន៖',
   'Check again': 'ពិនិត្យម្ដងទៀត',
   'The bot answers in the group when it is linked. This page updates by itself.':
     'Bot នឹងឆ្លើយតបក្នុងក្រុមនៅពេលភ្ជាប់រួច។ ទំព័រនេះធ្វើបច្ចុប្បន្នភាពដោយខ្លួនឯង។',
@@ -499,8 +500,11 @@ export const KM: Record<string, string> = {
   'UNSTABLE is off for this site.': 'មិនស្ថិរភាព ត្រូវបានបិទសម្រាប់ទីតាំងនេះ។',
   // components/TelegramGroups.tsx (topics)
   'Topics by device type': 'Topic តាមប្រភេទឧបករណ៍',
-  'In a group with Topics, each device type can go to its own topic (for example Camera → Camera). Other types and site messages go to the alert log group.':
-    'ក្នុងក្រុមដែលមាន Topics ប្រភេទឧបករណ៍នីមួយៗអាចទៅ Topic រៀងៗខ្លួន (ឧ. Camera → Camera)។ ប្រភេទផ្សេងទៀត និងសារទីតាំង ទៅក្រុមកំណត់ហេតុជូនដំណឹង។',
+  'In a group with Topics, each device type can go to its own topic (for example Camera → Camera). Other types and site messages go to the alert log.':
+    'ក្នុងក្រុមដែលមាន Topics ប្រភេទឧបករណ៍នីមួយៗអាចទៅ Topic រៀងៗខ្លួន (ឧ. Camera → Camera)។ ប្រភេទផ្សេងទៀត និងសារទីតាំង ទៅកំណត់ហេតុជូនដំណឹង។',
+  'Send to a topic or another group': 'ផ្ញើទៅ Topic ឬក្រុមផ្សេង',
+  'Send this message inside the topic you want. In General, it goes back to the whole group:':
+    'ផ្ញើសារនេះនៅក្នុង Topic ដែលអ្នកចង់បាន។ បើផ្ញើក្នុង General វានឹងត្រឡប់ទៅក្រុមទាំងមូលវិញ៖',
   topic: 'Topic',
   'Open the topic in Telegram (the bot must be in that group).':
     'បើក Topic នៅក្នុង Telegram (bot ត្រូវតែនៅក្នុងក្រុមនោះ)។',

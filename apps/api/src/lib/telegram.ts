@@ -96,10 +96,12 @@ export async function sendTelegramDocument(
   chatId: string | null,
   file: { name: string; type: string; bytes: Uint8Array },
   caption: string,
+  threadId?: number | null,
 ): Promise<TelegramResult> {
   if (!env.TELEGRAM_BOT_TOKEN || !chatId) return { ok: false, skipped: true };
   const form = new FormData();
   form.append('chat_id', chatId);
+  if (threadId) form.append('message_thread_id', String(threadId));
   form.append('caption', caption.slice(0, 1024));
   form.append('document', new Blob([file.bytes], { type: file.type }), file.name);
   try {
@@ -141,6 +143,45 @@ export async function sendTelegram(
     return { ok: false, error: message };
   }
 }
+
+/**
+ * Sends to a group's topic, or to the group itself when that topic was deleted or closed, so the
+ * message still arrives. Other errors are returned as they are.
+ */
+export async function withTopicFallback(
+  threadId: number | null,
+  send: (threadId: number | null) => Promise<TelegramResult>,
+): Promise<TelegramResult> {
+  const result = await send(threadId);
+  if (result.ok || !threadId || !/thread|topic/i.test(result.error ?? '')) return result;
+  return send(null);
+}
+
+/** Sends to the site's alert log: its topic when it has one, else the group. */
+export const sendSiteAlert = (
+  env: Pick<Env, 'TELEGRAM_BOT_TOKEN'>,
+  site: { telegram_chat_id: string | null; telegram_thread_id: number | null },
+  text: string,
+) =>
+  withTopicFallback(site.telegram_thread_id, (thread) =>
+    sendTelegram(env, site.telegram_chat_id, text, thread),
+  );
+
+/** Sends the daily PDF to the site's report chat: its topic when it has one, else the group. */
+export const sendSiteReport = (
+  env: Pick<Env, 'TELEGRAM_BOT_TOKEN'>,
+  site: { telegram_report_chat_id: string | null; telegram_report_thread_id: number | null },
+  report: { fileName: string; pdf: Uint8Array; caption: string },
+) =>
+  withTopicFallback(site.telegram_report_thread_id, (thread) =>
+    sendTelegramDocument(
+      env,
+      site.telegram_report_chat_id,
+      { name: report.fileName, type: 'application/pdf', bytes: report.pdf },
+      report.caption,
+      thread,
+    ),
+  );
 
 interface DeviceInfo {
   name: string;

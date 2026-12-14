@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:test';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { TelegramLinkInfo } from '@netwatch/shared';
+import { detectOfflineSites } from '../src/cron';
 import { webhookSecret } from '../src/lib/telegram';
 import { call, json, login, mockTelegram, setupSite } from './helpers';
 
@@ -245,5 +246,105 @@ describe('Telegram topics per device type', () => {
       n: number;
     }>();
     expect(n?.n).toBe(0);
+  });
+});
+
+describe('Alert log and report in a topic', () => {
+  const link = async (f: Awaited<ReturnType<typeof setupSite>>) =>
+    json<TelegramLinkInfo>(
+      await call(`/api/admin/sites/${f.siteId}/telegram`, { cookie: f.cookie }),
+    );
+  const sendReport = (f: Awaited<ReturnType<typeof setupSite>>) =>
+    call(`/api/admin/sites/${f.siteId}/daily-report/send`, { method: 'POST', cookie: f.cookie });
+  const testAlert = (f: Awaited<ReturnType<typeof setupSite>>) =>
+    call(`/api/admin/sites/${f.siteId}/telegram-test`, { method: 'POST', cookie: f.cookie });
+
+  it('sends each to the topic its command came from, and back to General', async () => {
+    const f = await setupSite();
+    const tg = mockTelegram();
+    const { code } = await link(f);
+    await hook(topicMessage(`/connect ${code}`, 11, 'Alerts'));
+    expect(sentBodies(tg).at(-1)).toMatchObject({ chat_id: '-100555', message_thread_id: 11 });
+    expect(sentBodies(tg).at(-1)?.text).toContain('This topic will now get DOWN / UP alerts.');
+    await hook(topicMessage(`/report ${code}`, 12, 'Reports'));
+    expect(await link(f)).toMatchObject({
+      alerts: { connected: true, title: 'Hotel IT → # Alerts' },
+      report: { connected: true, title: 'Hotel IT → # Reports' },
+    });
+
+    // Site offline (cron), site back online (heartbeat) and a device type without a topic.
+    tg.spy.mockClear();
+    const now = Date.now();
+    await env.DB.prepare(
+      "UPDATE sites SET site_status = 'online', last_heartbeat_at = ? WHERE id = ?",
+    )
+      .bind(now - 3_600_000, f.siteId)
+      .run();
+    expect(await detectOfflineSites(env, now)).toEqual([f.siteId]);
+    await call('/api/agent/heartbeat', {
+      token: f.token,
+      body: { agent_version: '0.1.11', statuses: [] },
+    });
+    await call('/api/agent/events', {
+      token: f.token,
+      body: {
+        events: [
+          { id: crypto.randomUUID(), device_id: f.deviceIds[0], event: 'DOWN', occurred_at: now },
+        ],
+      },
+    });
+    const alerts = sentBodies(tg);
+    expect(alerts).toHaveLength(3);
+    for (const b of alerts) expect(b).toMatchObject({ chat_id: '-100555', message_thread_id: 11 });
+
+    tg.spy.mockClear();
+    expect((await sendReport(f)).status).toBe(200);
+    const form = (tg.spy.mock.calls.at(-1) as [string, RequestInit])[1].body as FormData;
+    expect(form.get('chat_id')).toBe('-100555');
+    expect(form.get('message_thread_id')).toBe('12');
+
+    await hook(groupMessage(`/connect ${code}`));
+    tg.spy.mockClear();
+    expect((await testAlert(f)).status).toBe(200);
+    expect(sentBodies(tg).at(-1)?.message_thread_id).toBeUndefined();
+  });
+
+  it('falls back to the group when the topic is gone, and clears it on disconnect', async () => {
+    const f = await setupSite();
+    await env.DB.prepare(
+      `UPDATE sites SET telegram_thread_id = 11, telegram_report_chat_id = '-100555',
+                        telegram_report_thread_id = 12 WHERE id = ?`,
+    )
+      .bind(f.siteId)
+      .run();
+    const threads: (string | null)[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+      const body = init?.body;
+      const thread =
+        body instanceof FormData
+          ? (body.get('message_thread_id') as string | null)
+          : String((JSON.parse(String(body)) as SentBody).message_thread_id ?? '') || null;
+      threads.push(thread);
+      return thread
+        ? Response.json(
+            { ok: false, description: 'Bad Request: message thread not found' },
+            { status: 400 },
+          )
+        : Response.json({ ok: true });
+    });
+    expect((await testAlert(f)).status).toBe(200);
+    expect((await sendReport(f)).status).toBe(200);
+    expect(threads).toEqual(['11', null, '12', null]);
+
+    await call(`/api/admin/sites/${f.siteId}/telegram/disconnect`, {
+      body: { kind: 'alerts' },
+      cookie: f.cookie,
+    });
+    const row = await env.DB.prepare(
+      'SELECT telegram_thread_id AS a, telegram_report_thread_id AS r FROM sites WHERE id = ?',
+    )
+      .bind(f.siteId)
+      .first();
+    expect(row).toEqual({ a: null, r: 12 });
   });
 });

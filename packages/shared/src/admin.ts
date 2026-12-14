@@ -256,7 +256,7 @@ export const telegramDisconnectRequestSchema = z.object({ kind: telegramGroupKin
 
 export interface TelegramGroupInfo {
   connected: boolean;
-  /** The group's name when it was linked from Telegram; null when set by chat ID. */
+  /** The group's name ("Group → # Topic" when it goes to a topic); null when set by chat ID. */
   title: string | null;
 }
 

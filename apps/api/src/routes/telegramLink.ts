@@ -10,9 +10,17 @@ import { botUsername, ensureWebhook, sendTelegram, webhookSecret } from '../lib/
 /** 72 random bits, base64url: what a group sends as "/connect <code>". */
 export const newLinkCode = () => bytesToBase64Url(randomBytes(9));
 
-const COLUMNS: Record<TelegramGroupKind, { chat: string; title: string }> = {
-  alerts: { chat: 'telegram_chat_id', title: 'telegram_chat_title' },
-  report: { chat: 'telegram_report_chat_id', title: 'telegram_report_chat_title' },
+const COLUMNS: Record<TelegramGroupKind, { chat: string; title: string; thread: string }> = {
+  alerts: {
+    chat: 'telegram_chat_id',
+    title: 'telegram_chat_title',
+    thread: 'telegram_thread_id',
+  },
+  report: {
+    chat: 'telegram_report_chat_id',
+    title: 'telegram_report_chat_title',
+    thread: 'telegram_report_thread_id',
+  },
 };
 
 async function getSite(db: D1Database, companyId: string, id: string): Promise<SiteRow> {
@@ -63,7 +71,7 @@ telegramLinkRoutes.post('/sites/:id/telegram/disconnect', async (c) => {
   const col = COLUMNS[kind];
   // A new code too, so the old one cannot link a group again without someone copying it.
   await c.env.DB.prepare(
-    `UPDATE sites SET ${col.chat} = NULL, ${col.title} = NULL, telegram_link_code = ?,
+    `UPDATE sites SET ${col.chat} = NULL, ${col.title} = NULL, ${col.thread} = NULL, telegram_link_code = ?,
             config_version = config_version + 1
       WHERE id = ?`,
   )
@@ -102,6 +110,10 @@ interface TgUpdate {
   channel_post?: TgMessage;
 }
 
+/** The forum topic a message was sent in; undefined in General and in groups without topics. */
+const topicOf = (msg: TgMessage) => (msg.is_topic_message ? msg.message_thread_id : undefined);
+
+/** "/connect <code>" or "/report <code>", in a group or inside one of its topics. */
 const COMMAND = /^\/(connect|report)(?:@\w+)?\s+([A-Za-z0-9_-]{8,64})$/;
 /** "/topic <code> <device type>", sent inside a forum topic. */
 const TOPIC_COMMAND = /^\/topic(?:@\w+)?\s+([A-Za-z0-9_-]{8,64})\s+(.{1,40})$/;
@@ -158,20 +170,29 @@ telegramWebhook.post('/webhook', async (c) => {
   if (!match) return c.json({ ok: true }); // ignore ordinary group chatter
   const kind: TelegramGroupKind = match[1] === 'report' ? 'report' : 'alerts';
   const col = COLUMNS[kind];
+  const threadId = topicOf(msg);
+  // The topic is kept in the title ("Hotel IT → # Alerts"), so the dashboard shows where it goes.
+  const topicName = msg.reply_to_message?.forum_topic_created?.name;
+  const title = threadId
+    ? `${msg.chat.title ?? chatId} → ${topicName ? `# ${topicName}` : 'Topic'}`
+    : (msg.chat.title ?? null);
   const site = await db
     .prepare(
-      `UPDATE sites SET ${col.chat} = ?, ${col.title} = ?, config_version = config_version + 1
+      `UPDATE sites SET ${col.chat} = ?, ${col.title} = ?, ${col.thread} = ?,
+              config_version = config_version + 1
         WHERE telegram_link_code = ? RETURNING name, report_time`,
     )
-    .bind(chatId, msg.chat.title ?? null, match[2])
+    .bind(chatId, title, threadId ?? null, match[2])
     .first<{ name: string; report_time: string }>();
 
+  const km = threadId ? 'Topic' : 'ក្រុម';
+  const en = threadId ? 'topic' : 'group';
   const reply = !site
     ? 'លេខកូដនេះមិនត្រឹមត្រូវទេ។\nThis code is not valid. Copy it again from the site’s Settings in OnePing.'
     : kind === 'alerts'
-      ? `🏢 ${site.name}\n✅ ក្រុមនេះនឹងទទួលការជូនដំណឹង ដាច់ / ដំណើរការវិញ។\nThis group will now get DOWN / UP alerts.`
-      : `🏢 ${site.name}\n📊 ក្រុមនេះនឹងទទួលរបាយការណ៍ប្រចាំថ្ងៃ (PDF) ម៉ោង ${site.report_time}។\nThis group will now get the daily PDF report at ${site.report_time}.`;
-  await sendTelegram(c.env, chatId, reply);
+      ? `🏢 ${site.name}\n✅ ${km}នេះនឹងទទួលការជូនដំណឹង ដាច់ / ដំណើរការវិញ។\nThis ${en} will now get DOWN / UP alerts.`
+      : `🏢 ${site.name}\n📊 ${km}នេះនឹងទទួលរបាយការណ៍ប្រចាំថ្ងៃ (PDF) ម៉ោង ${site.report_time}។\nThis ${en} will now get the daily PDF report at ${site.report_time}.`;
+  await sendTelegram(c.env, chatId, reply, threadId);
   return c.json({ ok: true });
 });
 
@@ -179,7 +200,7 @@ telegramWebhook.post('/webhook', async (c) => {
 async function linkTopic(env: Env, msg: TgMessage, code: string, typeName: string) {
   const db = env.DB;
   const chatId = String(msg.chat.id);
-  const threadId = msg.is_topic_message ? msg.message_thread_id : undefined;
+  const threadId = topicOf(msg);
   const reply = (text: string) => sendTelegram(env, chatId, text, threadId);
   const site = await db
     .prepare('SELECT id, company_id, name FROM sites WHERE telegram_link_code = ?')

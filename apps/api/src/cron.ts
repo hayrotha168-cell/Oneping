@@ -1,7 +1,7 @@
 import { SITE_OFFLINE_AFTER_MS } from '@netwatch/shared';
 import { insertEvents } from './lib/events';
 import { REPORT_GRACE_MS, buildDailyReport, lastReportTime } from './lib/dailyReport';
-import { sendTelegram, sendTelegramDocument, siteOfflineMessage } from './lib/telegram';
+import { sendSiteAlert, sendSiteReport, siteOfflineMessage } from './lib/telegram';
 import type { SiteRow } from './types';
 
 /**
@@ -16,10 +16,12 @@ export async function detectOfflineSites(env: Env, now: number): Promise<string[
     `UPDATE sites SET site_status = 'offline'
       WHERE site_status = 'online' AND last_heartbeat_at IS NOT NULL AND last_heartbeat_at < ?1
         AND (agent_updating_until IS NULL OR agent_updating_until <= ?2)
-      RETURNING id, name, telegram_chat_id, offline_alert`,
+      RETURNING id, name, telegram_chat_id, telegram_thread_id, offline_alert`,
   )
     .bind(now - SITE_OFFLINE_AFTER_MS, now)
-    .all<Pick<SiteRow, 'id' | 'name' | 'telegram_chat_id' | 'offline_alert'>>();
+    .all<
+      Pick<SiteRow, 'id' | 'name' | 'telegram_chat_id' | 'telegram_thread_id' | 'offline_alert'>
+    >();
 
   for (const site of results) {
     await insertEvents(
@@ -37,8 +39,7 @@ export async function detectOfflineSites(env: Env, now: number): Promise<string[
       ],
       now,
     );
-    if (site.offline_alert === 1)
-      await sendTelegram(env, site.telegram_chat_id, siteOfflineMessage(site.name));
+    if (site.offline_alert === 1) await sendSiteAlert(env, site, siteOfflineMessage(site.name));
   }
   return results.map((s) => s.id);
 }
@@ -51,12 +52,19 @@ export async function detectOfflineSites(env: Env, now: number): Promise<string[
 export async function sendDailyReports(env: Env, now: number): Promise<string[]> {
   if (!env.TELEGRAM_BOT_TOKEN) return [];
   const { results: sites } = await env.DB.prepare(
-    `SELECT id, company_id, name, telegram_report_chat_id, report_time, last_report_at
+    `SELECT id, company_id, name, telegram_report_chat_id, telegram_report_thread_id,
+            report_time, last_report_at
        FROM sites WHERE telegram_report_chat_id IS NOT NULL`,
   ).all<
     Pick<
       SiteRow,
-      'id' | 'company_id' | 'name' | 'telegram_report_chat_id' | 'report_time' | 'last_report_at'
+      | 'id'
+      | 'company_id'
+      | 'name'
+      | 'telegram_report_chat_id'
+      | 'telegram_report_thread_id'
+      | 'report_time'
+      | 'last_report_at'
     >
   >();
   const sent: string[] = [];
@@ -73,12 +81,7 @@ export async function sendDailyReports(env: Env, now: number): Promise<string[]>
     let ok = false;
     try {
       const report = await buildDailyReport(env.DB, site, due, now);
-      const result = await sendTelegramDocument(
-        env,
-        site.telegram_report_chat_id,
-        { name: report.fileName, type: 'application/pdf', bytes: report.pdf },
-        report.caption,
-      );
+      const result = await sendSiteReport(env, site, report);
       ok = result.ok;
     } catch (err) {
       console.warn(

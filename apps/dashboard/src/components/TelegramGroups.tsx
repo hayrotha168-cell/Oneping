@@ -33,7 +33,8 @@ const GROUPS: {
 
 /**
  * Links the site's two Telegram groups from inside Telegram, like RoomRental: add the bot to the
- * group, then send "/connect <code>" (alerts) or "/report <code>" (daily report) there.
+ * group, then send "/connect <code>" (alerts) or "/report <code>" (daily report) there. Sent inside a
+ * forum topic, the messages go to that topic.
  */
 export function TelegramGroupsCard({ site, onChange }: { site: Site; onChange: () => void }) {
   const info = useQuery({
@@ -131,7 +132,7 @@ function TopicsSection(props: { site: Site; info: TelegramLinkInfo; onChange: ()
       <h3 className="font-medium text-black">{t('Topics by device type')}</h3>
       <p className="mt-1 text-sm text-neutral-500">
         {t(
-          'In a group with Topics, each device type can go to its own topic (for example Camera → Camera). Other types and site messages go to the alert log group.',
+          'In a group with Topics, each device type can go to its own topic (for example Camera → Camera). Other types and site messages go to the alert log.',
         )}
       </p>
       {props.info.topics.length > 0 && (
@@ -224,6 +225,24 @@ function GroupRow(props: {
     },
   });
   const bot = props.bot ? `@${props.bot}` : t('the OnePing bot');
+  const commandRow = (
+    <div className="mt-2 flex flex-wrap items-center gap-2">
+      <code className="rounded-lg bg-black/[0.03] px-3 py-2 font-mono text-[15px] text-black ring-1 ring-black/10">
+        {props.command}
+      </code>
+      <Button
+        variant="secondary"
+        onClick={() =>
+          void navigator.clipboard?.writeText(props.command).then(() => setCopied(true))
+        }
+      >
+        {copied ? t('Copied') : t('Copy')}
+      </Button>
+      <Button variant="ghost" disabled={props.checking} onClick={props.onCheck}>
+        {props.checking ? t('Checking…') : t('Check again')}
+      </Button>
+    </div>
+  );
 
   return (
     <section className="p-4">
@@ -247,23 +266,36 @@ function GroupRow(props: {
       <p className="mt-1 text-sm text-neutral-500">{props.hint}</p>
 
       {group.connected ? (
-        <div className="mt-3 flex flex-wrap items-center gap-3">
-          <span className="text-sm text-neutral-700">
-            {group.title ? (
-              <>
-                {t('Group:')} <span className="font-medium text-black">{group.title}</span>
-              </>
-            ) : (
-              <>
-                {t('Chat ID:')} <span className="font-mono">{props.chatId}</span>
-              </>
-            )}
-          </span>
-          <span className="flex-1" />
-          <Button variant="danger" onClick={() => setConfirm(true)}>
-            {t('Disconnect group')}
-          </Button>
-        </div>
+        <>
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <span className="text-sm text-neutral-700">
+              {group.title ? (
+                <>
+                  {t('Group:')} <span className="font-medium text-black">{group.title}</span>
+                </>
+              ) : (
+                <>
+                  {t('Chat ID:')} <span className="font-mono">{props.chatId}</span>
+                </>
+              )}
+            </span>
+            <span className="flex-1" />
+            <Button variant="danger" onClick={() => setConfirm(true)}>
+              {t('Disconnect group')}
+            </Button>
+          </div>
+          <details className="mt-3 text-sm text-neutral-700">
+            <summary className="cursor-pointer text-neutral-500 hover:text-black">
+              {t('Send to a topic or another group')}
+            </summary>
+            <p className="mt-2">
+              {t(
+                'Send this message inside the topic you want. In General, it goes back to the whole group:',
+              )}
+            </p>
+            {commandRow}
+          </details>
+        </>
       ) : (
         <>
           <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-sm text-neutral-700">
@@ -283,24 +315,9 @@ function GroupRow(props: {
               )}{' '}
               {t('to your Telegram group.')}
             </li>
-            <li>{t('Send this message in the group:')}</li>
+            <li>{t('Send this message in the group, or inside the topic you want:')}</li>
           </ol>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <code className="rounded-lg bg-black/[0.03] px-3 py-2 font-mono text-[15px] text-black ring-1 ring-black/10">
-              {props.command}
-            </code>
-            <Button
-              variant="secondary"
-              onClick={() =>
-                void navigator.clipboard?.writeText(props.command).then(() => setCopied(true))
-              }
-            >
-              {copied ? t('Copied') : t('Copy')}
-            </Button>
-            <Button variant="ghost" disabled={props.checking} onClick={props.onCheck}>
-              {props.checking ? t('Checking…') : t('Check again')}
-            </Button>
-          </div>
+          {commandRow}
           <p className="mt-2 text-xs text-neutral-500">
             {t('The bot answers in the group when it is linked. This page updates by itself.')}
           </p>

@@ -178,7 +178,10 @@ starts from empty tables, and Telegram is stubbed with `mockTelegram()` (spies o
 - Topics (migration 0015 `telegram_topics`, per site + device type → chat + `message_thread_id`): sent as `/topic <code> <type>`
   inside a forum topic (`linkTopic` in telegramLink.ts; type must be a company device type, renames follow). Device DOWN/UP/UNSTABLE
   alerts of that type go to the topic; if that send fails (topic deleted) they go to the alert group. Site offline/online and
-  untyped alerts always use the alert group. Settings → Telegram groups → Topics by device type (`TopicsSection`).
+  untyped alerts always use the alert log. Settings → Telegram groups → Topics by device type (`TopicsSection`).
+- Alert log / report in a topic (migration 0016 `sites.telegram_thread_id/telegram_report_thread_id`, null = General): send `/connect` or
+  `/report` inside the topic; the stored title becomes `Group → # Topic`. Send through `sendSiteAlert` / `sendSiteReport`, which fall back
+  to the group when the topic is deleted or closed.
 - Messages: `groupMessage()` = `🏢 site` + Khmer line + English line (RoomRental style).
 - PDF: `lib/dailyReport.ts` (data from `loadReport`) drawn with pdf-lib in `lib/pdf.ts`; standard fonts only cover
   Latin-1, so other characters (e.g. Khmer) print as "?". Sent with `sendTelegramDocument` (multipart).

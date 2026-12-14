@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { buildDailyReport } from '../lib/dailyReport';
 import { notFound } from '../lib/http';
-import { sendTelegramDocument } from '../lib/telegram';
+import { sendSiteReport } from '../lib/telegram';
 import type { AppEnv, SiteRow } from '../types';
 
 /** Daily PDF report: preview download and "send now" (the cron sends it on schedule). */
@@ -41,12 +41,7 @@ dailyReportRoutes.post('/sites/:id/daily-report/send', async (c) => {
   }
   const now = Date.now();
   const report = await buildDailyReport(c.env.DB, site, now, now);
-  const result = await sendTelegramDocument(
-    c.env,
-    site.telegram_report_chat_id,
-    { name: report.fileName, type: 'application/pdf', bytes: report.pdf },
-    report.caption,
-  );
+  const result = await sendSiteReport(c.env, site, report);
   if (!result.ok) throw new HTTPException(502, { message: `Telegram error: ${result.error}` });
   return c.json({ ok: true });
 });
