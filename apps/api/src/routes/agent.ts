@@ -3,7 +3,7 @@ import { HTTPException } from 'hono/http-exception';
 import {
   AGENT_UPDATE_GRACE_MS,
   agentEventsRequestSchema,
-  compareVersions,
+  canUpdateAgent,
   heartbeatRequestSchema,
   registerRequestSchema,
 } from '@netwatch/shared';
@@ -71,7 +71,7 @@ async function forcedUpdateWaiting(db: D1Database, siteId: string, current: stri
   return (
     site?.agent_update_force === 1 &&
     !!site.agent_update_to &&
-    compareVersions(site.agent_update_to, current) > 0
+    canUpdateAgent(current, site.agent_update_to)
   );
 }
 
@@ -92,7 +92,7 @@ agentRoutes.get('/update', async (c) => {
     !latest ||
     !exe?.signature ||
     latest.version !== target ||
-    compareVersions(target, current) <= 0
+    !canUpdateAgent(current, target)
   ) {
     return c.body(null, 204);
   }

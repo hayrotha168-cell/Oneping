@@ -1,0 +1,20 @@
+#pragma once
+#include <cstdint>
+#include <string>
+
+// Everything that talks to the API runs in one task, so there is only one TLS connection at a time.
+namespace syncer {
+
+struct View {
+  bool connected = false;
+  bool registering = false;
+  std::string message;  // last error, or why the agent was reset
+  int64_t lastSyncAt = 0;
+};
+
+void task(void*);
+void requestRegister(const std::string& apiUrl, const std::string& installKey);
+View view();
+int64_t lastPassAt();  // uptime ms, for the watchdog
+
+}  // namespace syncer

@@ -9,6 +9,7 @@ export default tseslint.config(
       '**/dist/**',
       '**/node_modules/**',
       '**/target/**',
+      '**/.pio/**',
       '**/.wrangler/**',
       'apps/agent/src-tauri/**',
       'apps/api/worker-configuration.d.ts',

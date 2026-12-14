@@ -14,12 +14,13 @@ schema or the API contract in PLAN.md.
 
 ## Layout
 
-| Path              | What                                                        |
-| ----------------- | ----------------------------------------------------------- |
-| `apps/api`        | Cloudflare Worker (Hono), D1 migrations in `migrations/`    |
-| `apps/dashboard`  | React + Vite + TanStack Query + Tailwind v4                 |
-| `apps/agent`      | Tauri 2 app: React UI in `src/`, Rust in `src-tauri/src/`   |
-| `packages/shared` | Zod schemas + TS types for the API contract (source export) |
+| Path               | What                                                        |
+| ------------------ | ----------------------------------------------------------- |
+| `apps/api`         | Cloudflare Worker (Hono), D1 migrations in `migrations/`    |
+| `apps/dashboard`   | React + Vite + TanStack Query + Tailwind v4                 |
+| `apps/agent`       | Tauri 2 app: React UI in `src/`, Rust in `src-tauri/src/`   |
+| `apps/agent-esp32` | ESP32 agent firmware (PlatformIO, C++; not a pnpm package)  |
+| `packages/shared`  | Zod schemas + TS types for the API contract (source export) |
 
 ## Commands (run from repo root unless noted)
 
@@ -193,6 +194,15 @@ starts from empty tables, and Telegram is stubbed with `mockTelegram()` (spies o
   company's default devices unless `add_default_devices: false` (tests' `setupSite` passes false).
 - Address `gateway` = the agent PC's default gateway (`pinger.rs`, netdev), read on every ping.
 - Dashboard: Company page → Device types and Default devices cards (`components/DeviceSettings.tsx`, owners edit).
+
+### ESP32 agent (`apps/agent-esp32`, see its README.md)
+
+- Board WT32-ETH01: LAN first, saved WiFi as fallback, setup page on the board. Same API as the Windows agent, no changes to it.
+- Version `0.1.11-esp32` = the Windows version it matches + `-esp32`. `compareVersions` ignores the suffix (feature gates work);
+  `isEsp32Agent`/`canUpdateAgent` (`packages/shared/src/updates.ts`) keep the Windows installer and Force update away from it.
+- `lib/core/monitor.cpp` is a port of `Rules` in `pinger.rs`: change both together.
+- Build `~/.platformio/penv/Scripts/pio.exe run`; logic tests `pio test -e native` with
+  `~/.platformio/packages/toolchain-gccmingw32/bin` on PATH.
 
 ### Network scan (agent 0.1.5+)
 

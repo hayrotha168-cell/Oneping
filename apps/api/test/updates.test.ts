@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:test';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { compareVersions } from '@netwatch/shared';
+import { canUpdateAgent, compareVersions } from '@netwatch/shared';
 import type {
   AgentManifest,
   AgentUpdateResponse,
@@ -39,6 +39,10 @@ describe('compareVersions', () => {
     expect(compareVersions('0.1.10', '0.1.9')).toBe(1);
     expect(compareVersions('0.2', '0.2.0')).toBe(0);
     expect(compareVersions('0.1.2', '1.0.0')).toBe(-1);
+    // Features are gated by the number, also for the ESP32 agent.
+    expect(compareVersions('0.1.11-esp32', '0.1.11')).toBe(0);
+    expect(canUpdateAgent('0.1.11', '0.2.0')).toBe(true);
+    expect(canUpdateAgent('0.1.11-esp32', '0.2.0')).toBe(false);
   });
 });
 
@@ -132,6 +136,31 @@ describe('agent version manager', () => {
       body: { site_ids: [f.siteId], version: '0.2.0' },
     });
     expect((await beat('0.1.5')).update_now).toBe(false);
+  });
+
+  it('never offers the Windows installer to an ESP32 agent', async () => {
+    const f = await setupSite();
+    await call('/api/admin/agent-updates', {
+      cookie: f.cookie,
+      body: { site_ids: [f.siteId], version: '0.2.0', force: true },
+    });
+    const beat = await call('/api/agent/heartbeat', {
+      token: f.token,
+      body: {
+        statuses: [],
+        agent_version: '0.1.11-esp32',
+        hostname: 'oneping-esp32-a1b2',
+        local_ip: '192.168.1.30',
+      },
+    });
+    expect((await json<HeartbeatResponse>(beat)).update_now).toBe(false);
+    const offer = await call('/api/agent/update?current=0.1.11-esp32', { token: f.token });
+    expect(offer.status).toBe(204);
+    // A forced offer would also have held the offline alert.
+    const site = await env.DB.prepare('SELECT agent_updating_until AS u FROM sites WHERE id = ?')
+      .bind(f.siteId)
+      .first<{ u: number | null }>();
+    expect(site?.u).toBeNull();
   });
 
   it('shows the agent PC name, LAN IP and public IP from heartbeats', async () => {

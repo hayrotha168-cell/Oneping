@@ -16,6 +16,16 @@ export function compareVersions(a: string, b: string): number {
   return 0;
 }
 
+/** The ESP32 agent (apps/agent-esp32) reports "<Windows version it matches>-esp32". */
+export function isEsp32Agent(version: string | null | undefined): boolean {
+  return !!version?.endsWith('-esp32');
+}
+
+/** The published Windows installer is newer than this agent and can be installed on it. */
+export function canUpdateAgent(current: string, latest: string): boolean {
+  return !isEsp32Agent(current) && compareVersions(current, latest) < 0;
+}
+
 /** /downloads/agent.json, written by `pnpm --filter @netwatch/agent release`. */
 export interface AgentManifestFile {
   /** compact = ZIP with setup.exe + README; zip = both installers + README. */

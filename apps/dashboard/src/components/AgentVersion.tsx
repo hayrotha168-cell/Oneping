@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { compareVersions } from '@netwatch/shared';
+import { canUpdateAgent, compareVersions } from '@netwatch/shared';
 import { api, errorMessage } from '../lib/api';
 import { Button, ConfirmModal, cx } from './ui';
 import { t } from '../lib/i18n';
@@ -35,7 +35,7 @@ export function AgentVersionTag({
       </span>
     );
   }
-  const behind = !!latest && compareVersions(site.agent_version, latest) < 0;
+  const behind = !!latest && canUpdateAgent(site.agent_version, latest);
   const updating = behind && site.update_to === latest;
   return (
     <Link

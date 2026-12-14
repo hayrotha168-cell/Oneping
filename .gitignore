@@ -21,3 +21,6 @@ apps/agent/src-tauri/tmp-agent/
 
 # Agent installers staged by `pnpm --filter @netwatch/agent release`
 apps/dashboard/public/downloads/
+
+# ESP32 agent (PlatformIO)
+apps/agent-esp32/.pio/

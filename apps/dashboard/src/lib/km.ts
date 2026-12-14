@@ -400,6 +400,7 @@ export const KM: Record<string, string> = {
   'Forced · installing': 'បង្ខំ · កំពុងដំឡើង',
   'Waiting for PC': 'រង់ចាំកុំព្យូទ័រ',
   'Update available': 'មានបច្ចុប្បន្នភាព',
+  'ESP32 · update on the board': 'ESP32 · ធ្វើបច្ចុប្បន្នភាពលើបន្ទះផ្ទាល់',
   'Agent versions': 'កំណែ Agent',
   'Version manager': 'ការគ្រប់គ្រងកំណែ',
   'Force update all ({n})': 'បង្ខំធ្វើបច្ចុប្បន្នភាពទាំងអស់ ({n})',

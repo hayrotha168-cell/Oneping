@@ -1,0 +1,294 @@
+// Timings and rules follow apps/agent/src-tauri/src/sync.rs.
+#include "sync.h"
+
+#include <Arduino.h>
+#include <ArduinoJson.h>
+#include <HTTPClient.h>
+#include <WiFiClientSecure.h>
+#include <netutil.h>
+#include <payload.h>
+
+#include <algorithm>
+#include <atomic>
+#include <memory>
+
+#include "agent.h"
+#include "event_queue.h"
+#include "lock.h"
+#include "net.h"
+#include "roots.h"
+#include "scanner.h"
+#include "settings.h"
+#include "timebase.h"
+#include "version.h"
+
+namespace syncer {
+
+static const int64_t HEARTBEAT_EVERY = 60 * 1000;
+static const int64_t HEARTBEAT_MIN_GAP = 5 * 1000;
+static const int64_t CONFIG_RETRY = 15 * 1000;
+static const int64_t FLUSH_EVERY = 10 * 1000;
+static const int64_t MAX_BACKOFF = 300 * 1000;
+static const int64_t RESET_AFTER_REJECTED = 5 * 60 * 1000;
+static const int MAX_RESPONSE = 100 * 1024;
+
+static Mutex mutex;
+static View state;
+static std::string wantedUrl, wantedKey;
+static bool registerWanted = false;
+static std::atomic<uint32_t> passAtSec{0};
+static int64_t rejectedSince = -1;
+
+struct Reply {
+  int status = 0;  // 0 = no connection
+  String body;
+  String error;  // the API's {error}, or why there is no reply
+  bool ok() const { return status >= 200 && status < 300; }
+};
+
+static Reply call(const std::string& base, const std::string& token, const char* method,
+                  const std::string& path, const std::string& body) {
+  Reply r;
+  const core::ApiUrl url = core::parseApiUrl(base);
+  if (!url.ok) {
+    r.error = url.error.c_str();
+    return r;
+  }
+  std::unique_ptr<WiFiClient> client;
+  if (url.tls) {
+    auto* tls = new WiFiClientSecure();
+    tls->setCACert(ROOT_CERTS);
+    tls->setHandshakeTimeout(20);
+    client.reset(tls);
+  } else {
+    client.reset(new WiFiClient());
+  }
+  HTTPClient http;
+  http.setReuse(false);
+  http.setConnectTimeout(10000);
+  http.setTimeout(15000);
+  http.setUserAgent("OnePing-Agent/" AGENT_VERSION);
+  if (!http.begin(*client, (url.base + path).c_str())) {
+    r.error = "Bad API URL";
+    return r;
+  }
+  const char* wanted[] = {"Date"};
+  http.collectHeaders(wanted, 1);
+  if (!token.empty()) http.addHeader("Authorization", ("Bearer " + token).c_str());
+  if (!body.empty()) http.addHeader("Content-Type", "application/json");
+  const int code = http.sendRequest(
+      method, reinterpret_cast<uint8_t*>(const_cast<char*>(body.data())), body.size());
+  if (code <= 0) {
+    r.error = "Cannot reach the API: " + HTTPClient::errorToString(code);
+  } else if (http.getSize() > MAX_RESPONSE) {
+    r.error = "The API's answer is too big for this board";
+  } else {
+    r.status = code;
+    timebase::offerHttpDate(http.header("Date").c_str());
+    if (code != 204 && code != 304) r.body = http.getString();
+  }
+  http.end();
+  if (r.status >= 400) {
+    JsonDocument doc;
+    deserializeJson(doc, r.body);
+    const char* message = doc["error"] | "";
+    r.error = *message ? String(message) : "API error " + String(r.status);
+  }
+  return r;
+}
+
+static Reply authed(const char* method, const std::string& path, const std::string& body = "") {
+  const Settings s = settings::get();
+  return call(s.apiUrl, s.token, method, path, body);
+}
+
+// Records the outcome; resets the agent when its site was deleted or it was disconnected (at once
+// when the API says so, after 5 minutes of any other 401). Returns false on failure.
+static bool note(const Reply& r) {
+  const int64_t up = timebase::uptimeMs();
+  const bool ok = r.ok() || r.status == 304;
+  bool reset = false;
+  if (r.status == 401) {
+    if (rejectedSince < 0) rejectedSince = up;
+    reset = r.error == "Agent disconnected" || up - rejectedSince >= RESET_AFTER_REJECTED;
+  } else if (ok) {
+    rejectedSince = -1;
+  }
+  if (reset) {
+    settings::clearRegistration();
+    agent::clear();
+    event_queue::clear();
+    rejectedSince = -1;
+    Serial.println("agent disconnected: waiting for a new install key");
+  }
+  Lock l(mutex);
+  state.connected = ok;
+  if (ok) {
+    state.message.clear();
+    state.lastSyncAt = timebase::nowMs();
+  } else if (reset) {
+    state.message =
+        "This agent was disconnected: its site was deleted or the agent was removed. Enter an "
+        "install key to connect it again.";
+  } else {
+    state.message = r.error.c_str();
+  }
+  return ok;
+}
+
+static void doRegister() {
+  std::string base, key;
+  {
+    Lock l(mutex);
+    if (!registerWanted) return;
+    registerWanted = false;
+    base = core::parseApiUrl(wantedUrl).base;
+    key.swap(wantedKey);
+  }
+  const Reply r = call(base, "", "POST", "/api/agent/register",
+                       core::registerBody(key, net::hostname(), AGENT_VERSION));
+  std::string error;
+  if (r.ok()) {
+    JsonDocument doc;
+    deserializeJson(doc, r.body);
+    const std::string id = doc["agent_id"] | "";
+    const std::string token = doc["agent_token"] | "";
+    if (id.empty() || token.empty()) {
+      error = "The API sent an unexpected answer";
+    } else {
+      agent::clear();
+      event_queue::clear();
+      settings::saveRegistration(base, id, token);
+      Serial.println("registered");
+    }
+  } else {
+    error = r.status == 401 ? "Invalid install key" : r.error.c_str();
+  }
+  Lock l(mutex);
+  state.registering = false;
+  state.message = error;
+}
+
+static bool fetchConfig() {
+  const int64_t have = agent::config().version;
+  const Reply r = authed("GET", "/api/agent/config?v=" + std::to_string(have));
+  if (!note(r)) return false;
+  if (r.status == 304) return true;
+  if (agent::applyConfig(r.body.c_str(), r.body.length(), true)) return true;
+  Lock l(mutex);
+  state.message = "The API sent a config this board cannot read";
+  return false;
+}
+
+// Sets configWanted when the site's settings or devices changed.
+static void heartbeat(bool& configWanted) {
+  const uint32_t ip = net::ip();
+  const Reply r = authed("POST", "/api/agent/heartbeat",
+                         core::heartbeatBody(agent::statuses(), net::hostname(),
+                                             ip ? core::ipv4ToString(ip) : "", AGENT_VERSION));
+  if (!note(r)) return;
+  JsonDocument doc;
+  if (deserializeJson(doc, r.body)) return;
+  const int64_t version = doc["config_version"] | int64_t(0);
+  if (version != agent::config().version) configWanted = true;
+  const std::string scan = doc["scan"]["id"] | "";
+  if (!scan.empty()) scanner::start(scan, doc["scan"]["range"] | "");
+  // update_now is for the Windows installer.
+}
+
+// True when the queue is empty or a batch was accepted.
+static bool flushOne() {
+  uint32_t segment = 0;
+  const std::vector<core::EventRecord> events = event_queue::peek(segment);
+  if (events.empty()) return true;
+  const Reply r = authed("POST", "/api/agent/events", core::eventsBody(events));
+  if (r.status == 400) {
+    // Never accepted, however often it is sent: do not let it block the queue.
+    log_e("the API refused a batch of %u events", events.size());
+    event_queue::drop(segment);
+  }
+  if (!note(r)) return false;
+  event_queue::drop(segment);
+  return true;
+}
+
+static void sendScanReports() {
+  std::string id, body;
+  while (scanner::nextReport(id, body)) {
+    const Reply r = authed("POST", "/api/agent/scans/" + id, body);
+    // 4xx: the scan is gone or no longer wanted.
+    if (r.ok() || (r.status >= 400 && r.status < 500 && r.status != 401)) {
+      scanner::reportSent();
+      continue;
+    }
+    note(r);
+    return;
+  }
+}
+
+void task(void*) {
+  bool configWanted = true;
+  bool statusChanged = false;
+  int64_t nextConfig = 0, nextHeartbeat = 0, lastHeartbeat = -HEARTBEAT_MIN_GAP;
+  int64_t nextFlush = 0, flushDelay = FLUSH_EVERY, nextReport = 0;
+  std::string agentId;
+  for (;;) {
+    vTaskDelay(pdMS_TO_TICKS(200));
+    const int64_t now = timebase::uptimeMs();
+    passAtSec = static_cast<uint32_t>(now / 1000);
+    if (!net::online()) {
+      Lock l(mutex);
+      state.connected = false;
+      continue;
+    }
+    doRegister();
+    const Settings s = settings::get();
+    if (!s.registered()) continue;
+    if (s.agentId != agentId) {  // just started, or registered again
+      agentId = s.agentId;
+      configWanted = true;
+      nextConfig = nextHeartbeat = nextFlush = 0;
+      flushDelay = FLUSH_EVERY;
+    }
+    statusChanged |= agent::takeStatusChanged();
+    if (configWanted && now >= nextConfig) {
+      configWanted = !fetchConfig();
+      nextConfig = now + CONFIG_RETRY;
+    } else if (now >= nextHeartbeat ||
+               (statusChanged && now - lastHeartbeat >= HEARTBEAT_MIN_GAP)) {
+      lastHeartbeat = now;
+      nextHeartbeat = now + HEARTBEAT_EVERY;
+      statusChanged = false;
+      heartbeat(configWanted);
+    } else if (now >= nextFlush && event_queue::pending() > 0) {
+      if (flushOne()) {
+        flushDelay = FLUSH_EVERY;
+        nextFlush = now + 500;
+      } else {
+        nextFlush = now + flushDelay;
+        flushDelay = std::min(flushDelay * 2, MAX_BACKOFF);
+      }
+    } else if (now >= nextReport) {
+      nextReport = now + 5000;
+      sendScanReports();
+    }
+  }
+}
+
+void requestRegister(const std::string& apiUrl, const std::string& installKey) {
+  Lock l(mutex);
+  wantedUrl = apiUrl;
+  wantedKey = installKey;
+  registerWanted = true;
+  state.registering = true;
+  state.message.clear();
+}
+
+View view() {
+  Lock l(mutex);
+  return state;
+}
+
+int64_t lastPassAt() { return int64_t(passAtSec.load()) * 1000; }
+
+}  // namespace syncer

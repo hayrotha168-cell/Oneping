@@ -6,3 +6,4 @@ apps/agent/src-tauri/gen
 apps/api/worker-configuration.d.ts
 .wrangler
 PLAN.md
+.pio

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { FORCE_UPDATE_MIN_AGENT_VERSION, compareVersions } from '@netwatch/shared';
+import { FORCE_UPDATE_MIN_AGENT_VERSION, compareVersions, isEsp32Agent } from '@netwatch/shared';
 import type { AgentVersionSite } from '@netwatch/shared';
 import { Link } from 'react-router';
 import { api, errorMessage } from '../lib/api';
@@ -24,9 +24,10 @@ import { t } from '../lib/i18n';
 
 const VERSIONS_KEY = ['agent-versions'];
 
-type RowState = 'current' | 'forced' | 'approved' | 'outdated' | 'unknown';
+type RowState = 'current' | 'forced' | 'approved' | 'outdated' | 'esp32' | 'unknown';
 
 function rowState(site: AgentVersionSite, latest: string | undefined): RowState {
+  if (isEsp32Agent(site.agent_version)) return 'esp32';
   if (!latest || !site.agent_version) return 'unknown';
   if (compareVersions(site.agent_version, latest) >= 0) return 'current';
   if (site.update_to !== latest) return 'outdated';
@@ -38,6 +39,7 @@ const STATE_LABEL: Record<RowState, string> = {
   forced: 'Forced · installing',
   approved: 'Waiting for PC',
   outdated: 'Update available',
+  esp32: 'ESP32 · update on the board',
   unknown: 'No agent yet',
 };
 
@@ -172,6 +174,7 @@ export function VersionsPage() {
                             state === 'outdated' && 'text-black',
                             state === 'approved' && 'text-neutral-700',
                             state === 'forced' && 'text-black',
+                            state === 'esp32' && 'text-neutral-500',
                             state === 'unknown' && 'text-neutral-400',
                           )}
                         >
