@@ -136,6 +136,7 @@ All JSON. Validate every body with Zod from `packages/shared`.
 | GET | `/api/agent/config?v=<n>` | If `n == config_version` → `304`. Else `{version, settings{interval,timeout,threshold}, devices[]}` (enabled devices only). |
 | POST | `/api/agent/events` | `{events:[{id, device_id, event, latency_ms, downtime_sec, occurred_at}]}` batch ≤ 500. Insert with `INSERT OR IGNORE` (idempotent by id). Update device status. Send Telegram per event. → `{accepted:[ids]}` |
 | POST | `/api/agent/heartbeat` | `{statuses:[{device_id, status, latency_ms}], agent_version}` → updates devices + `last_heartbeat_at`; if site was offline, mark online + send "SITE ONLINE". |
+| POST | `/api/agent/pair` | No token. `{secret, hostname, version, local_ip?}` → `{status:'pending', code, url, expires_at}`; after a user picked the site → `{status:'linked', agent_id, agent_token, site_id}`. Boards with a screen (approved 2026-12-23). |
 
 ### Admin endpoints (dashboard; session cookie / JWT)
 
@@ -332,6 +333,12 @@ the operator's OK.
 - [x] Deploy (migrated + deployed 2026-12-09); install 0.1.3 by hand once on existing PCs
 - **Done when:** an owner clicks Update for a site, that PC shows the popup, and after Install now
   the Versions page shows the new version as up to date.
+
+### Connect a board by QR or ID code (approved 2026-12-23)
+- Migration `0017_pairings.sql`: one row per code shown on a board, 10 minutes, used once. The board's `secret` is
+  stored as SHA-256 and is never shown, so seeing the code does not give the agent token.
+- `GET /api/admin/pairings/:code` (which board) and `POST /api/admin/pairings/:code` `{site_id}` (owners and members,
+  sites of their own company).
 
 ---
 

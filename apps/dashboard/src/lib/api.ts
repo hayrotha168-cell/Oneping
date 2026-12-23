@@ -1,5 +1,6 @@
 import type {
   AuthProviders,
+  PairingInfo,
   Scan,
   TelegramGroupKind,
   TelegramLinkInfo,
@@ -134,6 +135,12 @@ export const api = {
 
   overview: () => request<OverviewResponse>('GET', '/api/admin/overview'),
   sites: () => request<Site[]>('GET', '/api/admin/sites'),
+  pairing: (code: string) =>
+    request<PairingInfo>('GET', `/api/admin/pairings/${encodeURIComponent(code)}`),
+  claimPairing: (code: string, siteId: string) =>
+    request<{ ok: true }>('POST', `/api/admin/pairings/${encodeURIComponent(code)}`, {
+      site_id: siteId,
+    }),
   site: (id: string) => request<Site>('GET', sitePath(id)),
   createSite: (body: CreateSiteRequest) => request<Site>('POST', '/api/admin/sites', body),
   updateSite: (id: string, body: UpdateSiteRequest) => request<Site>('PATCH', sitePath(id), body),

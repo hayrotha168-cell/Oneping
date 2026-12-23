@@ -1,9 +1,10 @@
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
+import { Link } from 'react-router';
 import type { Site } from '@netwatch/shared';
 import { api, errorMessage } from '../../lib/api';
 import { AgentDownloadCard } from '../../components/AgentDownload';
-import { Alert, Button, Card, ConfirmModal, Label } from '../../components/ui';
+import { Alert, Button, Card, ConfirmModal, Label, linkButtonCls } from '../../components/ui';
 import { useSiteInvalidation } from './DevicesTab';
 import { t } from '../../lib/i18n';
 
@@ -76,6 +77,15 @@ export function InstallTab({ site }: { site: Site }) {
             </li>
           ))}
         </ol>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-black/10 pt-4">
+          <p className="text-sm text-neutral-700">
+            <span className="font-medium text-black">{t('ESP32 board with a screen?')}</span>{' '}
+            {t('Enter its ID code or scan its QR code. No key needed.')}
+          </p>
+          <Link to={`/pair?site=${site.id}`} className={linkButtonCls}>
+            {t('Connect a board')}
+          </Link>
+        </div>
         {rotate.isSuccess && <Alert tone="success">{t('New install key generated.')}</Alert>}
       </Card>
       <div className="space-y-6">

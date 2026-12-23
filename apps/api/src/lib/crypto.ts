@@ -37,6 +37,11 @@ export function generateInstallKey(): string {
   return [0, 4, 8, 12].map((i) => chars.slice(i, i + 4).join('')).join('-');
 }
 
+/** ID code on a board's screen, `K7QX3MPA` (40 bits: it lives 10 minutes and needs a login to use). */
+export function generatePairingCode(): string {
+  return [...randomBytes(8)].map((b) => KEY_ALPHABET[b & 31]).join('');
+}
+
 export function normalizeInstallKey(key: string): string {
   return key.trim().toUpperCase();
 }

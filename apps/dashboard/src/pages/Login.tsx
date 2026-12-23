@@ -4,6 +4,7 @@ import type { Location } from 'react-router';
 import { useMe } from '../lib/auth';
 import { SignInOptions } from '../components/SignIn';
 import { Alert, Card, Label } from '../components/ui';
+import { rememberPairing } from '../lib/pairing';
 import { t } from '../lib/i18n';
 import { LanguageSwitch } from '../components/Layout';
 
@@ -38,6 +39,8 @@ export function LoginPage() {
   const [params] = useSearchParams();
   const from = (location.state as { from?: Location } | null)?.from?.pathname ?? '/';
   const error = params.get('error');
+  // Google and Telegram sign-in leave this page, so a scanned board is remembered for afterwards.
+  rememberPairing(from);
 
   if (me.data) return <Navigate to={from} replace />;
 

@@ -15,9 +15,11 @@ import type {
   RegisterResponse,
 } from '@netwatch/shared';
 import { agentAuth } from '../lib/auth';
+import { agentPairRoutes } from './pairing';
 import { agentScanRoutes, pendingScanFor } from './scans';
 import { downloadUrl, releases } from '../lib/releases';
-import { generateAgentToken, normalizeInstallKey, sha256Hex } from '../lib/crypto';
+import { newAgent } from '../lib/agents';
+import { normalizeInstallKey } from '../lib/crypto';
 import { insertEvents } from '../lib/events';
 import { readJson } from '../lib/http';
 import {
@@ -39,17 +41,12 @@ agentRoutes.post('/register', async (c) => {
     .first<{ id: string }>();
   if (!site) throw new HTTPException(401, { message: 'Invalid install key' });
 
-  const agentId = crypto.randomUUID();
-  const token = generateAgentToken(agentId);
-  await c.env.DB.prepare(
-    `INSERT INTO agents (id, site_id, token_hash, hostname, version, created_at)
-     VALUES (?, ?, ?, ?, ?, ?)`,
-  )
-    .bind(agentId, site.id, await sha256Hex(token), body.hostname, body.version, Date.now())
-    .run();
-
-  return c.json<RegisterResponse>({ agent_id: agentId, agent_token: token, site_id: site.id }, 201);
+  const agent = await newAgent(c.env.DB, site.id, body);
+  await agent.insert.run();
+  return c.json<RegisterResponse>(agent.response, 201);
 });
+
+agentRoutes.route('/pair', agentPairRoutes);
 
 agentRoutes.use('/config', agentAuth);
 agentRoutes.use('/events', agentAuth);

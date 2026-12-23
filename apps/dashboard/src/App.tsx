@@ -6,6 +6,7 @@ import { EventsPage } from './pages/Events';
 import { JoinPage } from './pages/Join';
 import { LoginPage } from './pages/Login';
 import { OverviewPage } from './pages/Overview';
+import { PairPage, ResumePairing } from './pages/Pair';
 import { SitePage } from './pages/site/SitePage';
 import { VersionsPage } from './pages/Versions';
 import { SitesPage } from './pages/Sites';
@@ -15,6 +16,7 @@ export function App() {
   return (
     <>
       <UpdatePrompt />
+      <ResumePairing />
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/join/:token" element={<JoinPage />} />
@@ -30,6 +32,8 @@ export function App() {
           <Route path="/sites/:id" element={<SitePage />} />
           <Route path="/events" element={<EventsPage />} />
           <Route path="/versions" element={<VersionsPage />} />
+          <Route path="/pair" element={<PairPage />} />
+          <Route path="/pair/:code" element={<PairPage />} />
           <Route path="/company" element={<CompanyPage />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />

@@ -510,4 +510,32 @@ export const KM: Record<string, string> = {
     'បើក Topic នៅក្នុង Telegram (bot ត្រូវតែនៅក្នុងក្រុមនោះ)។',
   'Pick the device type and send this message inside the topic:':
     'ជ្រើសប្រភេទឧបករណ៍ ហើយផ្ញើសារនេះនៅក្នុង Topic៖',
+  // pages/Pair.tsx (connect a board by QR code)
+  'ESP32 board with a screen?': 'ឧបករណ៍ ESP32 ដែលមានអេក្រង់?',
+  'Enter its ID code or scan its QR code. No key needed.':
+    'បញ្ចូលលេខកូដ ID ឬស្កេន QR របស់វា។ មិនត្រូវការ key ទេ។',
+  'The board shows an ID code and a QR code on its screen. Use either one.':
+    'ឧបករណ៍បង្ហាញលេខកូដ ID និង QR នៅលើអេក្រង់។ ប្រើមួយណាក៏បាន។',
+  'ID code': 'លេខកូដ ID',
+  Continue: 'បន្ត',
+  'Scan QR code': 'ស្កេន QR',
+  'Enter another code': 'បញ្ចូលលេខកូដផ្សេង',
+  'Starting the camera': 'កំពុងបើកកាមេរ៉ា',
+  'Point the camera at the QR code on the board.': 'តម្រង់កាមេរ៉ាទៅ QR នៅលើឧបករណ៍។',
+  'The camera cannot be used here. Allow it in the browser, or type the ID code.':
+    'មិនអាចប្រើកាមេរ៉ាបានទេ។ សូមអនុញ្ញាតក្នុងកម្មវិធីរុករក ឬវាយលេខកូដ ID។',
+  'Connect a board': 'ភ្ជាប់ឧបករណ៍',
+  'Checking the code': 'កំពុងពិនិត្យលេខកូដ',
+  "Check that this name and IP address are on the board's screen.":
+    'សូមពិនិត្យថាឈ្មោះ និងអាសយដ្ឋាន IP នេះ ដូចនៅលើអេក្រង់របស់ឧបករណ៍។',
+  'Connect to site': 'ភ្ជាប់ទៅទីតាំង',
+  Connect: 'ភ្ជាប់',
+  'Connecting…': 'កំពុងភ្ជាប់…',
+  'Choose a site': 'ជ្រើសទីតាំង',
+  'Create a site first': 'សូមបង្កើតទីតាំងជាមុនសិន',
+  'This site already has an agent online. Two agents would both report its devices.':
+    'ទីតាំងនេះមាន Agent កំពុងដំណើរការរួចហើយ។ Agent ពីរនឹងរាយការណ៍ឧបករណ៍ដដែលទាំងពីរ។',
+  'Connected to {site}. The board starts within half a minute.':
+    'បានភ្ជាប់ទៅ {site}។ ឧបករណ៍នឹងចាប់ផ្តើមក្នុងរយៈពេលកន្លះនាទី។',
+  'Open the site': 'បើកទីតាំង',
 };

@@ -20,6 +20,7 @@ import {
   Th,
   cx,
   staggerStyle,
+  linkButtonCls,
 } from '../components/ui';
 import { CreateSiteModal } from './Overview';
 import { t } from '../lib/i18n';
@@ -68,6 +69,9 @@ export function SitesPage() {
         title={t('Sites')}
         eyebrow={all.length === 1 ? t('1 site') : t('{n} sites', { n: all.length })}
       >
+        <Link to="/pair" className={linkButtonCls}>
+          {t('Connect a board')}
+        </Link>
         <Button onClick={() => setCreating(true)}>{t('+ New site')}</Button>
       </PageHeader>
 
