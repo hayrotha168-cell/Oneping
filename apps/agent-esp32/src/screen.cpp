@@ -27,6 +27,7 @@ lv_result_t lv_mem_test_core(void) { return LV_RESULT_OK; }
 namespace screen {
 
 static const size_t BUFFER_LINES = 40;
+static const uint8_t LIGHT_PINS[] = SCREEN_LIGHT_PINS;
 static const uint16_t GT911_STATUS = 0x814E;
 static const uint16_t GT911_POINT = 0x8150;
 
@@ -170,13 +171,16 @@ bool begin() {
     lv_indev_set_type(touch, LV_INDEV_TYPE_POINTER);
     lv_indev_set_read_cb(touch, onTouch);
   }
-  ledcAttach(SCREEN_LIGHT_PIN, 5000, 10);
+  for (const uint8_t pin : LIGHT_PINS)
+    if (!ledcAttach(pin, 5000, 10)) Serial.printf("screen: no backlight on GPIO%d\n", pin);
   return true;
 }
 
 bool hasTouch() { return touchAddress != 0; }
 
-void backlight(int percent) { ledcWrite(SCREEN_LIGHT_PIN, 1023 * percent / 100); }
+void backlight(int percent) {
+  for (const uint8_t pin : LIGHT_PINS) ledcWrite(pin, 1023 * percent / 100);
+}
 
 const uint8_t* pixels() {
   void* fb = nullptr;

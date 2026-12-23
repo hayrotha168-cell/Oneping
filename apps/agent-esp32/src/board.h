@@ -7,7 +7,8 @@
 // The kit's touchscreen: J1 wires to the display board, and I2C on its ribbon cable.
 #define HAS_SCREEN 1
 #define SCREEN_RESET_PIN 27
-#define SCREEN_LIGHT_PIN 26
+// Backlight (PWM wire): 26 in Espressif's guide for this kit, 23 in its other kits; both are driven.
+#define SCREEN_LIGHT_PINS {26, 23}
 #define SCREEN_SDA_PIN 7
 #define SCREEN_SCL_PIN 8
 #elif CONFIG_IDF_TARGET_ESP32

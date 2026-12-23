@@ -60,14 +60,15 @@ WiFi goes through the board's ESP32-C6 and needs the firmware that Espressif put
 
 Besides the ribbon cable it needs wires from the screen board (J6) to the main board (J1). Unplug USB first.
 
-| Screen board | Main board |
-| ------------ | ---------- |
-| RST_LCD      | GPIO27     |
-| PWM          | GPIO26     |
-| 5V           | 5V         |
-| GND          | GND        |
+| Screen board | Main board                |
+| ------------ | ------------------------- |
+| RST_LCD      | GPIO27                    |
+| PWM          | GPIO26 (GPIO23 works too) |
+| 5V           | 5V                        |
+| GND          | GND                       |
 
-Without PWM the backlight stays off. The font has Latin letters only: Khmer names show as boxes.
+The screen needs PWM and 5V to light up: with only the ribbon cable it stays black, although the log says
+`screen: on, touch found`. Instead of the 5V and GND wires, a USB cable in the screen board's own socket works too. The font has Latin letters only: Khmer names show as boxes.
 
 ## Connect it to a site: board with a screen
 
