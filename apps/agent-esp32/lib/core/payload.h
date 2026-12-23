@@ -1,5 +1,5 @@
 #pragma once
-// Request bodies of the agent API (packages/shared/src/agent.ts and scan.ts). Built by appending to
+// Request bodies of the agent API (packages/shared/src/agent.ts, pairing.ts and scan.ts). Built by appending to
 // one string: a JSON document in memory next to it would not fit for big sites.
 #include <cstdint>
 #include <string>
@@ -46,6 +46,8 @@ struct ScanHost {
 void appendJsonString(std::string& out, const std::string& s);
 std::string registerBody(const std::string& installKey, const std::string& hostname,
                          const std::string& version);
+std::string pairBody(const std::string& secret, const std::string& hostname,
+                     const std::string& localIp, const std::string& version);
 std::string heartbeatBody(const std::vector<StatusView>& statuses, const std::string& hostname,
                           const std::string& localIp, const std::string& version);
 std::string eventsBody(const std::vector<EventRecord>& events);

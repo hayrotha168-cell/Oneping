@@ -3,6 +3,7 @@
 #include <ETH.h>
 #include <ESPmDNS.h>
 #include <WiFi.h>
+#include <esp_mac.h>
 
 #include "settings.h"
 #include "timebase.h"
@@ -44,7 +45,7 @@ static void onEvent(WiFiEvent_t event) {
 
 void begin() {
   uint8_t mac[6];
-  esp_read_mac(mac, ESP_MAC_WIFI_STA);
+  esp_efuse_mac_get_default(mac);  // every chip has it; on the ESP32 it is also the WiFi address
   char buf[24];
   snprintf(buf, sizeof buf, "oneping-esp32-%02x%02x", mac[4], mac[5]);
   name = buf;

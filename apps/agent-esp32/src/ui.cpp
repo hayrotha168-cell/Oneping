@@ -1,0 +1,320 @@
+#include "ui.h"
+
+#include "screen.h"
+
+#if HAS_SCREEN
+#include <Arduino.h>
+#include <netutil.h>
+
+#include <algorithm>
+#include <string>
+#include <vector>
+
+#include "agent.h"
+#include "event_queue.h"
+#include "net.h"
+#include "settings.h"
+#include "sync.h"
+#include "timebase.h"
+#include "version.h"
+
+namespace ui {
+
+// White, black text; colours only for status, like the dashboard.
+static const uint32_t BLACK = 0x0A0A0A, GRAY = 0x737373, LINE = 0xE5E5E5, SOFT = 0xF5F5F5;
+static const uint32_t GREEN = 0x059669, RED = 0xDC2626, AMBER = 0xD97706, NONE = 0xA3A3A3;
+static const int MARGIN = 24;
+
+struct Row {
+  lv_obj_t *box, *dot, *name, *address, *state;
+};
+
+static lv_obj_t *title, *network, *apiDot, *apiText;
+static lv_obj_t *qrView, *qrCode, *qrWait, *idCode, *qrHint;
+static lv_obj_t* webButton;
+static lv_obj_t *mainView, *counts[4], *list, *empty, *footer;
+static std::vector<Row> rows;
+
+static uint32_t statusColor(core::Status s) {
+  switch (s) {
+    case core::Status::Up: return GREEN;
+    case core::Status::Down: return RED;
+    case core::Status::Unstable: return AMBER;
+    default: return NONE;
+  }
+}
+
+static int urgency(core::Status s) {
+  switch (s) {
+    case core::Status::Down: return 0;
+    case core::Status::Unstable: return 1;
+    case core::Status::Unknown: return 2;
+    default: return 3;
+  }
+}
+
+// Only when it changed: setting a text always redraws it.
+static void setText(lv_obj_t* label, const std::string& text) {
+  if (text != lv_label_get_text(label)) lv_label_set_text(label, text.c_str());
+}
+
+static void setColor(lv_obj_t* obj, uint32_t color) {
+  lv_color_t c = lv_color_hex(color);
+  if (!lv_color_eq(lv_obj_get_style_bg_color(obj, LV_PART_MAIN), c))
+    lv_obj_set_style_bg_color(obj, c, 0);
+}
+
+static void setHidden(lv_obj_t* obj, bool hidden) {
+  if (lv_obj_has_flag(obj, LV_OBJ_FLAG_HIDDEN) == hidden) return;
+  if (hidden) {
+    lv_obj_add_flag(obj, LV_OBJ_FLAG_HIDDEN);
+  } else {
+    lv_obj_remove_flag(obj, LV_OBJ_FLAG_HIDDEN);
+  }
+}
+
+static lv_obj_t* box(lv_obj_t* parent, int x, int y, int w, int h) {
+  lv_obj_t* o = lv_obj_create(parent);
+  lv_obj_remove_style_all(o);
+  lv_obj_set_pos(o, x, y);
+  lv_obj_set_size(o, w, h);
+  lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLLABLE);
+  return o;
+}
+
+static lv_obj_t* label(lv_obj_t* parent, const lv_font_t* font, uint32_t color, int x, int y, int w) {
+  lv_obj_t* o = lv_label_create(parent);
+  lv_obj_set_style_text_font(o, font, 0);
+  lv_obj_set_style_text_color(o, lv_color_hex(color), 0);
+  lv_obj_set_pos(o, x, y);
+  if (w > 0) {
+    lv_obj_set_width(o, w);
+    lv_label_set_long_mode(o, LV_LABEL_LONG_MODE_DOTS);
+    lv_obj_set_height(o, lv_font_get_line_height(font));
+  }
+  lv_label_set_text(o, "");
+  return o;
+}
+
+static lv_obj_t* dot(lv_obj_t* parent, int x, int y) {
+  lv_obj_t* o = box(parent, x, y, 14, 14);
+  lv_obj_set_style_radius(o, LV_RADIUS_CIRCLE, 0);
+  lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
+  lv_obj_set_style_bg_color(o, lv_color_hex(NONE), 0);
+  return o;
+}
+
+static void buildHeader(lv_obj_t* root) {
+  lv_obj_t* bar = box(root, 0, 0, screen::WIDTH, 72);
+  lv_obj_set_style_border_width(bar, 1, 0);
+  lv_obj_set_style_border_side(bar, LV_BORDER_SIDE_BOTTOM, 0);
+  lv_obj_set_style_border_color(bar, lv_color_hex(LINE), 0);
+  lv_obj_t* brand = label(bar, &lv_font_montserrat_28, BLACK, MARGIN, 18, 0);
+  lv_label_set_text(brand, "OnePing");
+  title = label(bar, &lv_font_montserrat_20, GRAY, 172, 25, 440);
+  network = label(bar, &lv_font_montserrat_16, GRAY, 620, 28, 220);
+  lv_obj_set_style_text_align(network, LV_TEXT_ALIGN_RIGHT, 0);
+  apiDot = dot(bar, 868, 30);
+  apiText = label(bar, &lv_font_montserrat_16, BLACK, 890, 28, 120);
+}
+
+static lv_obj_t* textButton(lv_obj_t* parent, const char* text, lv_event_cb_t onClick) {
+  lv_obj_t* o = lv_button_create(parent);
+  lv_obj_set_style_bg_color(o, lv_color_white(), 0);
+  lv_obj_set_style_border_width(o, 1, 0);
+  lv_obj_set_style_border_color(o, lv_color_hex(NONE), 0);
+  lv_obj_set_style_shadow_width(o, 0, 0);
+  lv_obj_set_style_text_color(o, lv_color_hex(BLACK), 0);
+  lv_obj_add_event_cb(o, onClick, LV_EVENT_CLICKED, nullptr);
+  lv_obj_t* l = lv_label_create(o);
+  lv_label_set_text(l, text);
+  lv_obj_center(l);
+  return o;
+}
+
+// Not connected yet: the user scans the QR code or types the ID code on the OnePing dashboard.
+static void buildQr(lv_obj_t* root) {
+  static const int SIZE = 420;
+  qrView = box(root, 0, 73, screen::WIDTH, screen::HEIGHT - 73);
+  qrCode = lv_qrcode_create(qrView);
+  lv_qrcode_set_size(qrCode, SIZE);
+  lv_obj_set_pos(qrCode, 48, 50);
+  qrWait = label(qrView, &lv_font_montserrat_20, GRAY, 48, 230, SIZE);
+  lv_label_set_long_mode(qrWait, LV_LABEL_LONG_MODE_WRAP);
+  lv_obj_set_height(qrWait, LV_SIZE_CONTENT);
+
+  static const int X = 530, W = 460;
+  lv_label_set_text(label(qrView, &lv_font_montserrat_40, BLACK, X, 50, 0), "Connect to OnePing");
+  lv_label_set_text(label(qrView, &lv_font_montserrat_20, GRAY, X, 122, 0), "Scan the QR code with your phone");
+  lv_label_set_text(label(qrView, &lv_font_montserrat_20, GRAY, X, 154, 0), "or enter this ID code on the dashboard:");
+  lv_obj_t* frame = box(qrView, X, 206, W - 20, 120);
+  lv_obj_set_style_radius(frame, 10, 0);
+  lv_obj_set_style_border_width(frame, 2, 0);
+  lv_obj_set_style_border_color(frame, lv_color_hex(BLACK), 0);
+  idCode = lv_label_create(frame);
+  lv_obj_set_style_text_font(idCode, &lv_font_montserrat_48, 0);
+  lv_obj_set_style_text_letter_space(idCode, 4, 0);
+  lv_label_set_text(idCode, "");
+  lv_obj_center(idCode);
+  lv_label_set_text(label(qrView, &lv_font_montserrat_16, GRAY, X, 350, 0), "Sites  >  Connect a board");
+  qrHint = label(qrView, &lv_font_montserrat_16, GRAY, X, 430, W);
+  lv_label_set_long_mode(qrHint, LV_LABEL_LONG_MODE_WRAP);
+  lv_obj_set_height(qrHint, LV_SIZE_CONTENT);
+}
+
+static void buildMain(lv_obj_t* root) {
+  mainView = box(root, 0, 73, screen::WIDTH, screen::HEIGHT - 73);
+  static const char* const NAMES[] = {"UP", "DOWN", "UNSTABLE", "UNKNOWN"};
+  static const uint32_t COLORS[] = {GREEN, RED, AMBER, NONE};
+  for (int i = 0; i < 4; i++) {
+    lv_obj_t* card = box(mainView, MARGIN + i * 248, 16, 232, 96);
+    lv_obj_set_style_radius(card, 10, 0);
+    lv_obj_set_style_border_width(card, 1, 0);
+    lv_obj_set_style_border_color(card, lv_color_hex(LINE), 0);
+    setColor(dot(card, 18, 20), COLORS[i]);
+    lv_label_set_text(label(card, &lv_font_montserrat_16, GRAY, 40, 18, 0), NAMES[i]);
+    counts[i] = label(card, &lv_font_montserrat_40, BLACK, 18, 44, 200);
+  }
+  list = box(mainView, MARGIN, 128, screen::WIDTH - 2 * MARGIN, 350);
+  lv_obj_add_flag(list, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_set_scroll_dir(list, LV_DIR_VER);
+  lv_obj_set_style_border_width(list, 1, 0);
+  lv_obj_set_style_border_color(list, lv_color_hex(LINE), 0);
+  lv_obj_set_style_radius(list, 10, 0);
+  empty = label(mainView, &lv_font_montserrat_20, GRAY, MARGIN + 20, 148, 900);
+  footer = label(mainView, &lv_font_montserrat_16, GRAY, MARGIN, 494, 820);
+  webButton = textButton(mainView, "Web page", [](lv_event_t*) {
+    const std::string text = "Open  http://" + core::ipv4ToString(net::ip()) +
+                             "\nUser  admin\nPassword  " + settings::get().adminPassword;
+    lv_obj_t* m = lv_msgbox_create(nullptr);
+    lv_obj_set_width(m, 460);
+    lv_obj_set_style_text_font(m, &lv_font_montserrat_20, 0);
+    lv_msgbox_add_title(m, "This board's web page");
+    lv_msgbox_add_text(m, text.c_str());
+    lv_msgbox_add_close_button(m);
+  });
+  lv_obj_set_pos(webButton, 870, 484);
+  lv_obj_set_size(webButton, 130, 38);
+}
+
+static void addRow() {
+  static const int HEIGHT = 50;
+  Row r;
+  r.box = box(list, 0, static_cast<int>(rows.size()) * HEIGHT, 974, HEIGHT);
+  lv_obj_set_style_border_width(r.box, 1, 0);
+  lv_obj_set_style_border_side(r.box, LV_BORDER_SIDE_BOTTOM, 0);
+  lv_obj_set_style_border_color(r.box, lv_color_hex(SOFT), 0);
+  r.dot = dot(r.box, 18, 17);
+  r.name = label(r.box, &lv_font_montserrat_20, BLACK, 48, 13, 460);
+  r.address = label(r.box, &lv_font_montserrat_16, GRAY, 520, 16, 250);
+  r.state = label(r.box, &lv_font_montserrat_16, BLACK, 780, 16, 170);
+  lv_obj_set_style_text_align(r.state, LV_TEXT_ALIGN_RIGHT, 0);
+  rows.push_back(r);
+}
+
+static std::string ago(int64_t atMs) {
+  if (atMs <= 0 || !timebase::valid()) return "never";
+  const int64_t sec = std::max<int64_t>(0, (timebase::nowMs() - atMs) / 1000);
+  if (sec < 90) return std::to_string(sec) + " s ago";
+  return std::to_string(sec / 60) + " min ago";
+}
+
+static void refreshQr(const syncer::View& v) {
+  static std::string shown;
+  if (v.pairUrl != shown) {
+    shown = v.pairUrl;
+    if (!shown.empty()) lv_qrcode_update(qrCode, shown.data(), shown.size());
+  }
+  setHidden(qrCode, shown.empty());
+  setHidden(qrWait, !shown.empty());
+  setText(idCode, v.pairCode.empty() ? "----  ----" : v.pairCode);
+  setText(qrWait, !net::online()          ? "Plug in the LAN cable"
+                  : !v.pairError.empty()  ? "No QR code: " + v.pairError
+                                          : "Getting the QR code...");
+  // Compared with what the phone shows before connecting; also why it was disconnected.
+  setText(qrHint, !v.message.empty() ? v.message
+                                     : "This board:  " + net::hostname() + "   " +
+                                           (net::ip() ? core::ipv4ToString(net::ip()) : ""));
+}
+
+static void refreshMain(const syncer::View& v) {
+  std::vector<agent::Device> devices = agent::devices();
+  size_t n[4] = {};
+  for (const agent::Device& d : devices) {
+    switch (d.state.status) {
+      case core::Status::Up: n[0]++; break;
+      case core::Status::Down: n[1]++; break;
+      case core::Status::Unstable: n[2]++; break;
+      default: n[3]++; break;
+    }
+  }
+  for (int i = 0; i < 4; i++) setText(counts[i], std::to_string(n[i]));
+
+  // Problems first; the rest keeps the site's order.
+  std::stable_sort(devices.begin(), devices.end(), [](const agent::Device& a, const agent::Device& b) {
+    return urgency(a.state.status) < urgency(b.state.status);
+  });
+  while (rows.size() < devices.size()) addRow();
+  for (size_t i = 0; i < rows.size(); i++) {
+    setHidden(rows[i].box, i >= devices.size());
+    if (i >= devices.size()) continue;
+    const agent::Device& d = devices[i];
+    setColor(rows[i].dot, statusColor(d.state.status));
+    setText(rows[i].name, d.name);
+    setText(rows[i].address, d.address);
+    std::string state = core::statusName(d.state.status);
+    if (d.state.status != core::Status::Down && d.state.latencyMs >= 0)
+      state += "  " + std::to_string(d.state.latencyMs) + " ms";
+    setText(rows[i].state, state);
+  }
+  setHidden(webButton, !settings::get().generatedPassword || !net::ip());
+  setHidden(empty, !devices.empty());
+  setText(empty, "No devices yet. Add them on the OnePing dashboard.");
+
+  std::string text = "v" AGENT_VERSION "   |   last sync " + ago(v.lastSyncAt);
+  const size_t waiting = event_queue::pending();
+  if (waiting) text += "   |   " + std::to_string(waiting) + " events waiting";
+  if (!v.connected && !v.message.empty()) text += "   |   " + v.message;
+  setText(footer, text);
+}
+
+static void refresh(lv_timer_t*) {
+  const bool registered = settings::get().registered();
+  const syncer::View v = syncer::view();
+  setText(title, registered ? agent::config().siteName : net::hostname());
+  const std::string ip = net::ip() ? core::ipv4ToString(net::ip()) : "";
+  const std::string link = net::linkName();
+  setText(network, ip.empty() ? "No network" : (link == "lan" ? "LAN  " : "WiFi  ") + ip);
+  setColor(apiDot, !registered ? NONE : v.connected ? GREEN : RED);
+  setText(apiText, !registered ? "Not set up" : v.connected ? "Online" : "Offline");
+  setHidden(qrView, registered);
+  setHidden(mainView, !registered);
+  if (lv_display_get_inactive_time(nullptr) < 2000) syncer::userIsHere();
+  if (registered) {
+    refreshMain(v);
+  } else {
+    refreshQr(v);
+  }
+}
+
+void task(void*) {
+  if (!screen::begin()) {
+    Serial.println("screen: not used");
+    vTaskDelete(nullptr);
+    return;
+  }
+  lv_obj_t* root = lv_screen_active();
+  lv_obj_set_style_bg_color(root, lv_color_white(), 0);
+  lv_obj_remove_flag(root, LV_OBJ_FLAG_SCROLLABLE);
+  buildHeader(root);
+  buildQr(root);
+  buildMain(root);
+  refresh(nullptr);
+  lv_timer_create(refresh, 1000, nullptr);
+  lv_refr_now(nullptr);
+  screen::backlight(100);
+  for (;;) vTaskDelay(pdMS_TO_TICKS(std::clamp<uint32_t>(lv_timer_handler(), 5, 50)));
+}
+
+}  // namespace ui
+#endif

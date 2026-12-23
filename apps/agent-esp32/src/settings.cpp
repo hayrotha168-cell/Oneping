@@ -30,6 +30,7 @@ void begin() {
   current.agentId = load("agent_id");
   current.token = load("token");
   current.adminPassword = load("admin_pw");
+  current.generatedPassword = !load("pw_auto").empty();
   current.wifiSsid = load("wifi_ssid");
   current.wifiPassword = load("wifi_pw");
 }
@@ -58,10 +59,12 @@ void clearRegistration() {
   store("token", "");
 }
 
-void saveAdminPassword(const std::string& password) {
+void saveAdminPassword(const std::string& password, bool generated) {
   Lock l(mutex);
   current.adminPassword = password;
   store("admin_pw", password);
+  current.generatedPassword = generated;
+  store("pw_auto", generated ? "1" : "");
 }
 
 void saveWifi(const std::string& ssid, const std::string& password) {

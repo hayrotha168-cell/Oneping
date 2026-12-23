@@ -88,6 +88,21 @@ std::string registerBody(const std::string& installKey, const std::string& hostn
   return out + "}";
 }
 
+std::string pairBody(const std::string& secret, const std::string& hostname,
+                     const std::string& localIp, const std::string& version) {
+  std::string out = "{\"secret\":";
+  appendJsonString(out, secret);
+  out += ",\"hostname\":";
+  appendJsonString(out, hostname);
+  if (!localIp.empty()) {
+    out += ",\"local_ip\":";
+    appendJsonString(out, localIp);
+  }
+  out += ",\"version\":";
+  appendJsonString(out, version);
+  return out + "}";
+}
+
 std::string heartbeatBody(const std::vector<StatusView>& statuses, const std::string& hostname,
                           const std::string& localIp, const std::string& version) {
   std::string out;

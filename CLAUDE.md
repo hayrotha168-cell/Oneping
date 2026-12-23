@@ -200,11 +200,15 @@ starts from empty tables, and Telegram is stubbed with `mockTelegram()` (spies o
 
 ### ESP32 agent (`apps/agent-esp32`, see its README.md)
 
-- Board WT32-ETH01: LAN first, saved WiFi as fallback, setup page on the board. Same API as the Windows agent, no changes to it.
+- Boards WT32-ETH01 and ESP32-P4-Function-EV-Board (`src/board.h`, envs in platformio.ini): LAN first, saved WiFi as fallback, setup page on the board. Same API as the Windows agent, no changes to it.
 - Version `0.1.11-esp32` = the Windows version it matches + `-esp32`. `compareVersions` ignores the suffix (feature gates work);
   `isEsp32Agent`/`canUpdateAgent` (`packages/shared/src/updates.ts`) keep the Windows installer and Force update away from it.
 - `lib/core/monitor.cpp` is a port of `Rules` in `pinger.rs`: change both together.
-- Build `~/.platformio/penv/Scripts/pio.exe run`; logic tests `pio test -e native` with
+- P4 kit screen: `screen.cpp` (EK79007 + GT911), `ui.cpp` (LVGL): status when connected, else QR + ID code only.
+- Connect a board (migration 0017 `pairings`, `routes/pairing.ts`): the board polls `POST /api/agent/pair` with a secret and shows
+  `/pair/<code>`; dashboard `/pair` (ID code or camera, `components/QrScanner.tsx`) → pick the site → the next poll returns the token.
+- `src/dev_capture.h` (ignored) opens `/screen.raw` without login: delete it before building real firmware.
+- Build from PowerShell, one env at a time: `~/.platformio/penv/Scripts/pio.exe run -e <env>`; logic tests `pio test -e native` with
   `~/.platformio/packages/toolchain-gccmingw32/bin` on PATH.
 
 ### Network scan (agent 0.1.5+)

@@ -10,10 +10,14 @@ struct View {
   bool registering = false;
   std::string message;  // last error, or why the agent was reset
   int64_t lastSyncAt = 0;
+  std::string pairUrl;    // shown as a QR code; "" = none (yet)
+  std::string pairCode;   // the same code to type, ABCD-2345
+  std::string pairError;  // why there is no code
 };
 
 void task(void*);
 void requestRegister(const std::string& apiUrl, const std::string& installKey);
+void userIsHere();  // someone touched the screen: look more often whether the QR code was scanned
 View view();
 int64_t lastPassAt();  // uptime ms, for the watchdog
 

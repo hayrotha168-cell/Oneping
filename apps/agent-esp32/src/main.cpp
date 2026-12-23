@@ -1,25 +1,26 @@
-// OnePing agent for the WT32-ETH01 (ESP32 + LAN8720). See README.md.
+// OnePing agent for the WT32-ETH01 and the ESP32-P4-Function-EV-Board. See README.md.
 #include <Arduino.h>
 #include <LittleFS.h>
 #include <esp_ota_ops.h>
 
 #include "agent.h"
+#include "board.h"
 #include "event_queue.h"
 #include "net.h"
 #include "settings.h"
 #include "sync.h"
 #include "timebase.h"
+#include "ui.h"
 #include "version.h"
 #include "web.h"
 
-// Hold IO14 to GND for 5 s at power-on to erase all settings (forgotten page password).
-static const int RESET_PIN = 14;
 static const int64_t STUCK_AFTER_MS = 20 * 60 * 1000;
 
 // New firmware counts as good only once it got onto the network (see loop); until then a restart
 // goes back to the previous one.
 extern "C" bool verifyRollbackLater() { return true; }
 
+// Hold RESET_PIN (board.h) to GND for 5 s at power-on to erase all settings (forgotten page password).
 static bool resetRequested() {
   pinMode(RESET_PIN, INPUT_PULLUP);
   delay(10);
@@ -46,6 +47,9 @@ void setup() {
   web::begin();
   xTaskCreatePinnedToCore(agent::pingTask, "ping", 8192, nullptr, 2, nullptr, 1);
   xTaskCreatePinnedToCore(syncer::task, "sync", 14336, nullptr, 1, nullptr, 0);
+#if HAS_SCREEN
+  xTaskCreatePinnedToCore(ui::task, "ui", 16384, nullptr, 1, nullptr, 1);
+#endif
 }
 
 void loop() {

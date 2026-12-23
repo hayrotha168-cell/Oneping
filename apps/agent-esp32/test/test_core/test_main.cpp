@@ -168,6 +168,12 @@ static void bodies_are_valid_json() {
   TEST_ASSERT_FALSE(deserializeJson(d, registerBody("K\"1\\", "oneping-esp32", "0.1.11-esp32")));
   TEST_ASSERT_EQUAL_STRING("K\"1\\", d["install_key"]);
 
+  TEST_ASSERT_FALSE(deserializeJson(d, pairBody("ab12", "oneping-esp32", "", "0.1.11-esp32")));
+  TEST_ASSERT_EQUAL_STRING("ab12", d["secret"]);
+  TEST_ASSERT_TRUE(d["local_ip"].isNull());
+  TEST_ASSERT_FALSE(deserializeJson(d, pairBody("ab12", "h", "10.0.0.2", "0.1.11-esp32")));
+  TEST_ASSERT_EQUAL_STRING("10.0.0.2", d["local_ip"]);
+
   std::vector<StatusView> st{{DEV, Status::Up, 4}, {DEV, Status::Unknown, -1}};
   TEST_ASSERT_FALSE(deserializeJson(d, heartbeatBody(st, "h", "10.0.0.2", "0.1.11-esp32")));
   TEST_ASSERT_EQUAL_INT(4, d["statuses"][0]["latency_ms"]);

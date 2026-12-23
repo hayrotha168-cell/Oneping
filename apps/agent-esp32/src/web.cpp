@@ -10,9 +10,16 @@
 #include "net.h"
 #include "page.h"
 #include "settings.h"
+#include "setup.h"
 #include "sync.h"
 #include "timebase.h"
 #include "version.h"
+
+// Development only: with an (ignored) file src/dev_capture.h, GET /screen.raw returns the picture on
+// the touchscreen (1024x600 RGB565), without a login.
+#if __has_include("dev_capture.h")
+#include "screen.h"
+#endif
 
 namespace web {
 
@@ -106,40 +113,20 @@ static void handleStatus() {
   sendJson(200, doc);
 }
 
-// "" = fine. An empty name means "no WiFi".
-static String checkWifi(const std::string& ssid, const std::string& password) {
-  if (ssid.size() > 32) return "WiFi name is too long";
-  if (!password.empty() && (password.size() < 8 || password.size() > 63))
-    return "WiFi password must have 8 to 63 characters";
-  return "";
-}
-
 static void handleSetup() {
   if (!requireAction()) return;
-  const Settings s = settings::get();
-  if (s.registered())
+  if (settings::get().registered())
     return sendError(409, "Already connected. Disconnect it on the dashboard first.");
   JsonDocument body;
   if (!readBody(body)) return;
-  const std::string apiUrl = body["api_url"] | "";
-  const std::string key = body["install_key"] | "";
-  const std::string password = body["password"] | "";
-  const std::string ssid = body["wifi_ssid"] | "";
-  const std::string wifiPassword = body["wifi_password"] | "";
-  const core::ApiUrl url = core::parseApiUrl(apiUrl);
-  if (!url.ok) return sendError(400, url.error.c_str());
-  if (key.empty() || key.size() > 64) return sendError(400, "Enter the install key");
-  if (s.adminPassword.empty() && (password.size() < 8 || password.size() > 63))
-    return sendError(400, "Choose a page password with 8 to 63 characters");
-  const String wifiError = checkWifi(ssid, wifiPassword);
-  if (wifiError.length()) return sendError(400, wifiError);
-  if (s.adminPassword.empty()) settings::saveAdminPassword(password);
-  // Same name and no password typed (a second try with another key): keep the saved password.
-  if (!ssid.empty() && (ssid != s.wifiSsid || !wifiPassword.empty())) {
-    settings::saveWifi(ssid, wifiPassword);
-    net::wifiSettingsChanged();
-  }
-  syncer::requestRegister(apiUrl, key);
+  setup_form::Input in;
+  in.apiUrl = body["api_url"] | "";
+  in.installKey = body["install_key"] | "";
+  in.password = body["password"] | "";
+  in.wifiSsid = body["wifi_ssid"] | "";
+  in.wifiPassword = body["wifi_password"] | "";
+  const std::string error = setup_form::submit(in);
+  if (!error.empty()) return sendError(400, error.c_str());
   sendOk();
 }
 
@@ -149,8 +136,8 @@ static void handleWifi() {
   if (!readBody(body)) return;
   const std::string ssid = body["wifi_ssid"] | "";
   const std::string password = body["wifi_password"] | "";
-  const String error = checkWifi(ssid, password);
-  if (error.length()) return sendError(400, error);
+  const std::string error = setup_form::checkWifi(ssid, password);
+  if (!error.empty()) return sendError(400, error.c_str());
   settings::saveWifi(ssid, ssid.empty() ? "" : password);
   net::wifiSettingsChanged();
   sendOk();
@@ -205,6 +192,17 @@ void begin() {
   server.on("/api/wifi", HTTP_POST, handleWifi);
   server.on("/api/restart", HTTP_POST, handleRestart);
   server.on("/api/firmware", HTTP_POST, handleFirmwareDone, handleFirmwareData);
+#if __has_include("dev_capture.h") && HAS_SCREEN
+  server.on("/screen.raw", HTTP_GET, [] {
+    const uint8_t* p = screen::pixels();
+    if (!p) return server.send(503, "text/plain", "no screen");
+    const size_t size = screen::WIDTH * screen::HEIGHT * 2;
+    server.setContentLength(size);
+    server.send(200, "application/octet-stream", "");
+    for (size_t i = 0; i < size; i += 4096)
+      server.sendContent(reinterpret_cast<const char*>(p + i), std::min<size_t>(4096, size - i));
+  });
+#endif
   server.onNotFound([] { server.send(404, "text/plain", "Not found"); });
   server.begin();
 }

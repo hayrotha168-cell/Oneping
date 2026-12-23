@@ -30,13 +30,15 @@ for label in LABELS:
     m = re.search(
         r'# Label: "'
         + re.escape(label)
-        + r'"\n(?:#.*\n)*(-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----)',
+        # No re.S: "." must stay on the comment lines, or every label finds the file's last certificate.
+        + r'"\n(?:#.*\n)*(-----BEGIN CERTIFICATE-----[^-]*-----END CERTIFICATE-----)',
         text,
-        re.S,
     )
     if not m:
         raise SystemExit(f"not in certifi: {label}")
     out.append(m.group(1))
+if len(set(out[3:])) != len(LABELS):
+    raise SystemExit("the same certificate was found twice")
 out.append(')PEM";')
 dest = Path(__file__).resolve().parent.parent / "src" / "roots.h"
 dest.write_text("\n".join(out) + "\n", encoding="utf8", newline="\n")

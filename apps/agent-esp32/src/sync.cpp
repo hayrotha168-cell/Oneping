@@ -4,6 +4,7 @@
 #include <Arduino.h>
 #include <ArduinoJson.h>
 #include <HTTPClient.h>
+#include <WiFi.h>
 #include <WiFiClientSecure.h>
 #include <netutil.h>
 #include <payload.h>
@@ -13,6 +14,7 @@
 #include <memory>
 
 #include "agent.h"
+#include "board.h"
 #include "event_queue.h"
 #include "lock.h"
 #include "net.h"
@@ -22,6 +24,14 @@
 #include "timebase.h"
 #include "version.h"
 
+// Development only (ignored by git): may define DEV_API_URL, the API for QR codes.
+#if __has_include("dev_capture.h")
+#include "dev_capture.h"
+#endif
+#ifndef DEV_API_URL
+#define DEV_API_URL DEFAULT_API_URL
+#endif
+
 namespace syncer {
 
 static const int64_t HEARTBEAT_EVERY = 60 * 1000;
@@ -30,6 +40,9 @@ static const int64_t CONFIG_RETRY = 15 * 1000;
 static const int64_t FLUSH_EVERY = 10 * 1000;
 static const int64_t MAX_BACKOFF = 300 * 1000;
 static const int64_t RESET_AFTER_REJECTED = 5 * 60 * 1000;
+static const int64_t PAIR_EVERY = 4 * 1000;
+static const int64_t PAIR_EVERY_IDLE = 20 * 1000;  // nobody touched the screen for PAIR_BUSY_FOR
+static const int64_t PAIR_BUSY_FOR = 10 * 60 * 1000;
 static const int MAX_RESPONSE = 100 * 1024;
 
 static Mutex mutex;
@@ -38,6 +51,7 @@ static std::string wantedUrl, wantedKey;
 static bool registerWanted = false;
 static std::atomic<uint32_t> passAtSec{0};
 static int64_t rejectedSince = -1;
+static std::atomic<uint32_t> userAtSec{0};
 
 struct Reply {
   int status = 0;  // 0 = no connection
@@ -128,8 +142,8 @@ static bool note(const Reply& r) {
     state.lastSyncAt = timebase::nowMs();
   } else if (reset) {
     state.message =
-        "This agent was disconnected: its site was deleted or the agent was removed. Enter an "
-        "install key to connect it again.";
+        "This agent was disconnected: its site was deleted or the agent was removed. Connect "
+        "it to a site again.";
   } else {
     state.message = r.error.c_str();
   }
@@ -168,6 +182,48 @@ static void doRegister() {
   state.registering = false;
   state.message = error;
 }
+
+#if HAS_SCREEN
+static std::string randomText(const char* alphabet, size_t length) {
+  const size_t n = strlen(alphabet);
+  std::string out;
+  // 32 random bits over at most 32 characters: no noticeable bias.
+  while (out.size() < length) out += alphabet[esp_random() % n];
+  return out;
+}
+
+// Asks for this board's QR code, and with the same secret whether a user linked it to a site.
+static void pair(const std::string& savedUrl) {
+  static std::string secret;
+  if (secret.empty()) secret = randomText("0123456789abcdef", 64);
+  const std::string base = savedUrl.empty() ? DEV_API_URL : savedUrl;
+  const uint32_t ip = net::ip();
+  const Reply r = call(base, "", "POST", "/api/agent/pair",
+                       core::pairBody(secret, net::hostname(), ip ? core::ipv4ToString(ip) : "",
+                                      AGENT_VERSION));
+  JsonDocument doc;
+  if (r.ok()) deserializeJson(doc, r.body);
+  const std::string status = doc["status"] | "";
+  const std::string id = doc["agent_id"] | "";
+  const std::string token = doc["agent_token"] | "";
+  if (status == "linked" && !id.empty() && !token.empty()) {
+    agent::clear();
+    event_queue::clear();
+    // The page must not stay open to everyone on the network; the screen shows this password.
+    if (settings::get().adminPassword.empty())
+      settings::saveAdminPassword(randomText("abcdefghjkmnpqrstuvwxyz23456789", 10), true);
+    settings::saveRegistration(core::parseApiUrl(base).base, id, token);
+    secret.clear();
+    Serial.println("registered with the QR code");
+  }
+  Lock l(mutex);
+  state.pairUrl = status == "pending" ? doc["url"] | "" : "";
+  state.pairCode = status == "pending" ? doc["code"] | "" : "";
+  state.pairError = r.ok() ? "" : r.status == 404 ? "This OnePing server has no QR connect yet"
+                                                  : std::string(r.error.c_str());
+  if (status == "linked") state.message.clear();
+}
+#endif
 
 static bool fetchConfig() {
   const int64_t have = agent::config().version;
@@ -243,7 +299,17 @@ void task(void*) {
     }
     doRegister();
     const Settings s = settings::get();
-    if (!s.registered()) continue;
+    if (!s.registered()) {
+#if HAS_SCREEN
+      static int64_t nextPair = 0;
+      if (now >= nextPair) {
+        pair(s.apiUrl);
+        const bool busy = now - int64_t(userAtSec.load()) * 1000 < PAIR_BUSY_FOR;
+        nextPair = timebase::uptimeMs() + (busy ? PAIR_EVERY : PAIR_EVERY_IDLE);
+      }
+#endif
+      continue;
+    }
     if (s.agentId != agentId) {  // just started, or registered again
       agentId = s.agentId;
       configWanted = true;
@@ -283,6 +349,8 @@ void requestRegister(const std::string& apiUrl, const std::string& installKey) {
   state.registering = true;
   state.message.clear();
 }
+
+void userIsHere() { userAtSec = static_cast<uint32_t>(timebase::uptimeMs() / 1000); }
 
 View view() {
   Lock l(mutex);

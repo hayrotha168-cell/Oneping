@@ -7,6 +7,7 @@ struct Settings {
   std::string agentId;
   std::string token;
   std::string adminPassword;  // web page login (user "admin") and the setup WiFi's password
+  bool generatedPassword = false;  // made after a QR connect; the touchscreen may show it
   std::string wifiSsid;
   std::string wifiPassword;
   bool registered() const { return !token.empty(); }
@@ -18,7 +19,7 @@ Settings get();
 void saveRegistration(const std::string& apiUrl, const std::string& agentId,
                       const std::string& token);
 void clearRegistration();
-void saveAdminPassword(const std::string& password);
+void saveAdminPassword(const std::string& password, bool generated = false);
 void saveWifi(const std::string& ssid, const std::string& password);
 void factoryReset();  // settings, cached config and queue
 }  // namespace settings
