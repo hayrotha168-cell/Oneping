@@ -1,6 +1,7 @@
 pub mod db;
 pub mod model;
 pub mod pinger;
+mod restart;
 pub mod scan;
 pub mod state;
 pub mod sync;
@@ -123,6 +124,7 @@ pub fn run() {
                 state.clone(),
                 updates,
             ));
+            tauri::async_runtime::spawn(restart::restart_loop(app.handle().clone(), state.clone()));
             tauri::async_runtime::spawn(sync::run_loops(state));
 
             // Register for start-up on boot (release builds only, so dev runs don't).
@@ -135,7 +137,9 @@ pub fn run() {
                 }
             }
 
-            let minimized = std::env::args().any(|a| a == "--minimized");
+            // Not `||` first: the marker must go away in every case.
+            let hidden = restart::take_hidden(&data_dir);
+            let minimized = hidden || std::env::args().any(|a| a == "--minimized");
             if !minimized {
                 tray::show_main(app.handle());
             }

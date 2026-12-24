@@ -194,6 +194,9 @@ struct HeartbeatResponse {
     /// A forced update is waiting: check for it now.
     #[serde(default)]
     update_now: bool,
+    /// Restart now: asked on the dashboard, or the site's daily restart time.
+    #[serde(default)]
+    restart: bool,
 }
 
 /// Tells the API an update is about to install, so the restart does not raise a site-offline
@@ -239,6 +242,9 @@ pub async fn heartbeat(state: &Arc<AgentState>) -> Result<()> {
     }
     if hb.update_now {
         state.update_check.notify_one();
+    }
+    if hb.restart {
+        state.restart.notify_one();
     }
     if let Some(req) = hb.scan {
         crate::scan::start(state.clone(), req);

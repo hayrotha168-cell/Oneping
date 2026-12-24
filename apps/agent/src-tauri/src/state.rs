@@ -77,6 +77,8 @@ pub struct AgentState {
     pub status_changed: Notify,
     /// Asks the update loop to check now (the heartbeat saw a forced update waiting).
     pub update_check: Notify,
+    /// The dashboard asked this agent to restart.
+    pub restart: Notify,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -118,6 +120,7 @@ impl AgentState {
             registered: Notify::new(),
             status_changed: Notify::new(),
             update_check: Notify::new(),
+            restart: Notify::new(),
         })
     }
 
