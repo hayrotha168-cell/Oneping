@@ -1,6 +1,8 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import {
+  RESTART_MIN_AGENT_VERSION,
+  compareVersions,
   createDeviceRequestSchema,
   createSiteRequestSchema,
   eventsQuerySchema,
@@ -19,6 +21,7 @@ import type {
   Site,
 } from '@netwatch/shared';
 import { userAuth } from '../lib/auth';
+import { restartWaiting } from '../lib/restart';
 import { generateInstallKey } from '../lib/crypto';
 import { isUniqueViolation, notFound, parseWith, readJson } from '../lib/http';
 import { sendSiteAlert, testMessage } from '../lib/telegram';
@@ -50,7 +53,11 @@ adminRoutes.route('/', pairingRoutes);
 
 // ---------- Sites ----------
 
-const toSite = (r: SiteRow): Site => ({ ...r, offline_alert: r.offline_alert === 1 });
+const toSite = (r: SiteRow): Site => ({
+  ...r,
+  offline_alert: r.offline_alert === 1,
+  agent_restart_at: restartWaiting(r.agent_restart_at, Date.now()) ? r.agent_restart_at : null,
+});
 const toDevice = (r: DeviceRow): Device => ({ ...r, enabled: r.enabled === 1 });
 
 /** A site of the caller's company; any other site is reported as not found. */
@@ -126,6 +133,7 @@ const SITE_FIELDS = [
   'unstable_window',
   'unstable_fails',
   'offline_alert',
+  'auto_restart_time',
   'latitude',
   'longitude',
 ] as const;
@@ -142,8 +150,11 @@ adminRoutes.patch('/sites/:id', async (c) => {
     (body.telegram_report_chat_id !== undefined
       ? ' telegram_report_chat_title = NULL, telegram_report_thread_id = NULL,'
       : '');
+  // A time that already passed today starts tomorrow instead of restarting the agent now.
+  const restartReset =
+    body.auto_restart_time !== undefined ? ` last_auto_restart_at = ${Date.now()},` : '';
   const res = await c.env.DB.prepare(
-    `UPDATE sites SET ${fields.map((f) => `${f} = ?`).join(', ')},${titleReset}
+    `UPDATE sites SET ${fields.map((f) => `${f} = ?`).join(', ')},${titleReset}${restartReset}
             config_version = config_version + 1
       WHERE id = ? AND company_id = ?`,
   )
@@ -183,7 +194,8 @@ adminRoutes.post('/sites/:id/agent/disconnect', async (c) => {
     db
       .prepare(
         `UPDATE sites SET site_status = 'unknown', last_heartbeat_at = NULL,
-           agent_update_to = NULL, agent_update_force = 0, agent_updating_until = NULL
+           agent_update_to = NULL, agent_update_force = 0, agent_updating_until = NULL,
+           agent_restart_at = NULL
           WHERE id = ?`,
       )
       .bind(site.id),
@@ -192,6 +204,32 @@ adminRoutes.post('/sites/:id/agent/disconnect', async (c) => {
       .bind(site.id),
   ]);
   return c.json<AgentDisconnectResponse>({ disconnected: res?.meta.changes ?? 0 });
+});
+
+/** Asks the site's agent to restart; it hears about it in its next heartbeat (within a minute). */
+adminRoutes.post('/sites/:id/agent/restart', async (c) => {
+  const db = c.env.DB;
+  const site = await getSite(db, c.get('user').company_id, c.req.param('id'));
+  const agent = await db
+    .prepare(
+      `SELECT version FROM agents WHERE site_id = ? AND revoked = 0
+        ORDER BY created_at DESC LIMIT 1`,
+    )
+    .bind(site.id)
+    .first<{ version: string | null }>();
+  if (!agent?.version || site.site_status !== 'online') {
+    throw new HTTPException(409, { message: 'The agent is not online' });
+  }
+  if (compareVersions(agent.version, RESTART_MIN_AGENT_VERSION) < 0) {
+    throw new HTTPException(409, {
+      message: `Restart needs agent ${RESTART_MIN_AGENT_VERSION} or newer`,
+    });
+  }
+  await db
+    .prepare('UPDATE sites SET agent_restart_at = ? WHERE id = ?')
+    .bind(Date.now(), site.id)
+    .run();
+  return c.json(toSite(await getSite(db, c.get('user').company_id, site.id)), 202);
 });
 
 adminRoutes.post('/sites/:id/rotate-key', async (c) => {

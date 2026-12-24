@@ -1,7 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { FORCE_UPDATE_MIN_AGENT_VERSION, compareVersions, isEsp32Agent } from '@netwatch/shared';
-import type { AgentVersionSite } from '@netwatch/shared';
+import {
+  ESP32_UPDATE_MIN_AGENT_VERSION,
+  FORCE_UPDATE_MIN_AGENT_VERSION,
+  compareVersions,
+  isEsp32Agent,
+  releaseFor,
+} from '@netwatch/shared';
+import type { AgentRelease, AgentVersionSite, AgentVersionsResponse } from '@netwatch/shared';
 import { Link } from 'react-router';
 import { api, errorMessage } from '../lib/api';
 import { useMe } from '../lib/auth';
@@ -26,8 +32,13 @@ const VERSIONS_KEY = ['agent-versions'];
 
 type RowState = 'current' | 'forced' | 'approved' | 'outdated' | 'esp32' | 'unknown';
 
-function rowState(site: AgentVersionSite, latest: string | undefined): RowState {
-  if (isEsp32Agent(site.agent_version)) return 'esp32';
+function rowState(site: AgentVersionSite, data: AgentVersionsResponse): RowState {
+  const latest = releaseFor(data, site.agent_version)?.version;
+  if (
+    isEsp32Agent(site.agent_version) &&
+    (!latest || compareVersions(site.agent_version ?? '', ESP32_UPDATE_MIN_AGENT_VERSION) < 0)
+  )
+    return 'esp32';
   if (!latest || !site.agent_version) return 'unknown';
   if (compareVersions(site.agent_version, latest) >= 0) return 'current';
   if (site.update_to !== latest) return 'outdated';
@@ -43,6 +54,38 @@ const STATE_LABEL: Record<RowState, string> = {
   unknown: 'No agent yet',
 };
 
+function ReleaseInfo({
+  title,
+  release,
+  none,
+}: {
+  title: string;
+  release: AgentRelease | null;
+  none: string;
+}) {
+  return (
+    <>
+      <Label>{title}</Label>
+      {release ? (
+        <>
+          <div className="mt-2 font-mono text-2xl font-semibold break-all text-black">
+            v{release.version}
+          </div>
+          <div className="mt-1 text-xs text-neutral-500">
+            {t('Built')} {formatLocalTime(release.built_at)} ·{' '}
+            {(release.size / 1_048_576).toFixed(1)} MB
+          </div>
+          {release.notes && (
+            <p className="mt-3 text-sm whitespace-pre-line text-neutral-700">{release.notes}</p>
+          )}
+        </>
+      ) : (
+        <p className="mt-2 text-sm text-neutral-500">{none}</p>
+      )}
+    </>
+  );
+}
+
 /** Agent version manager: which version each site runs; owners approve updates per site. */
 export function VersionsPage() {
   const qc = useQueryClient();
@@ -55,8 +98,19 @@ export function VersionsPage() {
   });
   const refresh = () => qc.invalidateQueries({ queryKey: VERSIONS_KEY });
   const approve = useMutation({
-    mutationFn: (v: { ids: string[]; force: boolean }) =>
-      api.approveUpdate(v.ids, q.data?.latest?.version ?? '', v.force),
+    mutationFn: async (v: { sites: AgentVersionSite[]; force: boolean }) => {
+      // Windows PCs and ESP32 boards get different releases.
+      for (const esp32 of [false, true]) {
+        const group = v.sites.filter((s) => isEsp32Agent(s.agent_version) === esp32);
+        const release = esp32 ? q.data?.firmware : q.data?.latest;
+        if (group.length > 0 && release)
+          await api.approveUpdate(
+            group.map((s) => s.id),
+            release.version,
+            v.force || esp32,
+          );
+      }
+    },
     onSuccess: () => {
       setForcing(null);
       void refresh();
@@ -68,11 +122,12 @@ export function VersionsPage() {
 
   if (q.isPending) return <LoadingBar />;
   if (q.isError) return <Alert>{errorMessage(q.error)}</Alert>;
-  const { latest, sites } = q.data;
-  const outdated = sites.filter((s) => rowState(s, latest?.version) === 'outdated');
-  const notForced = sites.filter((s) =>
-    ['outdated', 'approved'].includes(rowState(s, latest?.version)),
+  const { latest, firmware, sites } = q.data;
+  // Boards have no popup to click: they are only updated with Force update.
+  const outdated = sites.filter(
+    (s) => rowState(s, q.data) === 'outdated' && !isEsp32Agent(s.agent_version),
   );
+  const notForced = sites.filter((s) => ['outdated', 'approved'].includes(rowState(s, q.data)));
   const error = approve.error ?? cancel.error;
 
   return (
@@ -86,7 +141,7 @@ export function VersionsPage() {
         {isOwner && outdated.length > 0 && (
           <Button
             disabled={approve.isPending}
-            onClick={() => approve.mutate({ ids: outdated.map((s) => s.id), force: false })}
+            onClick={() => approve.mutate({ sites: outdated, force: false })}
           >
             {t('Update all ({n})', { n: outdated.length })}
           </Button>
@@ -95,25 +150,18 @@ export function VersionsPage() {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[300px_1fr]">
         <Card glow className="h-fit p-5">
-          <Label>{t('Latest release')}</Label>
-          {latest ? (
-            <>
-              <div className="mt-2 font-mono text-3xl font-semibold text-black">
-                v{latest.version}
-              </div>
-              <div className="mt-1 text-xs text-neutral-500">
-                {t('Built')} {formatLocalTime(latest.built_at)} ·{' '}
-                {(latest.size / 1_048_576).toFixed(1)} MB
-              </div>
-              {latest.notes && (
-                <p className="mt-4 text-sm whitespace-pre-line text-neutral-700">{latest.notes}</p>
-              )}
-            </>
-          ) : (
-            <p className="mt-2 text-sm text-neutral-500">
-              {t('No installer has been published yet.')}
-            </p>
-          )}
+          <ReleaseInfo
+            title={t('Latest release')}
+            release={latest}
+            none={t('No installer has been published yet.')}
+          />
+          <div className="mt-5 border-t border-black/10 pt-4">
+            <ReleaseInfo
+              title={t('ESP32 firmware')}
+              release={firmware}
+              none={t('No firmware has been published yet.')}
+            />
+          </div>
           <p className="mt-5 border-t border-black/10 pt-4 text-xs text-neutral-500">
             {isOwner
               ? t(
@@ -121,6 +169,13 @@ export function VersionsPage() {
                 )
               : t('Only company owners can approve updates.')}
           </p>
+          {isOwner && (
+            <p className="mt-2 text-xs text-neutral-500">
+              {t(
+                'ESP32 boards have only Force update. If the new firmware cannot connect, the board goes back to the old one.',
+              )}
+            </p>
+          )}
         </Card>
 
         <div className="space-y-3">
@@ -145,7 +200,9 @@ export function VersionsPage() {
                   </tr>
                 )}
                 {sites.map((s, i) => {
-                  const state = rowState(s, latest?.version);
+                  const state = rowState(s, q.data);
+                  const release = releaseFor(q.data, s.agent_version);
+                  const esp32 = isEsp32Agent(s.agent_version);
                   return (
                     <tr key={s.id} className="stagger" style={staggerStyle(i)}>
                       <Td>
@@ -180,11 +237,12 @@ export function VersionsPage() {
                         >
                           {t(STATE_LABEL[state])}
                           {(state === 'approved' || state === 'forced') &&
-                            latest &&
-                            ` · v${latest.version}`}
+                            release &&
+                            ` · v${release.version}`}
                         </span>
                         {state === 'forced' &&
                           s.agent_version &&
+                          !esp32 &&
                           compareVersions(s.agent_version, FORCE_UPDATE_MIN_AGENT_VERSION) < 0 && (
                             <div className="mt-1 text-xs text-amber-700">
                               {t(
@@ -197,11 +255,11 @@ export function VersionsPage() {
                       {isOwner && (
                         <Td className="text-right">
                           <div className="flex justify-end gap-1">
-                            {state === 'outdated' && (
+                            {state === 'outdated' && !esp32 && (
                               <Button
                                 variant="secondary"
                                 disabled={approve.isPending}
-                                onClick={() => approve.mutate({ ids: [s.id], force: false })}
+                                onClick={() => approve.mutate({ sites: [s], force: false })}
                               >
                                 {t('Update')}
                               </Button>
@@ -235,7 +293,7 @@ export function VersionsPage() {
         open={forcing !== null}
         title={t('Force update now?')}
         message={
-          forcing && latest
+          forcing
             ? t(
                 '{who}: the agent installs v{version} on its own within about a minute and restarts. Monitoring pauses for about a minute.',
                 {
@@ -243,7 +301,11 @@ export function VersionsPage() {
                     forcing.length === 1
                       ? (forcing[0]?.name ?? '')
                       : t('{n} sites', { n: forcing.length }),
-                  version: latest.version,
+                  version: [
+                    ...new Set(
+                      forcing.map((s) => releaseFor(q.data, s.agent_version)?.version ?? ''),
+                    ),
+                  ].join(', v'),
                 },
               )
             : ''
@@ -251,7 +313,7 @@ export function VersionsPage() {
         confirmLabel={t('Force update')}
         busy={approve.isPending}
         error={approve.isError ? errorMessage(approve.error) : null}
-        onConfirm={() => forcing && approve.mutate({ ids: forcing.map((s) => s.id), force: true })}
+        onConfirm={() => forcing && approve.mutate({ sites: forcing, force: true })}
         onClose={() => setForcing(null)}
       />
     </>

@@ -511,6 +511,24 @@ export const KM: Record<string, string> = {
   'Pick the device type and send this message inside the topic:':
     'ជ្រើសប្រភេទឧបករណ៍ ហើយផ្ញើសារនេះនៅក្នុង Topic៖',
   // pages/Pair.tsx (connect a board by QR code)
+  Restart: 'ចាប់ផ្ដើមឡើងវិញ',
+  'Restarting…': 'កំពុងចាប់ផ្ដើមឡើងវិញ…',
+  'Restart agent': 'ចាប់ផ្ដើម Agent ឡើងវិញ',
+  'Restart the board {who}? It restarts within about a minute. Monitoring pauses for about 20 seconds.':
+    'ចាប់ផ្ដើមបន្ទះ {who} ឡើងវិញ? វានឹងចាប់ផ្ដើមឡើងវិញក្នុងរយៈពេលប្រហែលមួយនាទី។ ការតាមដានផ្អាកប្រហែល ២០ វិនាទី។',
+  'Restart OnePing Agent on {who}? Only the app restarts, not the PC, within about a minute. Monitoring pauses for a few seconds.':
+    'ចាប់ផ្ដើម OnePing Agent នៅលើ {who} ឡើងវិញ? មានតែកម្មវិធីប៉ុណ្ណោះដែលចាប់ផ្ដើមឡើងវិញ មិនមែនកុំព្យូទ័រទេ ក្នុងរយៈពេលប្រហែលមួយនាទី។ ការតាមដានផ្អាកពីរបីវិនាទី។',
+  'Auto restart': 'ចាប់ផ្ដើមឡើងវិញស្វ័យប្រវត្តិ',
+  'The agent restarts every day at {time} (Phnom Penh).':
+    'Agent ចាប់ផ្ដើមឡើងវិញរៀងរាល់ថ្ងៃ ម៉ោង {time} (ភ្នំពេញ)។',
+  'Off: the agent restarts only when you ask for it.': 'បិទ៖ Agent ចាប់ផ្ដើមឡើងវិញតែពេលអ្នកបញ្ជាប៉ុណ្ណោះ។',
+  'Restart time': 'ម៉ោងចាប់ផ្ដើមឡើងវិញ',
+  'On a PC only the OnePing app restarts, not Windows; an ESP32 board restarts fully. Needs agent {v}+.':
+    'នៅលើកុំព្យូទ័រ មានតែកម្មវិធី OnePing ប៉ុណ្ណោះដែលចាប់ផ្ដើមឡើងវិញ មិនមែន Windows ទេ; បន្ទះ ESP32 ចាប់ផ្ដើមឡើងវិញទាំងស្រុង។ ត្រូវការ Agent {v} ឡើងទៅ។',
+  'ESP32 firmware': 'Firmware ESP32',
+  'No firmware has been published yet.': 'មិនទាន់មាន Firmware ត្រូវបានផ្សព្វផ្សាយនៅឡើយទេ។',
+  'ESP32 boards have only Force update. If the new firmware cannot connect, the board goes back to the old one.':
+    'បន្ទះ ESP32 មានតែការបង្ខំធ្វើបច្ចុប្បន្នភាពប៉ុណ្ណោះ។ បើ Firmware ថ្មីមិនអាចភ្ជាប់បាន បន្ទះនឹងត្រឡប់ទៅកំណែចាស់វិញ។',
   'ESP32 board with a screen?': 'ឧបករណ៍ ESP32 ដែលមានអេក្រង់?',
   'Enter its ID code or scan its QR code. No key needed.':
     'បញ្ចូលលេខកូដ ID ឬស្កេន QR របស់វា។ មិនត្រូវការ key ទេ។',

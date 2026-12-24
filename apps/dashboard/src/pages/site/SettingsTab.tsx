@@ -1,7 +1,11 @@
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { UNSTABLE_MIN_AGENT_VERSION, siteSettingsSchema } from '@netwatch/shared';
+import {
+  RESTART_MIN_AGENT_VERSION,
+  UNSTABLE_MIN_AGENT_VERSION,
+  siteSettingsSchema,
+} from '@netwatch/shared';
 import type { Site, SiteLocation } from '@netwatch/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { api, errorMessage } from '../../lib/api';
@@ -15,11 +19,12 @@ import { TelegramGroupsCard } from '../../components/TelegramGroups';
 import { t } from '../../lib/i18n';
 
 // Telegram groups are linked from Telegram (TelegramGroupsCard), not typed here; the offline
-// alert switch saves on its own (OfflineAlertCard).
+// alert and auto restart save on their own (OfflineAlertCard, AutoRestartCard).
 const formSchema = siteSettingsSchema.omit({
   telegram_chat_id: true,
   telegram_report_chat_id: true,
   offline_alert: true,
+  auto_restart_time: true,
 });
 
 const RANGE_MESSAGES: Record<string, string> = {
@@ -252,11 +257,100 @@ export function SettingsTab({ site }: { site: Site }) {
 
       <div className="space-y-6">
         <OfflineAlertCard site={site} />
+        <AutoRestartCard site={site} />
         <TelegramTest site={site} />
         <DailyReportCard site={site} unsaved={values.report_time !== site.report_time} />
         <DangerZone site={site} />
       </div>
     </div>
+  );
+}
+
+function Switch({
+  label,
+  on,
+  busy,
+  onChange,
+}: {
+  label: string;
+  on: boolean;
+  busy: boolean;
+  onChange: (on: boolean) => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label={label}
+      disabled={busy}
+      onClick={() => onChange(!on)}
+      className={cx(
+        'relative mt-0.5 h-6 w-11 shrink-0 rounded-full border transition-colors disabled:opacity-60',
+        on ? 'border-black bg-black' : 'border-black/20 bg-black/10',
+      )}
+    >
+      <span
+        className={cx(
+          'absolute top-0.5 left-0.5 h-[18px] w-[18px] rounded-full bg-white shadow transition-transform',
+          on && 'translate-x-5',
+        )}
+      />
+    </button>
+  );
+}
+
+/** Restarts the agent every day at a set time (saved at once). */
+function AutoRestartCard({ site }: { site: Site }) {
+  const invalidate = useSiteInvalidation(site.id);
+  const [time, setTime] = useState(site.auto_restart_time ?? '03:00');
+  const save = useMutation({
+    mutationFn: (value: string | null) => api.updateSite(site.id, { auto_restart_time: value }),
+    onSuccess: () => invalidate(),
+  });
+  const saved = save.isPending ? save.variables : site.auto_restart_time;
+  const on = saved !== null;
+  return (
+    <Card className="p-5">
+      <div className="flex items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <h3 className="font-medium text-black">{t('Auto restart')}</h3>
+          <p className="mt-1 text-sm text-neutral-500">
+            {on
+              ? t('The agent restarts every day at {time} (Phnom Penh).', { time: saved })
+              : t('Off: the agent restarts only when you ask for it.')}
+          </p>
+        </div>
+        <Switch
+          label={t('Auto restart')}
+          on={on}
+          busy={save.isPending || (!on && !time)}
+          onChange={(v) => save.mutate(v ? time : null)}
+        />
+      </div>
+      <div className="mt-3 flex items-end gap-2">
+        <Input
+          type="time"
+          step={60}
+          aria-label={t('Restart time')}
+          value={time}
+          onChange={(e) => setTime(e.target.value)}
+          className="w-32 font-mono"
+        />
+        {on && time !== '' && time !== saved && (
+          <Button variant="secondary" disabled={save.isPending} onClick={() => save.mutate(time)}>
+            {t('Save')}
+          </Button>
+        )}
+      </div>
+      <p className="mt-3 text-xs text-neutral-500">
+        {t(
+          'On a PC only the OnePing app restarts, not Windows; an ESP32 board restarts fully. Needs agent {v}+.',
+          { v: RESTART_MIN_AGENT_VERSION },
+        )}
+      </p>
+      {save.isError && <Alert>{errorMessage(save.error)}</Alert>}
+    </Card>
   );
 }
 
@@ -281,25 +375,12 @@ function OfflineAlertCard({ site }: { site: Site }) {
                 )}
           </p>
         </div>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={on}
-          aria-label={t('Agent offline alert')}
-          disabled={toggle.isPending}
-          onClick={() => toggle.mutate(!on)}
-          className={cx(
-            'relative mt-0.5 h-6 w-11 shrink-0 rounded-full border transition-colors disabled:opacity-60',
-            on ? 'border-black bg-black' : 'border-black/20 bg-black/10',
-          )}
-        >
-          <span
-            className={cx(
-              'absolute top-0.5 left-0.5 h-[18px] w-[18px] rounded-full bg-white shadow transition-transform',
-              on && 'translate-x-5',
-            )}
-          />
-        </button>
+        <Switch
+          label={t('Agent offline alert')}
+          on={on}
+          busy={toggle.isPending}
+          onChange={(v) => toggle.mutate(v)}
+        />
       </div>
       {toggle.isError && (
         <div className="mt-3">

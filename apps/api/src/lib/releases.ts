@@ -1,4 +1,4 @@
-import type { AgentManifest } from '@netwatch/shared';
+import type { AgentManifest, FirmwareManifest } from '@netwatch/shared';
 
 /**
  * The published agent installer, read from the dashboard's static assets
@@ -11,6 +11,18 @@ export const releases = {
       const res = await env.ASSETS.fetch('https://assets.local/downloads/agent.json');
       if (!res.ok) return null;
       const body: AgentManifest = await res.json();
+      return typeof body.version === 'string' && Array.isArray(body.files) ? body : null;
+    } catch {
+      return null;
+    }
+  },
+
+  /** The published ESP32 firmware (/downloads/firmware.json). */
+  async firmware(env: Env): Promise<FirmwareManifest | null> {
+    try {
+      const res = await env.ASSETS.fetch('https://assets.local/downloads/firmware.json');
+      if (!res.ok) return null;
+      const body: FirmwareManifest = await res.json();
       return typeof body.version === 'string' && Array.isArray(body.files) ? body : null;
     } catch {
       return null;

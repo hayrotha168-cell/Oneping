@@ -59,6 +59,9 @@ export interface SiteRow {
   agent_update_force: number;
   agent_updating_until: number | null;
   offline_alert: number;
+  agent_restart_at: number | null;
+  auto_restart_time: string | null;
+  last_auto_restart_at: number | null;
   unstable_window: number;
   unstable_fails: number;
   latitude: number | null;

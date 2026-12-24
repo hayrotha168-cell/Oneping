@@ -5,6 +5,13 @@ import type { SiteStatus } from './common';
 /** Agents before this version ignore "force" and still ask the PC user first. */
 export const FORCE_UPDATE_MIN_AGENT_VERSION = '0.1.5';
 
+/** Agents from this version restart when the dashboard asks for it or at the daily time. */
+export const RESTART_MIN_AGENT_VERSION = '0.1.12';
+/** A restart the agent did not pick up within this time is dropped. */
+export const RESTART_REQUEST_TTL_MS = 10 * 60 * 1000;
+/** ESP32 boards from this version install firmware from the dashboard. */
+export const ESP32_UPDATE_MIN_AGENT_VERSION = '0.1.12';
+
 /** Compares dotted numeric versions ("0.1.10" > "0.1.9"). Missing parts count as 0. */
 export function compareVersions(a: string, b: string): number {
   const pa = a.split(/[.+-]/).map((n) => Number.parseInt(n, 10) || 0);
@@ -21,9 +28,12 @@ export function isEsp32Agent(version: string | null | undefined): boolean {
   return !!version?.endsWith('-esp32');
 }
 
-/** The published Windows installer is newer than this agent and can be installed on it. */
+/** The release is newer than this agent, made for its kind (Windows or ESP32), and installable on it. */
 export function canUpdateAgent(current: string, latest: string): boolean {
-  return !isEsp32Agent(current) && compareVersions(current, latest) < 0;
+  if (isEsp32Agent(current) !== isEsp32Agent(latest)) return false;
+  if (isEsp32Agent(current) && compareVersions(current, ESP32_UPDATE_MIN_AGENT_VERSION) < 0)
+    return false;
+  return compareVersions(current, latest) < 0;
 }
 
 /** /downloads/agent.json, written by `pnpm --filter @netwatch/agent release`. */
@@ -44,7 +54,16 @@ export interface AgentManifest {
   files: AgentManifestFile[];
 }
 
-// GET /api/agent/update?current=<version>  (agent token; 204 = nothing to install)
+/** /downloads/firmware.json, written by apps/agent-esp32/scripts/release.mjs. */
+export interface FirmwareManifest {
+  version: string;
+  built_at: number;
+  notes?: string;
+  /** One image per board; `board` is what the board sends (UPDATE_BOARD in src/board.h). */
+  files: { board: string; name: string; size: number; sha256: string }[];
+}
+
+// GET /api/agent/update?current=<version>[&board=<ESP32 board>]  (agent token; 204 = nothing to install)
 /** Tauri updater "dynamic server" response. */
 export interface AgentUpdateResponse {
   version: string;
@@ -54,6 +73,9 @@ export interface AgentUpdateResponse {
   pub_date: string;
   /** Install at once without asking the PC user (agents 0.1.5+). */
   force?: boolean;
+  /** ESP32 firmware only: checked by the board before it starts the new image. */
+  size?: number;
+  sha256?: string;
 }
 
 // GET /api/admin/agent-versions
@@ -83,7 +105,17 @@ export interface AgentVersionSite {
 export interface AgentVersionsResponse {
   /** Latest published installer; null when none is published. */
   latest: AgentRelease | null;
+  /** Latest published ESP32 firmware; `size` is the biggest image. */
+  firmware: AgentRelease | null;
   sites: AgentVersionSite[];
+}
+
+/** The published release for this agent's kind: Windows installer or ESP32 firmware. */
+export function releaseFor(
+  data: Pick<AgentVersionsResponse, 'latest' | 'firmware'>,
+  agentVersion: string | null,
+): AgentRelease | null {
+  return (isEsp32Agent(agentVersion) ? data.firmware : data.latest) ?? null;
 }
 
 // POST /api/admin/agent-updates  (owner)

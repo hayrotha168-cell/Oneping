@@ -68,7 +68,7 @@ export function SitePage() {
           {t('Last heartbeat')} {timeAgo(s.last_heartbeat_at)} · config v{s.config_version}
         </span>
       </PageHeader>
-      <AgentPcInfo siteId={s.id} />
+      <AgentPcInfo site={s} />
 
       <div
         role="tablist"

@@ -34,6 +34,8 @@ export const siteSettingsSchema = z.object({
   report_time: reportTimeSchema,
   /** Telegram alert when the agent goes offline and comes back (the status changes either way). */
   offline_alert: z.boolean(),
+  /** Daily agent restart at this Phnom Penh time; null = off (agents 0.1.12+). */
+  auto_restart_time: reportTimeSchema.nullable(),
 });
 
 /** Map pin (WGS84). Both null clears it; latitude and longitude always travel together. */
@@ -90,6 +92,9 @@ export interface Site {
   last_report_at: number | null;
   /** Telegram alert when the agent goes offline / back online. */
   offline_alert: boolean;
+  auto_restart_time: string | null;
+  /** When a user asked for a restart the agent has not picked up yet. */
+  agent_restart_at: number | null;
   ping_interval_sec: number;
   ping_timeout_ms: number;
   fail_threshold: number;

@@ -5,6 +5,7 @@ import {
   agentEventsRequestSchema,
   canUpdateAgent,
   heartbeatRequestSchema,
+  isEsp32Agent,
   registerRequestSchema,
 } from '@netwatch/shared';
 import type {
@@ -18,6 +19,8 @@ import { agentAuth } from '../lib/auth';
 import { agentPairRoutes } from './pairing';
 import { agentScanRoutes, pendingScanFor } from './scans';
 import { downloadUrl, releases } from '../lib/releases';
+import { claimRestart } from '../lib/restart';
+import type { RestartFields } from '../lib/restart';
 import { newAgent } from '../lib/agents';
 import { normalizeInstallKey } from '../lib/crypto';
 import { insertEvents } from '../lib/events';
@@ -76,14 +79,39 @@ async function forcedUpdateWaiting(db: D1Database, siteId: string, current: stri
 agentRoutes.get('/update', async (c) => {
   const { site_id } = c.get('agent');
   const current = c.req.query('current') ?? '0';
-  const [site, latest] = await Promise.all([
+  const esp32 = isEsp32Agent(current);
+  const [site, latest, firmware] = await Promise.all([
     c.env.DB.prepare('SELECT agent_update_to, agent_update_force FROM sites WHERE id = ?')
       .bind(site_id)
       .first<Pick<SiteRow, 'agent_update_to' | 'agent_update_force'>>(),
-    releases.latest(c.env),
+    esp32 ? null : releases.latest(c.env),
+    esp32 ? releases.firmware(c.env) : null,
   ]);
   const target = site?.agent_update_to;
   const forced = site?.agent_update_force === 1;
+  if (esp32) {
+    const image = firmware?.files.find((f) => f.board === c.req.query('board'));
+    if (
+      !target ||
+      !firmware ||
+      !image ||
+      firmware.version !== target ||
+      !canUpdateAgent(current, target)
+    ) {
+      return c.body(null, 204);
+    }
+    await markUpdating(c.env.DB, site_id);
+    return c.json<AgentUpdateResponse>({
+      version: firmware.version,
+      url: downloadUrl(c.env, image),
+      signature: '',
+      notes: firmware.notes ?? '',
+      pub_date: new Date(firmware.built_at).toISOString(),
+      force: true,
+      size: image.size,
+      sha256: image.sha256,
+    });
+  }
   const exe = latest?.files.find((f) => f.kind === 'exe');
   if (
     !target ||
@@ -289,15 +317,14 @@ agentRoutes.post('/heartbeat', async (c) => {
     db
       .prepare(
         `UPDATE sites SET last_heartbeat_at = ?, site_status = 'online'
-          WHERE id = ? RETURNING config_version`,
+          WHERE id = ?
+          RETURNING config_version, agent_restart_at, auto_restart_time, last_auto_restart_at`,
       )
       .bind(now, agent.site_id),
   ]);
 
-  const configVersion = (siteRes?.results[0] as { config_version: number } | undefined)
-    ?.config_version;
-  if (configVersion === undefined)
-    throw new HTTPException(401, { message: 'Site no longer exists' });
+  const site = siteRes?.results[0] as (RestartFields & { config_version: number }) | undefined;
+  if (!site) throw new HTTPException(401, { message: 'Site no longer exists' });
 
   const back = cameBack?.results[0] as
     Pick<SiteRow, 'name' | 'telegram_chat_id' | 'telegram_thread_id' | 'offline_alert'> | undefined;
@@ -323,8 +350,9 @@ agentRoutes.post('/heartbeat', async (c) => {
 
   return c.json<HeartbeatResponse>({
     ok: true,
-    config_version: configVersion,
+    config_version: site.config_version,
     scan: await pendingScanFor(db, agent.site_id),
     update_now: await forcedUpdateWaiting(db, agent.site_id, body.agent_version),
+    restart: await claimRestart(db, agent.site_id, site, body.agent_version, now),
   });
 });

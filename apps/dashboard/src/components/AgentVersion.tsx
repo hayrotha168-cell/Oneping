@@ -1,7 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { canUpdateAgent, compareVersions } from '@netwatch/shared';
+import {
+  RESTART_MIN_AGENT_VERSION,
+  canUpdateAgent,
+  compareVersions,
+  isEsp32Agent,
+  releaseFor,
+} from '@netwatch/shared';
+import type { Site } from '@netwatch/shared';
 import { api, errorMessage } from '../lib/api';
 import { Button, ConfirmModal, cx } from './ui';
 import { t } from '../lib/i18n';
@@ -26,8 +33,8 @@ export function AgentVersionTag({
 }) {
   const q = useAgentVersions();
   const site = q.data?.sites.find((s) => s.id === siteId);
-  const latest = q.data?.latest?.version;
   if (!q.data) return null;
+  const latest = releaseFor(q.data, site?.agent_version ?? null)?.version;
   if (!site?.agent_version) {
     return (
       <span className="font-mono text-xs text-neutral-400">
@@ -67,7 +74,8 @@ export function AgentVersionTag({
 const LOCAL_IP_MIN_AGENT_VERSION = '0.1.7';
 
 /** PC name, PC (LAN) IP and public IP of a site's agent, for the site header. */
-export function AgentPcInfo({ siteId }: { siteId: string }) {
+export function AgentPcInfo({ site: siteData }: { site: Site }) {
+  const siteId = siteData.id;
   const q = useAgentVersions();
   const site = q.data?.sites.find((s) => s.id === siteId);
   if (!site?.agent_version) return null;
@@ -85,7 +93,71 @@ export function AgentPcInfo({ siteId }: { siteId: string }) {
         }
       />
       <PcFact label={t('Public IP')} value={site.public_ip} />
-      <DisconnectAgent siteId={siteId} hostname={site.hostname} />
+      <div className="ml-auto flex flex-wrap items-center gap-2 self-center">
+        <RestartAgent site={siteData} version={site.agent_version} hostname={site.hostname} />
+        <DisconnectAgent siteId={siteId} hostname={site.hostname} />
+      </div>
+    </div>
+  );
+}
+
+/** Restarts the site's agent: the OnePing app on a PC (not the PC), or the whole ESP32 board. */
+function RestartAgent({
+  site,
+  version,
+  hostname,
+}: {
+  site: Site;
+  version: string;
+  hostname: string | null;
+}) {
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const restart = useMutation({
+    mutationFn: () => api.restartAgent(site.id),
+    onSuccess: (updated) => {
+      setOpen(false);
+      qc.setQueryData(['site', site.id], updated);
+    },
+  });
+  const tooOld = compareVersions(version, RESTART_MIN_AGENT_VERSION) < 0;
+  const waiting = site.agent_restart_at !== null;
+  const who = hostname ?? t('this PC');
+  return (
+    <div>
+      <Button
+        variant="secondary"
+        disabled={tooOld || waiting || site.site_status !== 'online'}
+        title={
+          tooOld ? t('needs agent v{version}', { version: RESTART_MIN_AGENT_VERSION }) : undefined
+        }
+        onClick={() => setOpen(true)}
+      >
+        {waiting ? t('Restarting…') : t('Restart')}
+      </Button>
+      <ConfirmModal
+        open={open}
+        title={t('Restart agent')}
+        message={
+          isEsp32Agent(version)
+            ? t(
+                'Restart the board {who}? It restarts within about a minute. Monitoring pauses for about 20 seconds.',
+                { who },
+              )
+            : t(
+                'Restart OnePing Agent on {who}? Only the app restarts, not the PC, within about a minute. Monitoring pauses for a few seconds.',
+                { who },
+              )
+        }
+        confirmLabel={t('Restart')}
+        busy={restart.isPending}
+        error={restart.isError ? errorMessage(restart.error) : null}
+        onConfirm={() => restart.mutate()}
+        onClose={() => {
+          setOpen(false);
+          restart.reset();
+        }}
+      />
     </div>
   );
 }
@@ -110,7 +182,7 @@ function DisconnectAgent({ siteId, hostname }: { siteId: string; hostname: strin
   });
   const selfResets = !!version && compareVersions(version, SELF_RESET_MIN_AGENT_VERSION) >= 0;
   return (
-    <div className="ml-auto self-center">
+    <div>
       <Button
         variant="secondary"
         className="border-red-600/40 text-red-600 hover:border-red-600 hover:bg-red-50"

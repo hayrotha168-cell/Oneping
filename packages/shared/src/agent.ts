@@ -87,4 +87,6 @@ export interface HeartbeatResponse {
   scan: AgentScanRequest | null;
   /** A forced update waits: check for it now instead of in up to 10 minutes. */
   update_now: boolean;
+  /** Restart now (agents 0.1.12+); sent once per restart. */
+  restart: boolean;
 }
