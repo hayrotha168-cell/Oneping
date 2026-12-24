@@ -340,6 +340,13 @@ the operator's OK.
 - `GET /api/admin/pairings/:code` (which board) and `POST /api/admin/pairings/:code` `{site_id}` (owners and members,
   sites of their own company).
 
+### Restart, auto restart and ESP32 firmware updates (approved 2026-12-24)
+- Migration `0018_agent_restart.sql`: `sites.agent_restart_at`, `auto_restart_time` (HH:MM Phnom Penh, null = off),
+  `last_auto_restart_at`. `POST /api/admin/sites/:id/agent/restart`; `auto_restart_time` through `PATCH /api/admin/sites/:id`.
+- The heartbeat answer has `restart: true` once per restart (agents 0.1.12+, Windows and ESP32).
+- `GET /api/agent/update?current=&board=` offers ESP32 images from `/downloads/firmware.json` with `size` and `sha256`;
+  `GET /api/admin/agent-versions` has `firmware`; approving a `-esp32` version is always forced.
+
 ---
 
 ## 9. Conventions

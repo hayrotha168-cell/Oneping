@@ -21,5 +21,8 @@ void saveRegistration(const std::string& apiUrl, const std::string& agentId,
 void clearRegistration();
 void saveAdminPassword(const std::string& password, bool generated = false);
 void saveWifi(const std::string& ssid, const std::string& password);
+// How often this image (by checksum) was installed.
+int firmwareTries(const std::string& sha256);
+void countFirmwareTry(const std::string& sha256);
 void factoryReset();  // settings, cached config and queue
 }  // namespace settings

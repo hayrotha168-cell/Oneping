@@ -16,6 +16,7 @@
 #include "agent.h"
 #include "board.h"
 #include "event_queue.h"
+#include "firmware.h"
 #include "lock.h"
 #include "net.h"
 #include "roots.h"
@@ -236,6 +237,40 @@ static bool fetchConfig() {
   return false;
 }
 
+static void restart(const char* why) {
+  Serial.printf("restarting: %s\n", why);
+  // OnePing just answered, so this firmware is good (else the restart would undo an update).
+  firmware::confirm();
+  delay(300);
+  ESP.restart();
+}
+
+// The owner chose Force update on the dashboard.
+static void updateFirmware() {
+  const Reply r = authed("GET", "/api/agent/update?current=" AGENT_VERSION "&board=" UPDATE_BOARD);
+  if (!note(r) || r.status != 200) return;
+  JsonDocument doc;
+  if (deserializeJson(doc, r.body)) return;
+  firmware::Offer offer;
+  offer.url = doc["url"] | "";
+  offer.sha256 = doc["sha256"] | "";
+  offer.size = doc["size"] | size_t(0);
+  Serial.printf("new firmware %s\n", doc["version"] | "?");
+  const std::string error = firmware::install(offer, [](int percent) {
+    passAtSec = static_cast<uint32_t>(timebase::uptimeMs() / 1000);
+    Lock l(mutex);
+    state.updatePercent = percent;
+  });
+  if (error.empty()) {
+    Serial.println("new firmware installed: restarting");
+    delay(300);
+    ESP.restart();  // not restart(): the new image is on trial
+  }
+  Serial.printf("firmware not updated: %s\n", error.c_str());
+  Lock l(mutex);
+  state.updatePercent = -1;
+}
+
 // Sets configWanted when the site's settings or devices changed.
 static void heartbeat(bool& configWanted) {
   const uint32_t ip = net::ip();
@@ -249,7 +284,8 @@ static void heartbeat(bool& configWanted) {
   if (version != agent::config().version) configWanted = true;
   const std::string scan = doc["scan"]["id"] | "";
   if (!scan.empty()) scanner::start(scan, doc["scan"]["range"] | "");
-  // update_now is for the Windows installer.
+  if (doc["restart"] | false) restart("asked by the dashboard");
+  if (doc["update_now"] | false) updateFirmware();
 }
 
 // True when the queue is empty or a batch was accepted.

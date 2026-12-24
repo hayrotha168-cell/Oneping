@@ -13,6 +13,7 @@ struct View {
   std::string pairUrl;    // shown as a QR code; "" = none (yet)
   std::string pairCode;   // the same code to type, ABCD-2345
   std::string pairError;  // why there is no code
+  int updatePercent = -1;  // downloading new firmware; -1 = not
 };
 
 void task(void*);

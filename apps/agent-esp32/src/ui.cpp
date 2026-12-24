@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "agent.h"
+#include "logo.h"
 #include "event_queue.h"
 #include "net.h"
 #include "settings.h"
@@ -96,6 +97,41 @@ static lv_obj_t* label(lv_obj_t* parent, const lv_font_t* font, uint32_t color, 
   return o;
 }
 
+// The mark holds only coverage; the colour comes from the style.
+static lv_obj_t* logo(lv_obj_t* parent, const uint8_t* pixels, size_t bytes, int size, int x, int y) {
+  auto* image = new lv_image_dsc_t();  // LVGL keeps the pointer
+  image->header.magic = LV_IMAGE_HEADER_MAGIC;
+  image->header.cf = LV_COLOR_FORMAT_A8;
+  image->header.w = size;
+  image->header.h = size;
+  image->header.stride = size;
+  image->data_size = bytes;
+  image->data = pixels;
+  lv_obj_t* o = lv_image_create(parent);
+  lv_image_set_src(o, image);
+  lv_obj_set_style_image_recolor(o, lv_color_hex(BLACK), 0);
+  lv_obj_set_style_image_recolor_opa(o, LV_OPA_COVER, 0);
+  lv_obj_set_pos(o, x, y);
+  return o;
+}
+
+// Shown while the board starts.
+static void splash(lv_obj_t* root) {
+  static const int SIZE = 180;
+  lv_obj_t* view = box(root, 0, 0, screen::WIDTH, screen::HEIGHT);
+  logo(view, LOGO_180, sizeof LOGO_180, SIZE, (screen::WIDTH - SIZE) / 2, 150);
+  lv_obj_t* name = label(view, &lv_font_montserrat_48, BLACK, 0, 350, screen::WIDTH);
+  lv_obj_set_style_text_align(name, LV_TEXT_ALIGN_CENTER, 0);
+  lv_label_set_text(name, "OnePing");
+  lv_obj_t* version = label(view, &lv_font_montserrat_16, GRAY, 0, 420, screen::WIDTH);
+  lv_obj_set_style_text_align(version, LV_TEXT_ALIGN_CENTER, 0);
+  lv_label_set_text(version, "v" AGENT_VERSION);
+  lv_refr_now(nullptr);
+  screen::backlight(100);
+  vTaskDelay(pdMS_TO_TICKS(2000));
+  lv_obj_delete(view);
+}
+
 static lv_obj_t* dot(lv_obj_t* parent, int x, int y) {
   lv_obj_t* o = box(parent, x, y, 14, 14);
   lv_obj_set_style_radius(o, LV_RADIUS_CIRCLE, 0);
@@ -109,9 +145,10 @@ static void buildHeader(lv_obj_t* root) {
   lv_obj_set_style_border_width(bar, 1, 0);
   lv_obj_set_style_border_side(bar, LV_BORDER_SIDE_BOTTOM, 0);
   lv_obj_set_style_border_color(bar, lv_color_hex(LINE), 0);
-  lv_obj_t* brand = label(bar, &lv_font_montserrat_28, BLACK, MARGIN, 18, 0);
+  logo(bar, LOGO_48, sizeof LOGO_48, 48, MARGIN, 12);
+  lv_obj_t* brand = label(bar, &lv_font_montserrat_28, BLACK, 84, 18, 0);
   lv_label_set_text(brand, "OnePing");
-  title = label(bar, &lv_font_montserrat_20, GRAY, 172, 25, 440);
+  title = label(bar, &lv_font_montserrat_20, GRAY, 232, 25, 380);
   network = label(bar, &lv_font_montserrat_16, GRAY, 620, 28, 220);
   lv_obj_set_style_text_align(network, LV_TEXT_ALIGN_RIGHT, 0);
   apiDot = dot(bar, 868, 30);
@@ -274,6 +311,7 @@ static void refreshMain(const syncer::View& v) {
   std::string text = "v" AGENT_VERSION "   |   last sync " + ago(v.lastSyncAt);
   const size_t waiting = event_queue::pending();
   if (waiting) text += "   |   " + std::to_string(waiting) + " events waiting";
+  if (v.updatePercent >= 0) text = "Installing new firmware: " + std::to_string(v.updatePercent) + "%";
   if (!v.connected && !v.message.empty()) text += "   |   " + v.message;
   setText(footer, text);
 }
@@ -306,13 +344,12 @@ void task(void*) {
   lv_obj_t* root = lv_screen_active();
   lv_obj_set_style_bg_color(root, lv_color_white(), 0);
   lv_obj_remove_flag(root, LV_OBJ_FLAG_SCROLLABLE);
+  splash(root);
   buildHeader(root);
   buildQr(root);
   buildMain(root);
   refresh(nullptr);
   lv_timer_create(refresh, 1000, nullptr);
-  lv_refr_now(nullptr);
-  screen::backlight(100);
   for (;;) vTaskDelay(pdMS_TO_TICKS(std::clamp<uint32_t>(lv_timer_handler(), 5, 50)));
 }
 

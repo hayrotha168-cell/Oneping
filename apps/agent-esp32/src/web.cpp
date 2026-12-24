@@ -6,7 +6,9 @@
 #include <netutil.h>
 
 #include "agent.h"
+#include "board.h"
 #include "event_queue.h"
+#include "logo.h"
 #include "net.h"
 #include "page.h"
 #include "settings.h"
@@ -186,6 +188,10 @@ void begin() {
     server.sendHeader("Cache-Control", "no-store");
     server.sendHeader("X-Frame-Options", "DENY");
     server.send_P(200, "text/html; charset=utf-8", PAGE);
+  });
+  server.on("/logo.png", HTTP_GET, [] {
+    server.sendHeader("Cache-Control", "max-age=86400");
+    server.send_P(200, "image/png", reinterpret_cast<const char*>(LOGO_PNG), sizeof LOGO_PNG);
   });
   server.on("/api/status", HTTP_GET, handleStatus);
   server.on("/api/setup", HTTP_POST, handleSetup);

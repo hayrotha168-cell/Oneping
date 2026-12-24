@@ -146,6 +146,13 @@ starts from empty tables, and Telegram is stubbed with `mockTelegram()` (spies o
 - Bump the version in `tauri.conf.json`, `Cargo.toml` and `package.json` together (`release` checks the
   first two). Release notes: `pnpm --filter @netwatch/agent release -- --notes "..."`.
 
+### Restart and auto restart (agent 0.1.12+, Windows and ESP32)
+
+- Migration 0018: `sites.agent_restart_at` (asked on the dashboard, `POST /api/admin/sites/:id/agent/restart`, dropped after 10 min),
+  `auto_restart_time` (HH:MM Phnom Penh, null = off; Settings → Auto restart), `last_auto_restart_at`.
+- The server decides: `claimRestart` (`lib/restart.ts`) puts `restart: true` in one heartbeat answer per restart. A daily time missed by
+  more than 15 min waits for the next day. Windows restarts the app only (`restart.rs`; a hidden window stays hidden), a board fully.
+
 ### Site map
 
 - `sites.latitude/longitude` (migration 0004, both or neither). `components/SiteMap.tsx` (Leaflet + react-leaflet,
@@ -201,8 +208,11 @@ starts from empty tables, and Telegram is stubbed with `mockTelegram()` (spies o
 ### ESP32 agent (`apps/agent-esp32`, see its README.md)
 
 - Boards WT32-ETH01 and ESP32-P4-Function-EV-Board (`src/board.h`, envs in platformio.ini): LAN first, saved WiFi as fallback, setup page on the board. Same API as the Windows agent, no changes to it.
-- Version `0.1.11-esp32` = the Windows version it matches + `-esp32`. `compareVersions` ignores the suffix (feature gates work);
-  `isEsp32Agent`/`canUpdateAgent` (`packages/shared/src/updates.ts`) keep the Windows installer and Force update away from it.
+- Version `0.1.12-esp32` = the Windows version it matches + `-esp32`. `compareVersions` ignores the suffix (feature gates work);
+  `isEsp32Agent`/`canUpdateAgent` (`packages/shared/src/updates.ts`) keep Windows installers and ESP32 firmware apart.
+- Firmware from the dashboard (0.1.12+, always forced): `node apps/agent-esp32/scripts/release.mjs --notes "..."` stages one image per
+  board + `/downloads/firmware.json` (`releases.firmware`); the board asks `/api/agent/update?current=&board=` (`UPDATE_BOARD` in
+  `board.h`: chip revision + panel) and `src/firmware.cpp` checks the SHA-256 and goes back to the old image if it cannot connect.
 - `lib/core/monitor.cpp` is a port of `Rules` in `pinger.rs`: change both together.
 - P4 screen: `screen.cpp` (`SCREEN_PANEL` in `board.h`: EK79007 or JD9165 v1/v2, tables in `panels.h`; touch GT911), `ui.cpp` (LVGL): status when connected, else QR + ID code only.
 - Connect a board (migration 0017 `pairings`, `routes/pairing.ts`): the board polls `POST /api/agent/pair` with a secret and shows

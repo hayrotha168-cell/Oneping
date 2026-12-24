@@ -14,7 +14,7 @@ Differences from the Windows agent:
 
 - At most 250 devices; IPv6 addresses stay "unknown".
 - A network scan finds IP, MAC, ping time and open ports, but no host names, and at most 400 hosts.
-- Updates are not offered from the dashboard: upload `firmware.bin` on the board's page.
+- Updates have no popup: Force update on the dashboard installs them (see Update).
 
 ## Install PlatformIO (once)
 
@@ -97,12 +97,25 @@ A code works once and is replaced after 10 minutes. The board makes a password f
    30 seconds; join it and open `http://192.168.4.1`.
 2. Enter the site's install key (dashboard → site → Install), and choose a password for the page.
    Do this on a network you trust: until a password is set, the page is open.
-3. The site shows the board's name and version (`0.1.11-esp32`) within a minute.
+3. The site shows the board's name and version (`0.1.12-esp32`) within a minute.
 
 Forgot the page password: connect **IO14** (ESP32-P4 board: **GPIO20**) **to GND** for 5 seconds while powering on. That erases all
 settings; then connect the board again with the install key.
 
 ## Update
+
+From the dashboard (boards with 0.1.12 or newer):
+
+1. Raise `AGENT_VERSION` in `src/version.h`.
+2. `node apps/agent-esp32/scripts/release.mjs --notes "What changed"` builds all boards and stages the images and
+   `firmware.json` in the dashboard's `public/downloads/`. They go live with the next deploy.
+3. Dashboard → Versions → **Force update** on the site.
+
+The board downloads the image for its own `UPDATE_BOARD` (`src/board.h`: chip revision + panel), checks size and SHA-256,
+and restarts. If the new firmware cannot reach OnePing within 10 minutes, or crashes before it did, the board goes back
+to the old one. An image that failed 3 times is not tried again.
+
+By hand (older boards need this once):
 
 `pio run -e <build>` writes `.pio/build/<build>/firmware.bin` (`wt32-eth01`, `esp32-p4` or `esp32-p4-v1`). Upload it on the board's page → Firmware. If the
 new firmware does not get onto the network before it restarts, the board goes back to the old one.
@@ -113,6 +126,7 @@ new firmware does not get onto the network before it restarts, the board goes ba
   `pio test -e native`; this needs g++ on PATH, for example
   `~/.platformio/packages/toolchain-gccmingw32/bin`. `monitor.cpp` is a port of `Rules` in the Windows
   agent's `pinger.rs`: change both together.
+- `src/logo.h` is made from `assets/brand/oneping-mark.png` by `tools/gen_logo.py`.
 - `src/dev_capture.h` (ignored by git, development only): when it exists, `GET /screen.raw` returns the screen's picture
   without a login, and it may define `DEV_API_URL`, the API that gives the QR code. Delete it for real firmware.
 - `src`: `screen` (panel, touch), `ui` (what it shows), `setup` (first setup), `agent` (devices + ping loop), `sync` (API), `icmp`, `scanner`, `event_queue`, `net`, `web` + `page.h`.

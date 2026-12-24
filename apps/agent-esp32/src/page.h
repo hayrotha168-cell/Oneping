@@ -7,10 +7,11 @@ static const char PAGE[] PROGMEM = R"HTML(<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>OnePing agent</title>
+<link rel="icon" href="/logo.png">
 <style>
 *{box-sizing:border-box}
 body{margin:0 auto;max-width:760px;padding:20px;font:15px/1.5 system-ui,sans-serif;color:#0a0a0a;background:#fff}
-h1{margin:0;font-size:20px}h2{margin:0 0 12px;font:600 12px ui-monospace,monospace;letter-spacing:.12em;text-transform:uppercase}
+h1{display:flex;align-items:center;gap:10px;margin:0;font-size:20px}h2{margin:0 0 12px;font:600 12px ui-monospace,monospace;letter-spacing:.12em;text-transform:uppercase}
 .sub{color:#666;font-size:13px}
 .card{margin-top:16px;padding:16px;border:1px solid #ddd;border-radius:10px}
 label{display:block;margin-top:12px;font-size:13px;color:#444}
@@ -26,7 +27,7 @@ table{width:100%;margin-top:10px;border-collapse:collapse}td{padding:7px 6px;bor
 </style>
 </head>
 <body>
-<h1>OnePing agent</h1>
+<h1><img src="/logo.png" width="40" height="40" alt="">OnePing agent</h1>
 <div class="sub mono" id="info">Loading…</div>
 <div class="msg" id="msg" role="status" hidden></div>
 

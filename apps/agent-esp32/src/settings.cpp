@@ -75,6 +75,18 @@ void saveWifi(const std::string& ssid, const std::string& password) {
   store("wifi_pw", password);
 }
 
+int firmwareTries(const std::string& sha256) {
+  Lock l(mutex);
+  return load("fw_sha") == sha256 ? prefs.getInt("fw_tries", 0) : 0;
+}
+
+void countFirmwareTry(const std::string& sha256) {
+  const int tries = firmwareTries(sha256) + 1;
+  Lock l(mutex);
+  store("fw_sha", sha256);
+  prefs.putInt("fw_tries", tries);
+}
+
 void factoryReset() {
   Lock l(mutex);
   prefs.clear();

@@ -17,10 +17,15 @@
 #define SCREEN_LIGHT_PINS {26, 23}
 #define SCREEN_SDA_PIN 7
 #define SCREEN_SCL_PIN 8
+// Which firmware image fits: chip revision (BOARD_NAME, platformio.ini) and panel.
+#define BOARD_TEXT_(x) #x
+#define BOARD_TEXT(x) BOARD_TEXT_(x)
+#define UPDATE_BOARD BOARD_NAME "-panel" BOARD_TEXT(SCREEN_PANEL)
 #elif CONFIG_IDF_TARGET_ESP32
 // WT32-ETH01 (LAN: LAN8720).
 #define RESET_PIN 14
 #define HAS_SCREEN 0
+#define UPDATE_BOARD BOARD_NAME
 #else
 #error "No settings for this board: add them here"
 #endif
