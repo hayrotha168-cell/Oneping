@@ -82,6 +82,8 @@ Besides the ribbon cable it needs wires from the screen board (J6) to the main b
 The screen needs PWM and 5V to light up: with only the ribbon cable it stays black, although the log says
 `screen: on, touch found`. Instead of the 5V and GND wires, a USB cable in the screen board's own socket works too. The font has Latin letters only: Khmer names show as boxes.
 
+On the main screen, tap **UP**, **DOWN**, **UNSTABLE** or **UNKNOWN** to list only those devices; tap it again (or wait a minute) to see all.
+
 ## Connect it to a site: board with a screen
 
 1. Plug in the LAN cable. The screen shows a QR code and an ID code such as `ABCD-2345`.

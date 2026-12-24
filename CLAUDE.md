@@ -208,7 +208,7 @@ starts from empty tables, and Telegram is stubbed with `mockTelegram()` (spies o
 ### ESP32 agent (`apps/agent-esp32`, see its README.md)
 
 - Boards WT32-ETH01 and ESP32-P4-Function-EV-Board (`src/board.h`, envs in platformio.ini): LAN first, saved WiFi as fallback, setup page on the board. Same API as the Windows agent, no changes to it.
-- Version `0.1.12-esp32` = the Windows version it matches + `-esp32`. `compareVersions` ignores the suffix (feature gates work);
+- Version `0.1.13-esp32` = the Windows version it matches + `-esp32`. `compareVersions` ignores the suffix (feature gates work);
   `isEsp32Agent`/`canUpdateAgent` (`packages/shared/src/updates.ts`) keep Windows installers and ESP32 firmware apart.
 - Firmware from the dashboard (0.1.12+, always forced): `node apps/agent-esp32/scripts/release.mjs --notes "..."` stages one image per
   board + `/downloads/firmware.json` (`releases.firmware`); the board asks `/api/agent/update?current=&board=` (`UPDATE_BOARD` in

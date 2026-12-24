@@ -35,6 +35,10 @@ static lv_obj_t *qrView, *qrCode, *qrWait, *idCode, *qrHint;
 static lv_obj_t* webButton;
 static lv_obj_t *mainView, *counts[4], *list, *empty, *footer;
 static std::vector<Row> rows;
+static lv_obj_t* cards[4];
+static int filter = -1;  // the tapped status card; -1 = all devices
+// Nobody touched the screen for this long: show all again, so a filter never hides a problem.
+static const uint32_t FILTER_TIMEOUT_MS = 60 * 1000;
 
 static uint32_t statusColor(core::Status s) {
   switch (s) {
@@ -42,6 +46,16 @@ static uint32_t statusColor(core::Status s) {
     case core::Status::Down: return RED;
     case core::Status::Unstable: return AMBER;
     default: return NONE;
+  }
+}
+
+// Which of the four cards counts it.
+static int cardOf(core::Status s) {
+  switch (s) {
+    case core::Status::Up: return 0;
+    case core::Status::Down: return 1;
+    case core::Status::Unstable: return 2;
+    default: return 3;
   }
 }
 
@@ -137,6 +151,7 @@ static lv_obj_t* dot(lv_obj_t* parent, int x, int y) {
   lv_obj_set_style_radius(o, LV_RADIUS_CIRCLE, 0);
   lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
   lv_obj_set_style_bg_color(o, lv_color_hex(NONE), 0);
+  lv_obj_remove_flag(o, LV_OBJ_FLAG_CLICKABLE);  // a tap on it is for the card
   return o;
 }
 
@@ -199,6 +214,21 @@ static void buildQr(lv_obj_t* root) {
   lv_obj_set_height(qrHint, LV_SIZE_CONTENT);
 }
 
+static void refreshMain(const syncer::View& v);
+
+// Shows only the devices with one status; -1 = all.
+static void setFilter(int card) {
+  filter = card;
+  for (int i = 0; i < 4; i++) {
+    const bool on = i == filter;
+    lv_obj_set_style_border_width(cards[i], on ? 3 : 1, 0);
+    lv_obj_set_style_border_color(cards[i], lv_color_hex(on ? BLACK : LINE), 0);
+    lv_obj_set_style_bg_opa(cards[i], on ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+  }
+  lv_obj_scroll_to_y(list, 0, LV_ANIM_OFF);
+  refreshMain(syncer::view());
+}
+
 static void buildMain(lv_obj_t* root) {
   mainView = box(root, 0, 73, screen::WIDTH, screen::HEIGHT - 73);
   static const char* const NAMES[] = {"UP", "DOWN", "UNSTABLE", "UNKNOWN"};
@@ -208,6 +238,13 @@ static void buildMain(lv_obj_t* root) {
     lv_obj_set_style_radius(card, 10, 0);
     lv_obj_set_style_border_width(card, 1, 0);
     lv_obj_set_style_border_color(card, lv_color_hex(LINE), 0);
+    lv_obj_set_style_bg_color(card, lv_color_hex(SOFT), 0);
+    // Tap: only these devices; tap again: all.
+    lv_obj_add_event_cb(card, [](lv_event_t* e) {
+      const int tapped = static_cast<int>(reinterpret_cast<intptr_t>(lv_event_get_user_data(e)));
+      setFilter(tapped == filter ? -1 : tapped);
+    }, LV_EVENT_CLICKED, reinterpret_cast<void*>(static_cast<intptr_t>(i)));
+    cards[i] = card;
     setColor(dot(card, 18, 20), COLORS[i]);
     lv_label_set_text(label(card, &lv_font_montserrat_16, GRAY, 40, 18, 0), NAMES[i]);
     counts[i] = label(card, &lv_font_montserrat_40, BLACK, 18, 44, 200);
@@ -277,16 +314,15 @@ static void refreshQr(const syncer::View& v) {
 static void refreshMain(const syncer::View& v) {
   std::vector<agent::Device> devices = agent::devices();
   size_t n[4] = {};
-  for (const agent::Device& d : devices) {
-    switch (d.state.status) {
-      case core::Status::Up: n[0]++; break;
-      case core::Status::Down: n[1]++; break;
-      case core::Status::Unstable: n[2]++; break;
-      default: n[3]++; break;
-    }
-  }
+  for (const agent::Device& d : devices) n[cardOf(d.state.status)]++;
   for (int i = 0; i < 4; i++) setText(counts[i], std::to_string(n[i]));
 
+  const bool none = devices.empty();
+  if (filter >= 0) {
+    devices.erase(std::remove_if(devices.begin(), devices.end(),
+                                 [](const agent::Device& d) { return cardOf(d.state.status) != filter; }),
+                  devices.end());
+  }
   // Problems first; the rest keeps the site's order.
   std::stable_sort(devices.begin(), devices.end(), [](const agent::Device& a, const agent::Device& b) {
     return urgency(a.state.status) < urgency(b.state.status);
@@ -306,13 +342,16 @@ static void refreshMain(const syncer::View& v) {
   }
   setHidden(webButton, !settings::get().generatedPassword || !net::ip());
   setHidden(empty, !devices.empty());
-  setText(empty, "No devices yet. Add them on the OnePing dashboard.");
+  static const char* const NO_MATCH[] = {"No device is up.", "No device is down.", "No device is unstable.",
+                                         "No device is unknown."};
+  setText(empty, none || filter < 0 ? "No devices yet. Add them on the OnePing dashboard." : NO_MATCH[filter]);
 
   std::string text = "v" AGENT_VERSION "   |   last sync " + ago(v.lastSyncAt);
   const size_t waiting = event_queue::pending();
   if (waiting) text += "   |   " + std::to_string(waiting) + " events waiting";
   if (v.updatePercent >= 0) text = "Installing new firmware: " + std::to_string(v.updatePercent) + "%";
   if (!v.connected && !v.message.empty()) text += "   |   " + v.message;
+  if (filter >= 0) text += "   |   tap the box again to show all";
   setText(footer, text);
 }
 
@@ -329,6 +368,7 @@ static void refresh(lv_timer_t*) {
   setHidden(mainView, !registered);
   if (lv_display_get_inactive_time(nullptr) < 2000) syncer::userIsHere();
   if (registered) {
+    if (filter >= 0 && lv_display_get_inactive_time(nullptr) > FILTER_TIMEOUT_MS) setFilter(-1);
     refreshMain(v);
   } else {
     refreshQr(v);
