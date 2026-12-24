@@ -204,7 +204,7 @@ starts from empty tables, and Telegram is stubbed with `mockTelegram()` (spies o
 - Version `0.1.11-esp32` = the Windows version it matches + `-esp32`. `compareVersions` ignores the suffix (feature gates work);
   `isEsp32Agent`/`canUpdateAgent` (`packages/shared/src/updates.ts`) keep the Windows installer and Force update away from it.
 - `lib/core/monitor.cpp` is a port of `Rules` in `pinger.rs`: change both together.
-- P4 kit screen: `screen.cpp` (EK79007 + GT911), `ui.cpp` (LVGL): status when connected, else QR + ID code only.
+- P4 screen: `screen.cpp` (`SCREEN_PANEL` in `board.h`: EK79007 or JD9165 v1/v2, tables in `panels.h`; touch GT911), `ui.cpp` (LVGL): status when connected, else QR + ID code only.
 - Connect a board (migration 0017 `pairings`, `routes/pairing.ts`): the board polls `POST /api/agent/pair` with a secret and shows
   `/pair/<code>`; dashboard `/pair` (ID code or camera, `components/QrScanner.tsx`) → pick the site → the next poll returns the token.
 - `src/dev_capture.h` (ignored) opens `/screen.raw` without login: delete it before building real firmware.

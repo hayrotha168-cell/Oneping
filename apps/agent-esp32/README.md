@@ -56,7 +56,19 @@ The first build downloads the tools (all boards use [pioarduino](https://github.
 Run one build at a time: they share `.pio/build`.
 WiFi goes through the board's ESP32-C6 and needs the firmware that Espressif puts on it.
 
-### Touchscreen (the kit's 7-inch, 1024x600)
+### Touchscreen (7-inch, 1024x600)
+
+`SCREEN_PANEL` in `src/board.h` chooses the panel. The panels cannot be told apart by software (the ID reads as zeros):
+
+| SCREEN_PANEL | Panel                                                                  |
+| ------------ | ---------------------------------------------------------------------- |
+| 0            | EK79007: Espressif's ESP32-P4-Function-EV-Board kit                    |
+| 1            | JD9165, first version (Guition JC1060P470); not tried on a real panel  |
+| 2 (default)  | JD9165, version 2 (Guition JC1060P470 "V2"), light on GPIO23, no wires |
+
+Light on but no picture, or washed-out colours with fine stripes, means the wrong panel is chosen.
+
+#### Wires, Espressif's kit only
 
 Besides the ribbon cable it needs wires from the screen board (J6) to the main board (J1). Unplug USB first.
 

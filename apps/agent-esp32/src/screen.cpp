@@ -1,4 +1,4 @@
-// Timings and init commands: Espressif's esp_lcd_ek79007 and esp32_p4_function_ev_board (Apache-2.0).
+// EK79007 timings and setup: Espressif's esp_lcd_ek79007 and esp32_p4_function_ev_board (Apache-2.0).
 #include "screen.h"
 
 #if HAS_SCREEN
@@ -10,6 +10,8 @@
 #include <esp_lcd_panel_io.h>
 #include <esp_lcd_panel_ops.h>
 #include <esp_ldo_regulator.h>
+
+#include "panels.h"
 
 // LVGL's own memory: the internal RAM is for the network and TLS.
 extern "C" {
@@ -28,6 +30,7 @@ namespace screen {
 
 static const size_t BUFFER_LINES = 40;
 static const uint8_t LIGHT_PINS[] = SCREEN_LIGHT_PINS;
+static const uint8_t RESET_PINS[] = SCREEN_RESET_PINS;
 static const uint16_t GT911_STATUS = 0x814E;
 static const uint16_t GT911_POINT = 0x8150;
 
@@ -47,7 +50,27 @@ static bool IRAM_ATTR onCopied(esp_lcd_panel_handle_t, esp_lcd_dpi_panel_event_d
   return woken == pdTRUE;
 }
 
-static bool startPanel() {
+struct Panel {
+  const char* name;
+  int bitRateMbps, clockMhz;
+  int hPulse, hBack, hFront, vPulse, vBack, vFront;
+  const uint8_t* setup;
+  size_t setupSize;
+};
+
+static const uint8_t EK79007[] = {
+    0xB2, 1, 0x10,  // two data lanes
+    0x80, 1, 0x8B, 0x81, 1, 0x78, 0x82, 1, 0x84, 0x83, 1, 0x88,
+    0x84, 1, 0xA8, 0x85, 1, 0xE3, 0x86, 1, 0x88,
+    0x36, 1, 0x03,  // the panel is mounted upside down
+};
+static const Panel PANELS[] = {
+    {"EK79007", 900, 52, 10, 160, 160, 1, 23, 12, EK79007, sizeof EK79007},
+    {"JD9165 v1", 750, 54, 40, 160, 160, 10, 23, 12, JD9165_V1, sizeof JD9165_V1},
+    {"JD9165 v2", 750, 52, 24, 136, 160, 2, 21, 12, JD9165_V2, sizeof JD9165_V2},
+};
+
+static bool startPanel(const Panel& p) {
   esp_ldo_channel_handle_t ldo = nullptr;
   esp_ldo_channel_config_t ldoConfig = {};
   ldoConfig.chan_id = 3;  // powers the DSI output
@@ -57,7 +80,7 @@ static bool startPanel() {
   esp_lcd_dsi_bus_handle_t bus = nullptr;
   esp_lcd_dsi_bus_config_t busConfig = {};
   busConfig.num_data_lanes = 2;
-  busConfig.lane_bit_rate_mbps = 900;
+  busConfig.lane_bit_rate_mbps = p.bitRateMbps;
   if (!ok(esp_lcd_new_dsi_bus(&busConfig, &bus), "DSI bus")) return false;
 
   esp_lcd_panel_io_handle_t io = nullptr;
@@ -68,34 +91,37 @@ static bool startPanel() {
 
   esp_lcd_dpi_panel_config_t config = {};
   config.dpi_clk_src = MIPI_DSI_DPI_CLK_SRC_DEFAULT;
-  config.dpi_clock_freq_mhz = 52;
+  config.dpi_clock_freq_mhz = p.clockMhz;
   config.pixel_format = LCD_COLOR_PIXEL_FORMAT_RGB565;
   config.num_fbs = 1;
   config.video_timing.h_size = WIDTH;
   config.video_timing.v_size = HEIGHT;
-  config.video_timing.hsync_pulse_width = 10;
-  config.video_timing.hsync_back_porch = 160;
-  config.video_timing.hsync_front_porch = 160;
-  config.video_timing.vsync_pulse_width = 1;
-  config.video_timing.vsync_back_porch = 23;
-  config.video_timing.vsync_front_porch = 12;
+  config.video_timing.hsync_pulse_width = p.hPulse;
+  config.video_timing.hsync_back_porch = p.hBack;
+  config.video_timing.hsync_front_porch = p.hFront;
+  config.video_timing.vsync_pulse_width = p.vPulse;
+  config.video_timing.vsync_back_porch = p.vBack;
+  config.video_timing.vsync_front_porch = p.vFront;
   config.flags.use_dma2d = true;
   if (!ok(esp_lcd_new_panel_dpi(bus, &config, &panel), "panel")) return false;
 
-  pinMode(SCREEN_RESET_PIN, OUTPUT);
-  digitalWrite(SCREEN_RESET_PIN, LOW);
-  delay(10);
-  digitalWrite(SCREEN_RESET_PIN, HIGH);
-  delay(60);
-
-  static const uint8_t INIT[][2] = {{0xB2, 0x10},  // two data lanes
-                                    {0x80, 0x8B}, {0x81, 0x78}, {0x82, 0x84}, {0x83, 0x88},
-                                    {0x84, 0xA8}, {0x85, 0xE3}, {0x86, 0x88},
-                                    {0x36, 0x03}};  // the panel is mounted upside down
-  for (const auto& c : INIT)
-    if (!ok(esp_lcd_panel_io_tx_param(io, c[0], &c[1], 1), "panel setup")) return false;
-  if (!ok(esp_lcd_panel_io_tx_param(io, 0x11, nullptr, 0), "panel wake-up")) return false;
+  for (const uint8_t pin : RESET_PINS) pinMode(pin, OUTPUT);
+  for (const int level : {HIGH, LOW, HIGH}) {
+    for (const uint8_t pin : RESET_PINS) digitalWrite(pin, level);
+    delay(level == LOW ? 10 : 5);
+  }
   delay(120);
+
+  uint8_t id[3] = {};
+  const esp_err_t read = esp_lcd_panel_io_rx_param(io, 0x04, id, sizeof id);
+  Serial.printf("screen: chip ID %02X %02X %02X (%s), setup %s\n", id[0], id[1], id[2], esp_err_to_name(read), p.name);
+
+  for (size_t i = 0; i < p.setupSize; i += 2 + p.setup[i + 1])
+    if (!ok(esp_lcd_panel_io_tx_param(io, p.setup[i], p.setup + i + 2, p.setup[i + 1]), "panel setup")) return false;
+  if (!ok(esp_lcd_panel_io_tx_param(io, 0x11, nullptr, 0), "panel wake-up")) return false;
+  delay(130);
+  if (!ok(esp_lcd_panel_io_tx_param(io, 0x29, nullptr, 0), "panel on")) return false;
+  delay(20);
   if (!ok(esp_lcd_panel_init(panel), "panel start")) return false;
 
   flushed = xSemaphoreCreateBinary();
@@ -131,9 +157,10 @@ static void onTouch(lv_indev_t*, lv_indev_data_t* data) {
     uint8_t p[4];
     down = (status & 0x0F) > 0;
     if (down && touchRead(GT911_POINT, p, sizeof p)) {
-      // The touch layer sits turned by 180 degrees.
-      last.x = constrain(WIDTH - 1 - (p[0] | p[1] << 8), 0, WIDTH - 1);
-      last.y = constrain(HEIGHT - 1 - (p[2] | p[3] << 8), 0, HEIGHT - 1);
+      const int x = p[0] | p[1] << 8, y = p[2] | p[3] << 8;
+      // On Espressif's kit the touch layer sits turned by 180 degrees.
+      last.x = constrain(SCREEN_PANEL == 0 ? WIDTH - 1 - x : x, 0, WIDTH - 1);
+      last.y = constrain(SCREEN_PANEL == 0 ? HEIGHT - 1 - y : y, 0, HEIGHT - 1);
     }
     Wire.beginTransmission(touchAddress);
     Wire.write(GT911_STATUS >> 8);
@@ -153,7 +180,7 @@ static void onFlush(lv_display_t* display, const lv_area_t* a, uint8_t* data) {
 }
 
 bool begin() {
-  if (!startPanel()) return false;
+  if (!startPanel(PANELS[SCREEN_PANEL])) return false;
   startTouch();
   Serial.printf("screen: on, touch %s\n", hasTouch() ? "found" : "NOT found");
 
