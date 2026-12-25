@@ -32,7 +32,8 @@ struct Row {
 
 static lv_obj_t *title, *network, *apiDot, *apiText;
 static lv_obj_t *qrView, *qrCode, *qrWait, *idCode, *qrHint;
-static lv_obj_t* webButton;
+static lv_obj_t* dialog = nullptr;  // Settings, over everything else
+static uint32_t dialogClosedAt = 0;
 static lv_obj_t *mainView, *counts[4], *list, *empty, *footer;
 static std::vector<Row> rows;
 static lv_obj_t* cards[4];
@@ -229,6 +230,95 @@ static void setFilter(int card) {
   refreshMain(syncer::view());
 }
 
+static void closeDialog() {
+  if (!dialog) return;
+  lv_obj_delete_async(dialog);  // called from its own buttons
+  dialog = nullptr;
+  dialogClosedAt = millis();
+}
+
+// A white panel over the dimmed screen; the caller fills it.
+static lv_obj_t* openDialog(const char* heading, int height) {
+  static const int W = 640;
+  closeDialog();
+  dialog = box(lv_layer_top(), 0, 0, screen::WIDTH, screen::HEIGHT);
+  lv_obj_set_style_bg_color(dialog, lv_color_hex(BLACK), 0);
+  lv_obj_set_style_bg_opa(dialog, LV_OPA_50, 0);
+  lv_obj_t* panel = box(dialog, (screen::WIDTH - W) / 2, (screen::HEIGHT - height) / 2, W, height);
+  lv_obj_set_style_bg_color(panel, lv_color_white(), 0);
+  lv_obj_set_style_bg_opa(panel, LV_OPA_COVER, 0);
+  lv_obj_set_style_radius(panel, 12, 0);
+  lv_label_set_text(label(panel, &lv_font_montserrat_28, BLACK, 28, 24, 0), heading);
+  return panel;
+}
+
+static lv_obj_t* dialogButton(lv_obj_t* panel, const char* text, int x, int y, int w, lv_event_cb_t onClick) {
+  lv_obj_t* o = textButton(panel, text, onClick);
+  lv_obj_set_pos(o, x, y);
+  lv_obj_set_size(o, w, 52);
+  lv_obj_set_style_text_font(o, &lv_font_montserrat_20, 0);
+  return o;
+}
+
+static void paintRed(lv_obj_t* button, bool filled) {
+  lv_obj_set_style_border_color(button, lv_color_hex(RED), 0);
+  lv_obj_set_style_text_color(button, filled ? lv_color_white() : lv_color_hex(RED), 0);
+  if (filled) lv_obj_set_style_bg_color(button, lv_color_hex(RED), 0);
+}
+
+static void askDisconnect() {
+  lv_obj_t* panel = openDialog("Disconnect this board?", 290);
+  lv_obj_t* text = label(panel, &lv_font_montserrat_20, GRAY, 28, 76, 584);
+  lv_label_set_long_mode(text, LV_LABEL_LONG_MODE_WRAP);
+  lv_obj_set_height(text, LV_SIZE_CONTENT);
+  lv_label_set_text(text, ("It stops monitoring " + agent::config().siteName +
+                           " and shows a new QR code. The site goes offline until a board or PC is "
+                           "connected to it again.").c_str());
+  dialogButton(panel, "Cancel", 28, 210, 280, [](lv_event_t*) { closeDialog(); });
+  paintRed(dialogButton(panel, "Disconnect", 332, 210, 280, [](lv_event_t*) {
+    closeDialog();
+    syncer::requestDisconnect();
+  }), true);
+}
+
+static void openSettings() {
+  const Settings s = settings::get();
+  lv_obj_t* panel = openDialog("Settings", 400);
+  dialogButton(panel, "Close", 502, 16, 110, [](lv_event_t*) { closeDialog(); });
+
+  lv_label_set_text(label(panel, &lv_font_montserrat_20, BLACK, 28, 100, 0), "Double tap");
+  lv_label_set_text(label(panel, &lv_font_montserrat_16, GRAY, 28, 130, 0),
+                    "Tap the screen twice to turn it off, twice again to turn it on.");
+  lv_obj_t* toggle = lv_switch_create(panel);
+  lv_obj_set_pos(toggle, 542, 104);
+  lv_obj_set_size(toggle, 70, 38);
+  lv_obj_set_style_bg_color(toggle, lv_color_hex(BLACK), LV_PART_INDICATOR | LV_STATE_CHECKED);
+  if (s.doubleTap) lv_obj_add_state(toggle, LV_STATE_CHECKED);
+  lv_obj_add_event_cb(toggle, [](lv_event_t* e) {
+    settings::saveDoubleTap(lv_obj_has_state(lv_event_get_target_obj(e), LV_STATE_CHECKED));
+  }, LV_EVENT_VALUE_CHANGED, nullptr);
+
+  lv_label_set_text(label(panel, &lv_font_montserrat_20, BLACK, 28, 184, 0), "This board's web page");
+  lv_label_set_text(label(panel, &lv_font_montserrat_16, GRAY, 28, 214, 584),
+                    net::ip() ? ("http://" + core::ipv4ToString(net::ip())).c_str() : "No network");
+  lv_label_set_text(label(panel, &lv_font_montserrat_16, GRAY, 28, 240, 584),
+                    s.generatedPassword ? ("User  admin     Password  " + s.adminPassword).c_str()
+                                        : "User  admin     Password  the one you chose");
+
+  paintRed(dialogButton(panel, "Disconnect", 28, 316, 584, [](lv_event_t*) { askDisconnect(); }), false);
+}
+
+// Two taps anywhere: screen off or on. Not on an open dialog, where they belong to its buttons.
+static void checkDoubleTap() {
+  if (!screen::doubleTapped()) return;
+  if (screen::asleep()) {
+    screen::sleep(false);
+    lv_display_trigger_activity(nullptr);
+  } else if (settings::get().doubleTap && !dialog && millis() - dialogClosedAt > 1000) {
+    screen::sleep(true);
+  }
+}
+
 static void buildMain(lv_obj_t* root) {
   mainView = box(root, 0, 73, screen::WIDTH, screen::HEIGHT - 73);
   static const char* const NAMES[] = {"UP", "DOWN", "UNSTABLE", "UNKNOWN"};
@@ -257,18 +347,9 @@ static void buildMain(lv_obj_t* root) {
   lv_obj_set_style_radius(list, 10, 0);
   empty = label(mainView, &lv_font_montserrat_20, GRAY, MARGIN + 20, 148, 900);
   footer = label(mainView, &lv_font_montserrat_16, GRAY, MARGIN, 494, 820);
-  webButton = textButton(mainView, "Web page", [](lv_event_t*) {
-    const std::string text = "Open  http://" + core::ipv4ToString(net::ip()) +
-                             "\nUser  admin\nPassword  " + settings::get().adminPassword;
-    lv_obj_t* m = lv_msgbox_create(nullptr);
-    lv_obj_set_width(m, 460);
-    lv_obj_set_style_text_font(m, &lv_font_montserrat_20, 0);
-    lv_msgbox_add_title(m, "This board's web page");
-    lv_msgbox_add_text(m, text.c_str());
-    lv_msgbox_add_close_button(m);
-  });
-  lv_obj_set_pos(webButton, 870, 484);
-  lv_obj_set_size(webButton, 130, 38);
+  lv_obj_t* open = textButton(mainView, "Settings", [](lv_event_t*) { openSettings(); });
+  lv_obj_set_pos(open, 870, 484);
+  lv_obj_set_size(open, 130, 38);
 }
 
 static void addRow() {
@@ -340,7 +421,6 @@ static void refreshMain(const syncer::View& v) {
       state += "  " + std::to_string(d.state.latencyMs) + " ms";
     setText(rows[i].state, state);
   }
-  setHidden(webButton, !settings::get().generatedPassword || !net::ip());
   setHidden(empty, !devices.empty());
   static const char* const NO_MATCH[] = {"No device is up.", "No device is down.", "No device is unstable.",
                                          "No device is unknown."};
@@ -367,6 +447,8 @@ static void refresh(lv_timer_t*) {
   setHidden(qrView, registered);
   setHidden(mainView, !registered);
   if (lv_display_get_inactive_time(nullptr) < 2000) syncer::userIsHere();
+  // Left open: the password must not stay on the screen, and Disconnect not one tap away.
+  if (dialog && (!registered || lv_display_get_inactive_time(nullptr) > FILTER_TIMEOUT_MS)) closeDialog();
   if (registered) {
     if (filter >= 0 && lv_display_get_inactive_time(nullptr) > FILTER_TIMEOUT_MS) setFilter(-1);
     refreshMain(v);
@@ -390,7 +472,11 @@ void task(void*) {
   buildMain(root);
   refresh(nullptr);
   lv_timer_create(refresh, 1000, nullptr);
-  for (;;) vTaskDelay(pdMS_TO_TICKS(std::clamp<uint32_t>(lv_timer_handler(), 5, 50)));
+  for (;;) {
+    const uint32_t wait = lv_timer_handler();
+    checkDoubleTap();
+    vTaskDelay(pdMS_TO_TICKS(std::clamp<uint32_t>(wait, 5, 50)));
+  }
 }
 
 }  // namespace ui

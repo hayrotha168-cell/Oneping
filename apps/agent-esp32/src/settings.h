@@ -8,6 +8,7 @@ struct Settings {
   std::string token;
   std::string adminPassword;  // web page login (user "admin") and the setup WiFi's password
   bool generatedPassword = false;  // made after a QR connect; the touchscreen may show it
+  bool doubleTap = true;  // two taps turn the touchscreen off and on
   std::string wifiSsid;
   std::string wifiPassword;
   bool registered() const { return !token.empty(); }
@@ -20,6 +21,7 @@ void saveRegistration(const std::string& apiUrl, const std::string& agentId,
                       const std::string& token);
 void clearRegistration();
 void saveAdminPassword(const std::string& password, bool generated = false);
+void saveDoubleTap(bool on);
 void saveWifi(const std::string& ssid, const std::string& password);
 // How often this image (by checksum) was installed.
 int firmwareTries(const std::string& sha256);

@@ -3,6 +3,7 @@
 #include <monitor.h>
 #include <netutil.h>
 #include <payload.h>
+#include <tap.h>
 #include <unity.h>
 
 #include <cstring>
@@ -208,6 +209,33 @@ static void bodies_are_valid_json() {
   TEST_ASSERT_EQUAL_INT(2, d["hosts"].size());
 }
 
+// A tap of 80 ms; returns what the release gave.
+static bool tapAt(DoubleTap& t, int x, int y, uint32_t at, uint32_t held = 80) {
+  TEST_ASSERT_FALSE(t.update(true, x, y, at));
+  TEST_ASSERT_FALSE(t.update(true, x + 3, y, at + held / 2));
+  return t.update(false, x + 3, y, at + held);
+}
+
+static void double_taps() {
+  DoubleTap t;
+  TEST_ASSERT_FALSE(tapAt(t, 500, 300, 1000));
+  TEST_ASSERT_TRUE(tapAt(t, 510, 290, 1250));
+  TEST_ASSERT_FALSE(t.update(false, 0, 0, 1400));
+  TEST_ASSERT_FALSE(tapAt(t, 500, 300, 1500));  // a third tap starts again
+  TEST_ASSERT_TRUE(tapAt(t, 500, 300, 1700));
+  TEST_ASSERT_FALSE(tapAt(t, 500, 300, 5000));
+  TEST_ASSERT_FALSE(tapAt(t, 500, 300, 6000));  // too slow
+  TEST_ASSERT_FALSE(tapAt(t, 800, 300, 6200));  // another place
+  TEST_ASSERT_FALSE(tapAt(t, 800, 300, 6400, 900));  // a long press
+  TEST_ASSERT_FALSE(tapAt(t, 800, 300, 7400));
+  t.update(true, 100, 100, 8000);  // scrolling twice
+  t.update(true, 100, 200, 8050);
+  TEST_ASSERT_FALSE(t.update(false, 100, 200, 8100));
+  t.update(true, 100, 100, 8200);
+  t.update(true, 100, 200, 8250);
+  TEST_ASSERT_FALSE(t.update(false, 100, 200, 8300));
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(goes_down_only_after_threshold);
@@ -224,5 +252,6 @@ int main() {
   RUN_TEST(api_urls);
   RUN_TEST(uuids_are_v4);
   RUN_TEST(bodies_are_valid_json);
+  RUN_TEST(double_taps);
   return UNITY_END();
 }

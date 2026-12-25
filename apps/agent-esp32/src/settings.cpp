@@ -31,6 +31,7 @@ void begin() {
   current.token = load("token");
   current.adminPassword = load("admin_pw");
   current.generatedPassword = !load("pw_auto").empty();
+  current.doubleTap = load("dbl_tap") != "off";
   current.wifiSsid = load("wifi_ssid");
   current.wifiPassword = load("wifi_pw");
 }
@@ -65,6 +66,12 @@ void saveAdminPassword(const std::string& password, bool generated) {
   store("admin_pw", password);
   current.generatedPassword = generated;
   store("pw_auto", generated ? "1" : "");
+}
+
+void saveDoubleTap(bool on) {
+  Lock l(mutex);
+  current.doubleTap = on;
+  store("dbl_tap", on ? "" : "off");
 }
 
 void saveWifi(const std::string& ssid, const std::string& password) {

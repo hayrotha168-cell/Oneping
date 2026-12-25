@@ -18,6 +18,7 @@ struct View {
 
 void task(void*);
 void requestRegister(const std::string& apiUrl, const std::string& installKey);
+void requestDisconnect();  // leave the site: forget the token and show a new QR code
 void userIsHere();  // someone touched the screen: look more often whether the QR code was scanned
 View view();
 int64_t lastPassAt();  // uptime ms, for the watchdog

@@ -10,6 +10,7 @@
 #include <esp_lcd_panel_io.h>
 #include <esp_lcd_panel_ops.h>
 #include <esp_ldo_regulator.h>
+#include <tap.h>
 
 #include "panels.h"
 
@@ -37,6 +38,9 @@ static const uint16_t GT911_POINT = 0x8150;
 static esp_lcd_panel_handle_t panel = nullptr;
 static SemaphoreHandle_t flushed = nullptr;
 static uint8_t touchAddress = 0;
+static core::DoubleTap taps;
+static bool tappedTwice = false;
+static bool lightOff = false;
 
 static bool ok(esp_err_t err, const char* what) {
   if (err == ESP_OK) return true;
@@ -168,8 +172,10 @@ static void onTouch(lv_indev_t*, lv_indev_data_t* data) {
     Wire.write(0);  // read: the controller may store the next touch
     Wire.endTransmission();
   }
+  if (taps.update(down, last.x, last.y, millis())) tappedTwice = true;
   data->point = last;
-  data->state = down ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+  // A tap on the dark screen must not press what is under it.
+  data->state = down && !lightOff ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
 }
 
 static void onFlush(lv_display_t* display, const lv_area_t* a, uint8_t* data) {
@@ -207,6 +213,19 @@ bool hasTouch() { return touchAddress != 0; }
 
 void backlight(int percent) {
   for (const uint8_t pin : LIGHT_PINS) ledcWrite(pin, 1023 * percent / 100);
+}
+
+void sleep(bool off) {
+  lightOff = off;
+  backlight(off ? 0 : 100);
+}
+
+bool asleep() { return lightOff; }
+
+bool doubleTapped() {
+  const bool was = tappedTwice;
+  tappedTwice = false;
+  return was;
 }
 
 const uint8_t* pixels() {

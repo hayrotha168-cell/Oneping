@@ -208,13 +208,14 @@ starts from empty tables, and Telegram is stubbed with `mockTelegram()` (spies o
 ### ESP32 agent (`apps/agent-esp32`, see its README.md)
 
 - Boards WT32-ETH01 and ESP32-P4-Function-EV-Board (`src/board.h`, envs in platformio.ini): LAN first, saved WiFi as fallback, setup page on the board. Same API as the Windows agent, no changes to it.
-- Version `0.1.13-esp32` = the Windows version it matches + `-esp32`. `compareVersions` ignores the suffix (feature gates work);
+- Version `0.1.14-esp32` = the Windows version it matches + `-esp32`. `compareVersions` ignores the suffix (feature gates work);
   `isEsp32Agent`/`canUpdateAgent` (`packages/shared/src/updates.ts`) keep Windows installers and ESP32 firmware apart.
 - Firmware from the dashboard (0.1.12+, always forced): `node apps/agent-esp32/scripts/release.mjs --notes "..."` stages one image per
   board + `/downloads/firmware.json` (`releases.firmware`); the board asks `/api/agent/update?current=&board=` (`UPDATE_BOARD` in
   `board.h`: chip revision + panel) and `src/firmware.cpp` checks the SHA-256 and goes back to the old image if it cannot connect.
 - `lib/core/monitor.cpp` is a port of `Rules` in `pinger.rs`: change both together.
 - P4 screen: `screen.cpp` (`SCREEN_PANEL` in `board.h`: EK79007 or JD9165 v1/v2, tables in `panels.h`; touch GT911), `ui.cpp` (LVGL): status when connected, else QR + ID code only.
+  Settings on the screen (0.1.14+): double tap = screen off/on (`lib/core/tap.h`), web page password, Disconnect (local only: the API is not told).
 - Connect a board (migration 0017 `pairings`, `routes/pairing.ts`): the board polls `POST /api/agent/pair` with a secret and shows
   `/pair/<code>`; dashboard `/pair` (ID code or camera, `components/QrScanner.tsx`) → pick the site → the next poll returns the token.
 - `src/dev_capture.h` (ignored) opens `/screen.raw` without login: delete it before building real firmware.

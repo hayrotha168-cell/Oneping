@@ -50,6 +50,7 @@ static Mutex mutex;
 static View state;
 static std::string wantedUrl, wantedKey;
 static bool registerWanted = false;
+static std::atomic<bool> disconnectWanted{false};
 static std::atomic<uint32_t> passAtSec{0};
 static int64_t rejectedSince = -1;
 static std::atomic<uint32_t> userAtSec{0};
@@ -117,6 +118,13 @@ static Reply authed(const char* method, const std::string& path, const std::stri
   return call(s.apiUrl, s.token, method, path, body);
 }
 
+static void forgetSite() {
+  settings::clearRegistration();
+  agent::clear();
+  event_queue::clear();
+  rejectedSince = -1;
+}
+
 // Records the outcome; resets the agent when its site was deleted or it was disconnected (at once
 // when the API says so, after 5 minutes of any other 401). Returns false on failure.
 static bool note(const Reply& r) {
@@ -130,10 +138,7 @@ static bool note(const Reply& r) {
     rejectedSince = -1;
   }
   if (reset) {
-    settings::clearRegistration();
-    agent::clear();
-    event_queue::clear();
-    rejectedSince = -1;
+    forgetSite();
     Serial.println("agent disconnected: waiting for a new install key");
   }
   Lock l(mutex);
@@ -149,6 +154,19 @@ static bool note(const Reply& r) {
     state.message = r.error.c_str();
   }
   return ok;
+}
+
+// Disconnect on the touchscreen; works without a network too. The API is not told: the site goes
+// offline, and its old token stays valid until the agent is disconnected on the dashboard.
+static void doDisconnect() {
+  if (!disconnectWanted.exchange(false) || !settings::get().registered()) return;
+  forgetSite();
+  Serial.println("disconnected on the touchscreen");
+  Lock l(mutex);
+  // OnePing answered, so this firmware is good: the time without a site must not undo an update.
+  if (state.connected) firmware::confirm();
+  state.connected = false;
+  state.message.clear();
 }
 
 static void doRegister() {
@@ -328,6 +346,7 @@ void task(void*) {
     vTaskDelay(pdMS_TO_TICKS(200));
     const int64_t now = timebase::uptimeMs();
     passAtSec = static_cast<uint32_t>(now / 1000);
+    doDisconnect();
     if (!net::online()) {
       Lock l(mutex);
       state.connected = false;
@@ -385,6 +404,8 @@ void requestRegister(const std::string& apiUrl, const std::string& installKey) {
   state.registering = true;
   state.message.clear();
 }
+
+void requestDisconnect() { disconnectWanted = true; }
 
 void userIsHere() { userAtSec = static_cast<uint32_t>(timebase::uptimeMs() / 1000); }
 

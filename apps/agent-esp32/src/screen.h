@@ -13,6 +13,9 @@ constexpr int HEIGHT = 600;
 bool begin();              // false = the display could not be started
 bool hasTouch();           // the touch controller answered
 void backlight(int percent);
+void sleep(bool off);      // light off; touches then only count for doubleTapped()
+bool asleep();
+bool doubleTapped();       // true once per double tap
 const uint8_t* pixels();   // RGB565 picture now on the display (development only)
 }  // namespace screen
 #endif

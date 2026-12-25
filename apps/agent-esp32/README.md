@@ -84,13 +84,15 @@ The screen needs PWM and 5V to light up: with only the ribbon cable it stays bla
 
 On the main screen, tap **UP**, **DOWN**, **UNSTABLE** or **UNKNOWN** to list only those devices; tap it again (or wait a minute) to see all.
 
+Tap the screen twice to turn it off, and twice again to turn it on; monitoring goes on. **Settings** (bottom right) switches the double tap on or off, shows the address and password of the web page, and has **Disconnect**: the board forgets its site and shows a new QR code. OnePing is not told, so the site goes offline and alerts as usual; Disconnect on the dashboard does not alert.
+
 ## Connect it to a site: board with a screen
 
 1. Plug in the LAN cable. The screen shows a QR code and an ID code such as `ABCD-2345`.
 2. Scan the QR code with a phone, or open the dashboard → Sites → **Connect a board** and enter the ID code or scan there.
 3. Choose the site and tap **Connect**. The board starts within half a minute.
 
-A code works once and is replaced after 10 minutes. The board makes a password for its own web page: tap **Web page** on the screen to see it.
+A code works once and is replaced after 10 minutes. The board makes a password for its own web page: tap **Settings** on the screen to see it.
 
 ## Connect it to a site: board without a screen
 
