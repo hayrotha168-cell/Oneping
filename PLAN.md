@@ -347,6 +347,12 @@ the operator's OK.
 - `GET /api/agent/update?current=&board=` offers ESP32 images from `/downloads/firmware.json` with `size` and `sha256`;
   `GET /api/admin/agent-versions` has `firmware`; approving a `-esp32` version is always forced.
 
+### Auto shutdown of the PC (approved 2026-12-25, Windows agents only)
+- Migration `0019_auto_shutdown.sql`: `sites.auto_shutdown_time` (HH:MM Phnom Penh, null = off), `last_auto_shutdown_at`,
+  `agent_shutdown_at`. `auto_shutdown_time` through `PATCH /api/admin/sites/:id`.
+- The heartbeat answer has `shutdown: true` once per day (agents 0.1.13+). The agent shows a 5-minute countdown with Cancel,
+  calls `POST /api/agent/shutting-down` and shuts Windows down; the site then goes offline without a Telegram alert.
+
 ---
 
 ## 9. Conventions

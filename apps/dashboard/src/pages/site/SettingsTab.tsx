@@ -3,7 +3,10 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import {
   RESTART_MIN_AGENT_VERSION,
+  SHUTDOWN_MIN_AGENT_VERSION,
   UNSTABLE_MIN_AGENT_VERSION,
+  compareVersions,
+  isEsp32Agent,
   siteSettingsSchema,
 } from '@netwatch/shared';
 import type { Site, SiteLocation } from '@netwatch/shared';
@@ -12,6 +15,7 @@ import { api, errorMessage } from '../../lib/api';
 import { Alert, Button, Card, ConfirmModal, Field, Input, cx } from '../../components/ui';
 import { useSiteInvalidation } from './DevicesTab';
 import { LocationPicker } from '../../components/SiteMap';
+import { useAgentVersions } from '../../components/AgentVersion';
 import { LogoPicker } from '../../components/SiteLogo';
 import { dailyReportUrl, siteLogoUrl } from '../../lib/api';
 import { formatLocalTime } from '../../lib/format';
@@ -19,12 +23,13 @@ import { TelegramGroupsCard } from '../../components/TelegramGroups';
 import { t } from '../../lib/i18n';
 
 // Telegram groups are linked from Telegram (TelegramGroupsCard), not typed here; the offline
-// alert and auto restart save on their own (OfflineAlertCard, AutoRestartCard).
+// alert and auto restart save on their own (OfflineAlertCard, AutoRestartCard, AutoShutdownCard).
 const formSchema = siteSettingsSchema.omit({
   telegram_chat_id: true,
   telegram_report_chat_id: true,
   offline_alert: true,
   auto_restart_time: true,
+  auto_shutdown_time: true,
 });
 
 const RANGE_MESSAGES: Record<string, string> = {
@@ -258,6 +263,7 @@ export function SettingsTab({ site }: { site: Site }) {
       <div className="space-y-6">
         <OfflineAlertCard site={site} />
         <AutoRestartCard site={site} />
+        <AutoShutdownCard site={site} />
         <TelegramTest site={site} />
         <DailyReportCard site={site} unsaved={values.report_time !== site.report_time} />
         <DangerZone site={site} />
@@ -350,6 +356,88 @@ function AutoRestartCard({ site }: { site: Site }) {
         )}
       </p>
       {save.isError && <Alert>{errorMessage(save.error)}</Alert>}
+    </Card>
+  );
+}
+
+/** Daily shutdown of the agent's PC. Windows only, so not shown for a site with an ESP32 board. */
+function AutoShutdownCard({ site }: { site: Site }) {
+  const invalidate = useSiteInvalidation(site.id);
+  const versions = useAgentVersions();
+  const [time, setTime] = useState(site.auto_shutdown_time ?? '23:00');
+  const [confirm, setConfirm] = useState(false);
+  const save = useMutation({
+    mutationFn: (value: string | null) => api.updateSite(site.id, { auto_shutdown_time: value }),
+    onSuccess: () => invalidate(),
+    onSettled: () => setConfirm(false),
+  });
+  const version = versions.data?.sites.find((s) => s.id === site.id)?.agent_version ?? null;
+  const saved = save.isPending ? save.variables : site.auto_shutdown_time;
+  const on = saved !== null;
+  if (isEsp32Agent(version) && !on) return null;
+  return (
+    <Card className="p-5">
+      <div className="flex items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <h3 className="font-medium text-black">{t('Auto shutdown (Windows PC)')}</h3>
+          <p className="mt-1 text-sm text-neutral-500">
+            {on
+              ? t('The PC shuts down every day at {time} (Phnom Penh), after a 5-minute warning.', {
+                  time: saved,
+                })
+              : t('Off: OnePing never shuts the PC down.')}
+          </p>
+        </div>
+        <Switch
+          label={t('Auto shutdown (Windows PC)')}
+          on={on}
+          busy={save.isPending || (!on && !time)}
+          onChange={(v) => (v ? setConfirm(true) : save.mutate(null))}
+        />
+      </div>
+      <div className="mt-3 flex items-end gap-2">
+        <Input
+          type="time"
+          step={60}
+          aria-label={t('Shutdown time')}
+          value={time}
+          onChange={(e) => setTime(e.target.value)}
+          className="w-32 font-mono"
+        />
+        {on && time !== '' && time !== saved && (
+          <Button variant="secondary" disabled={save.isPending} onClick={() => save.mutate(time)}>
+            {t('Save')}
+          </Button>
+        )}
+      </div>
+      {on && version !== null && compareVersions(version, SHUTDOWN_MIN_AGENT_VERSION) < 0 && (
+        <p className="mt-3 text-xs font-medium text-amber-700">
+          {t('This PC has agent {version}: it will not shut down until it is updated to {v}.', {
+            version,
+            v: SHUTDOWN_MIN_AGENT_VERSION,
+          })}
+        </p>
+      )}
+      <p className="mt-3 text-xs text-neutral-500">
+        {t(
+          'Someone at the PC can cancel it for that day. No Telegram alert is sent for this shutdown. Monitoring stops until the PC is turned on again. Needs Windows agent {v}+.',
+          { v: SHUTDOWN_MIN_AGENT_VERSION },
+        )}
+      </p>
+      {save.isError && <Alert>{errorMessage(save.error)}</Alert>}
+      <ConfirmModal
+        open={confirm}
+        title={t('Auto shutdown (Windows PC)')}
+        message={t(
+          'Shut down the PC of {site} every day at {time}? Open programs are closed and unsaved work is lost. Someone must turn the PC on again.',
+          { site: site.name, time },
+        )}
+        confirmLabel={t('Turn on')}
+        busy={save.isPending}
+        error={null}
+        onConfirm={() => save.mutate(time)}
+        onClose={() => setConfirm(false)}
+      />
     </Card>
   );
 }

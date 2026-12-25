@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { DISPLAY_TIME_ZONE } from '@netwatch/shared';
 import type { LogEntry, StatusView } from './types';
+import { ShutdownPopup } from './ShutdownPopup';
 import { UpdatePopup } from './UpdatePopup';
 import './app.css';
 
@@ -43,6 +44,7 @@ export function App() {
     <>
       <StatusScreen status={status} />
       <UpdatePopup />
+      {status.shutdown_at !== null && <ShutdownPopup at={status.shutdown_at} />}
     </>
   ) : (
     <RegisterScreen status={status} onRegistered={setStatus} />

@@ -54,6 +54,8 @@ pub struct StatusView {
     pub notice: Option<String>,
     /// API URL used before the reset (prefills the connect form).
     pub last_api_url: Option<String>,
+    /// The PC shuts down at this time (unix ms) unless someone cancels it.
+    pub shutdown_at: Option<i64>,
     pub devices: Vec<DeviceView>,
 }
 
@@ -79,6 +81,10 @@ pub struct AgentState {
     pub update_check: Notify,
     /// The dashboard asked this agent to restart.
     pub restart: Notify,
+    /// The site's daily shutdown time came: start the countdown.
+    pub shutdown: Notify,
+    pub shutdown_cancelled: Notify,
+    shutdown_at: Mutex<Option<i64>>,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -121,7 +127,32 @@ impl AgentState {
             status_changed: Notify::new(),
             update_check: Notify::new(),
             restart: Notify::new(),
+            shutdown: Notify::new(),
+            shutdown_cancelled: Notify::new(),
+            shutdown_at: Mutex::new(None),
         })
+    }
+
+    pub fn shutdown_at(&self) -> Option<i64> {
+        *lock(&self.shutdown_at)
+    }
+
+    pub fn set_shutdown_at(&self, at: Option<i64>) {
+        *lock(&self.shutdown_at) = at;
+    }
+
+    pub fn cancel_shutdown(&self) {
+        if lock(&self.shutdown_at).take().is_some() {
+            println!("shutdown cancelled");
+            self.shutdown_cancelled.notify_one();
+        }
+    }
+
+    /// A restart or an update must not end a countdown someone is looking at.
+    pub async fn wait_no_shutdown(&self) {
+        while self.shutdown_at().is_some() {
+            tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+        }
     }
 
     pub fn db(&self) -> MutexGuard<'_, Db> {
@@ -318,6 +349,7 @@ impl AgentState {
         *lock(&self.connection) = Connection::default();
         *lock(&self.rejected_since) = None;
         self.config_changed.notify_waiters();
+        self.cancel_shutdown();
         Ok(())
     }
 
@@ -346,6 +378,7 @@ impl AgentState {
             devices: self.device_views(),
             notice,
             last_api_url,
+            shutdown_at: self.shutdown_at(),
         }
     }
 }

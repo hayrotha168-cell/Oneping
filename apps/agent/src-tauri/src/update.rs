@@ -106,6 +106,7 @@ pub async fn update_loop<R: Runtime>(
         crate::sync::wait_registered(&state).await;
         match check(&app, &state).await {
             Ok(Some(update)) if is_forced(&update) => {
+                state.wait_no_shutdown().await;
                 *lock(&updates.pending) = Some(update);
                 if let Err(e) = install(&app, &state, &updates).await {
                     eprintln!("forced update failed: {e:#}");

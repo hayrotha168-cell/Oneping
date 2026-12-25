@@ -153,6 +153,14 @@ starts from empty tables, and Telegram is stubbed with `mockTelegram()` (spies o
 - The server decides: `claimRestart` (`lib/restart.ts`) puts `restart: true` in one heartbeat answer per restart. A daily time missed by
   more than 15 min waits for the next day. Windows restarts the app only (`restart.rs`; a hidden window stays hidden), a board fully.
 
+### Auto shutdown (Windows agent 0.1.13+, never ESP32)
+
+- Migration 0019 `sites.auto_shutdown_time` (Settings → Auto shutdown, null = off). `claimShutdown` (`lib/shutdown.ts`) puts
+  `shutdown: true` in one heartbeat answer per day; missed by more than 5 min = next day.
+- Agent `shutdown.rs`: 5-min countdown on top of other windows (`ShutdownPopup.tsx`, `StatusView.shutdown_at`), Cancel = skip today; then
+  `POST /api/agent/shutting-down` (sets `agent_shutdown_at`: no offline/online Telegram message) and `shutdown.exe /s /f /t 0`.
+  Restarts and forced updates wait while it counts down. **Debug builds only print it**; `ONEPING_SHUTDOWN_WARNING_SEC` shortens the countdown there.
+
 ### Site map
 
 - `sites.latitude/longitude` (migration 0004, both or neither). `components/SiteMap.tsx` (Leaflet + react-leaflet,

@@ -3,6 +3,7 @@ pub mod model;
 pub mod pinger;
 mod restart;
 pub mod scan;
+mod shutdown;
 pub mod state;
 pub mod sync;
 mod tray;
@@ -50,6 +51,12 @@ async fn install_update(
     update::install(&app, &state, &updates)
         .await
         .map_err(|e| format!("{e:#}"))
+}
+
+/// "Cancel" on the shutdown countdown: the PC stays on until the next day's time.
+#[tauri::command]
+fn cancel_shutdown(state: AppState<'_>) {
+    state.cancel_shutdown();
 }
 
 #[tauri::command]
@@ -101,7 +108,8 @@ pub fn run() {
             register,
             get_update,
             snooze_update,
-            install_update
+            install_update,
+            cancel_shutdown
         ])
         .on_window_event(|window, event| {
             // Closing the window keeps the agent running in the tray.
@@ -125,6 +133,10 @@ pub fn run() {
                 updates,
             ));
             tauri::async_runtime::spawn(restart::restart_loop(app.handle().clone(), state.clone()));
+            tauri::async_runtime::spawn(shutdown::shutdown_loop(
+                app.handle().clone(),
+                state.clone(),
+            ));
             tauri::async_runtime::spawn(sync::run_loops(state));
 
             // Register for start-up on boot (release builds only, so dev runs don't).

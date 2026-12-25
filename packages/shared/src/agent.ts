@@ -89,4 +89,6 @@ export interface HeartbeatResponse {
   update_now: boolean;
   /** Restart now (agents 0.1.12+); sent once per restart. */
   restart: boolean;
+  /** Warn on the PC, then shut it down (Windows agents 0.1.13+); sent once per day. */
+  shutdown: boolean;
 }

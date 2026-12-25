@@ -197,6 +197,9 @@ struct HeartbeatResponse {
     /// Restart now: asked on the dashboard, or the site's daily restart time.
     #[serde(default)]
     restart: bool,
+    /// The site's daily shutdown time: warn, then shut the PC down.
+    #[serde(default)]
+    shutdown: bool,
 }
 
 /// Tells the API an update is about to install, so the restart does not raise a site-offline
@@ -206,6 +209,19 @@ pub async fn announce_update(state: &AgentState) -> Result<()> {
     let res = state
         .http
         .post(url(&creds.api_url, "/api/agent/updating"))
+        .bearer_auth(&creds.token)
+        .send()
+        .await?;
+    check(res).await?;
+    Ok(())
+}
+
+/// Tells the API this PC is shutting down on schedule, so going offline raises no alert.
+pub async fn announce_shutdown(state: &AgentState) -> Result<()> {
+    let creds = creds(state)?;
+    let res = state
+        .http
+        .post(url(&creds.api_url, "/api/agent/shutting-down"))
         .bearer_auth(&creds.token)
         .send()
         .await?;
@@ -245,6 +261,9 @@ pub async fn heartbeat(state: &Arc<AgentState>) -> Result<()> {
     }
     if hb.restart {
         state.restart.notify_one();
+    }
+    if hb.shutdown {
+        state.shutdown.notify_one();
     }
     if let Some(req) = hb.scan {
         crate::scan::start(state.clone(), req);

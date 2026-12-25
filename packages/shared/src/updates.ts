@@ -9,6 +9,8 @@ export const FORCE_UPDATE_MIN_AGENT_VERSION = '0.1.5';
 export const RESTART_MIN_AGENT_VERSION = '0.1.12';
 /** A restart the agent did not pick up within this time is dropped. */
 export const RESTART_REQUEST_TTL_MS = 10 * 60 * 1000;
+/** Windows agents from this version shut the PC down at the site's daily time. */
+export const SHUTDOWN_MIN_AGENT_VERSION = '0.1.13';
 /** ESP32 boards from this version install firmware from the dashboard. */
 export const ESP32_UPDATE_MIN_AGENT_VERSION = '0.1.12';
 

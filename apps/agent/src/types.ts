@@ -39,4 +39,6 @@ export interface StatusView {
   /** Set after the agent reset itself (site deleted or agent removed). */
   notice: string | null;
   last_api_url: string | null;
+  /** The PC shuts down at this time (unix ms) unless someone cancels it. */
+  shutdown_at: number | null;
 }

@@ -21,6 +21,8 @@ import { agentScanRoutes, pendingScanFor } from './scans';
 import { downloadUrl, releases } from '../lib/releases';
 import { claimRestart } from '../lib/restart';
 import type { RestartFields } from '../lib/restart';
+import { SHUTDOWN_FAILED_AFTER_MS, claimShutdown } from '../lib/shutdown';
+import type { ShutdownFields } from '../lib/shutdown';
 import { newAgent } from '../lib/agents';
 import { normalizeInstallKey } from '../lib/crypto';
 import { insertEvents } from '../lib/events';
@@ -56,6 +58,7 @@ agentRoutes.use('/events', agentAuth);
 agentRoutes.use('/heartbeat', agentAuth);
 agentRoutes.use('/update', agentAuth);
 agentRoutes.use('/updating', agentAuth);
+agentRoutes.use('/shutting-down', agentAuth);
 agentRoutes.use('/scans/*', agentAuth);
 agentRoutes.route('/scans', agentScanRoutes);
 
@@ -145,6 +148,14 @@ async function markUpdating(db: D1Database, siteId: string) {
 /** Agents 0.1.6+ call this right before installing an update. */
 agentRoutes.post('/updating', async (c) => {
   await markUpdating(c.env.DB, c.get('agent').site_id);
+  return c.body(null, 204);
+});
+
+/** Agents 0.1.13+ call this right before a scheduled shutdown: going offline is then no alert. */
+agentRoutes.post('/shutting-down', async (c) => {
+  await c.env.DB.prepare('UPDATE sites SET agent_shutdown_at = ? WHERE id = ?')
+    .bind(Date.now(), c.get('agent').site_id)
+    .run();
   return c.body(null, 204);
 });
 
@@ -287,7 +298,8 @@ agentRoutes.post('/heartbeat', async (c) => {
       .prepare(
         `UPDATE sites SET site_status = 'online'
           WHERE id = ? AND site_status = 'offline'
-          RETURNING name, telegram_chat_id, telegram_thread_id, offline_alert`,
+          RETURNING name, telegram_chat_id, telegram_thread_id, offline_alert,
+                    agent_shutdown_at`,
       )
       .bind(agent.site_id),
     db
@@ -316,18 +328,25 @@ agentRoutes.post('/heartbeat', async (c) => {
       ),
     db
       .prepare(
-        `UPDATE sites SET last_heartbeat_at = ?, site_status = 'online'
-          WHERE id = ?
-          RETURNING config_version, agent_restart_at, auto_restart_time, last_auto_restart_at`,
+        `UPDATE sites SET last_heartbeat_at = ?1, site_status = 'online',
+           agent_shutdown_at = CASE WHEN agent_shutdown_at > ?3 THEN agent_shutdown_at END
+          WHERE id = ?2
+          RETURNING config_version, agent_restart_at, auto_restart_time, last_auto_restart_at,
+                    auto_shutdown_time, last_auto_shutdown_at`,
       )
-      .bind(now, agent.site_id),
+      .bind(now, agent.site_id, now - SHUTDOWN_FAILED_AFTER_MS),
   ]);
 
-  const site = siteRes?.results[0] as (RestartFields & { config_version: number }) | undefined;
+  const site = siteRes?.results[0] as
+    (RestartFields & ShutdownFields & { config_version: number }) | undefined;
   if (!site) throw new HTTPException(401, { message: 'Site no longer exists' });
 
   const back = cameBack?.results[0] as
-    Pick<SiteRow, 'name' | 'telegram_chat_id' | 'telegram_thread_id' | 'offline_alert'> | undefined;
+    | Pick<
+        SiteRow,
+        'name' | 'telegram_chat_id' | 'telegram_thread_id' | 'offline_alert' | 'agent_shutdown_at'
+      >
+    | undefined;
   if (back) {
     await insertEvents(
       db,
@@ -344,15 +363,19 @@ agentRoutes.post('/heartbeat', async (c) => {
       ],
       now,
     );
-    if (back.offline_alert === 1)
+    // Back after a planned shutdown: no offline alert was sent either.
+    if (back.offline_alert === 1 && back.agent_shutdown_at === null)
       c.executionCtx.waitUntil(sendSiteAlert(c.env, back, siteOnlineMessage(back.name)));
   }
 
+  const shutdown = await claimShutdown(db, agent.site_id, site, body.agent_version, now);
   return c.json<HeartbeatResponse>({
     ok: true,
     config_version: site.config_version,
     scan: await pendingScanFor(db, agent.site_id),
     update_now: await forcedUpdateWaiting(db, agent.site_id, body.agent_version),
-    restart: await claimRestart(db, agent.site_id, site, body.agent_version, now),
+    // A restart now would lose the countdown on the PC.
+    restart: !shutdown && (await claimRestart(db, agent.site_id, site, body.agent_version, now)),
+    shutdown,
   });
 });

@@ -525,6 +525,18 @@ export const KM: Record<string, string> = {
     'ចាប់ផ្ដើមបន្ទះ {who} ឡើងវិញ? វានឹងចាប់ផ្ដើមឡើងវិញក្នុងរយៈពេលប្រហែលមួយនាទី។ ការតាមដានផ្អាកប្រហែល ២០ វិនាទី។',
   'Restart OnePing Agent on {who}? Only the app restarts, not the PC, within about a minute. Monitoring pauses for a few seconds.':
     'ចាប់ផ្ដើម OnePing Agent នៅលើ {who} ឡើងវិញ? មានតែកម្មវិធីប៉ុណ្ណោះដែលចាប់ផ្ដើមឡើងវិញ មិនមែនកុំព្យូទ័រទេ ក្នុងរយៈពេលប្រហែលមួយនាទី។ ការតាមដានផ្អាកពីរបីវិនាទី។',
+  'Auto shutdown (Windows PC)': 'បិទកុំព្យូទ័រស្វ័យប្រវត្តិ (Windows)',
+  'The PC shuts down every day at {time} (Phnom Penh), after a 5-minute warning.':
+    'កុំព្យូទ័របិទរៀងរាល់ថ្ងៃ ម៉ោង {time} (ភ្នំពេញ) បន្ទាប់ពីការព្រមាន 5 នាទី។',
+  'Off: OnePing never shuts the PC down.': 'បិទ៖ OnePing មិនបិទកុំព្យូទ័រទេ។',
+  'Shutdown time': 'ម៉ោងបិទកុំព្យូទ័រ',
+  'This PC has agent {version}: it will not shut down until it is updated to {v}.':
+    'កុំព្យូទ័រនេះមាន Agent {version}៖ វានឹងមិនបិទទេ រហូតដល់ធ្វើបច្ចុប្បន្នភាពទៅ {v}។',
+  'Someone at the PC can cancel it for that day. No Telegram alert is sent for this shutdown. Monitoring stops until the PC is turned on again. Needs Windows agent {v}+.':
+    'អ្នកនៅកុំព្យូទ័រអាចបោះបង់សម្រាប់ថ្ងៃនោះបាន។ មិនផ្ញើសារ Telegram សម្រាប់ការបិទនេះទេ។ ការតាមដានឈប់រហូតដល់បើកកុំព្យូទ័រវិញ។ ត្រូវការ Agent Windows {v} ឡើងទៅ។',
+  'Shut down the PC of {site} every day at {time}? Open programs are closed and unsaved work is lost. Someone must turn the PC on again.':
+    'បិទកុំព្យូទ័ររបស់ {site} រៀងរាល់ថ្ងៃ ម៉ោង {time}? កម្មវិធីដែលបើកនឹងត្រូវបិទ ហើយការងារដែលមិនបានរក្សាទុកនឹងបាត់បង់។ ត្រូវមានអ្នកបើកកុំព្យូទ័រវិញ។',
+  'Turn on': 'បើក',
   'Auto restart': 'ចាប់ផ្ដើមឡើងវិញស្វ័យប្រវត្តិ',
   'The agent restarts every day at {time} (Phnom Penh).':
     'Agent ចាប់ផ្ដើមឡើងវិញរៀងរាល់ថ្ងៃ ម៉ោង {time} (ភ្នំពេញ)។',

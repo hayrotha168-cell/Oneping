@@ -134,6 +134,7 @@ const SITE_FIELDS = [
   'unstable_fails',
   'offline_alert',
   'auto_restart_time',
+  'auto_shutdown_time',
   'latitude',
   'longitude',
 ] as const;
@@ -150,11 +151,12 @@ adminRoutes.patch('/sites/:id', async (c) => {
     (body.telegram_report_chat_id !== undefined
       ? ' telegram_report_chat_title = NULL, telegram_report_thread_id = NULL,'
       : '');
-  // A time that already passed today starts tomorrow instead of restarting the agent now.
-  const restartReset =
-    body.auto_restart_time !== undefined ? ` last_auto_restart_at = ${Date.now()},` : '';
+  // A time that already passed today starts tomorrow instead of acting now.
+  const scheduleReset =
+    (body.auto_restart_time !== undefined ? ` last_auto_restart_at = ${Date.now()},` : '') +
+    (body.auto_shutdown_time !== undefined ? ` last_auto_shutdown_at = ${Date.now()},` : '');
   const res = await c.env.DB.prepare(
-    `UPDATE sites SET ${fields.map((f) => `${f} = ?`).join(', ')},${titleReset}${restartReset}
+    `UPDATE sites SET ${fields.map((f) => `${f} = ?`).join(', ')},${titleReset}${scheduleReset}
             config_version = config_version + 1
       WHERE id = ? AND company_id = ?`,
   )
@@ -195,7 +197,7 @@ adminRoutes.post('/sites/:id/agent/disconnect', async (c) => {
       .prepare(
         `UPDATE sites SET site_status = 'unknown', last_heartbeat_at = NULL,
            agent_update_to = NULL, agent_update_force = 0, agent_updating_until = NULL,
-           agent_restart_at = NULL
+           agent_restart_at = NULL, agent_shutdown_at = NULL
           WHERE id = ?`,
       )
       .bind(site.id),

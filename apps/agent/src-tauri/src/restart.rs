@@ -20,6 +20,7 @@ pub fn take_hidden(data_dir: &Path) -> bool {
 
 pub async fn restart_loop<R: Runtime>(app: AppHandle<R>, state: Arc<AgentState>) {
     state.restart.notified().await;
+    state.wait_no_shutdown().await;
     println!("restarting: asked by the dashboard");
     let visible = app
         .get_webview_window("main")
