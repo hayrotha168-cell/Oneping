@@ -66,9 +66,9 @@ describe('daily restart', () => {
   const at = (iso: string) => vi.setSystemTime(new Date(iso));
 
   it('restarts once a day at the local time, not on the day it was set after it', async () => {
-    const f = await setupSite();
     vi.useFakeTimers({ toFake: ['Date'] });
     at('2026-12-24T20:05:00Z'); // 03:05: today's time has just passed
+    const f = await setupSite(); // after the clock is set: its login must not be from the future
     expect((await patch(f, { auto_restart_time: '03:00' })).status).toBe(200);
     expect((await beat(f)).restart).toBe(false);
 
