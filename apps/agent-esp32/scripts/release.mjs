@@ -2,7 +2,7 @@
 // Builds the ESP32 firmware and stages it for Force update on the dashboard's Versions page.
 //   node apps/agent-esp32/scripts/release.mjs --notes "What changed"
 //   --skip-build   only stage the last builds
-// Output: apps/dashboard/public/downloads/{OnePing-ESP32-<board>.bin, firmware.json}; they go
+// Output: apps/dashboard/public/downloads/{OnePing-ESP32-<board>.bin, …-new-board.bin, firmware.json}; they go
 // live with the next deploy. The version is AGENT_VERSION in src/version.h.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -54,23 +54,27 @@ const images = Object.entries(boards).map(([env, board]) => {
   for (const text of [version, `&board=${board}`])
     if (!bytes.includes(Buffer.from(`${text}\0`)))
       fail(`${env}: the image is not ${text}. Build it again.`);
-  return { board, name: `OnePing-ESP32-${board}.bin`, bytes };
+  // With the bootloader, for a new board: written at 0x0 over USB.
+  const factory = readFileSync(join(root, '.pio/build', env, 'firmware.factory.bin'));
+  if (!factory.subarray(0x10000).equals(bytes))
+    fail(`${env}: firmware.factory.bin does not hold this firmware.bin. Build it again.`);
+  return { board, bytes, factory };
 });
 
 mkdirSync(outDir, { recursive: true });
+const stage = (name, bytes) => {
+  writeFileSync(join(outDir, name), bytes);
+  return { name, size: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') };
+};
 const manifest = {
   version,
   built_at: Date.now(),
   notes,
-  files: images.map(({ board, name, bytes }) => {
-    writeFileSync(join(outDir, name), bytes);
-    return {
-      board,
-      name,
-      size: bytes.length,
-      sha256: createHash('sha256').update(bytes).digest('hex'),
-    };
-  }),
+  files: images.map(({ board, bytes, factory }) => ({
+    board,
+    ...stage(`OnePing-ESP32-${board}.bin`, bytes),
+    factory: stage(`OnePing-ESP32-${board}-new-board.bin`, factory),
+  })),
 };
 writeFileSync(join(outDir, 'firmware.json'), `${JSON.stringify(manifest, null, 2)}\n`);
 console.log(`Staged ${version} for ${manifest.files.map((f) => f.board).join(', ')} in ${outDir}`);

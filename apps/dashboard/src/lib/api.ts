@@ -24,6 +24,7 @@ import type {
   UpdateDeviceRequest,
   UpdateSiteRequest,
   AgentVersionsResponse,
+  FirmwareManifest,
 } from '@netwatch/shared';
 
 /** Empty = same origin (Vite proxies /api in dev). Set VITE_API_URL for a separate API host. */
@@ -229,8 +230,13 @@ export interface AgentRelease {
 export const DOWNLOADS_PATH = '/downloads';
 
 /** null when no installer has been published with this dashboard build. */
-export async function fetchAgentRelease(): Promise<AgentRelease | null> {
-  const res = await fetch(`${DOWNLOADS_PATH}/agent.json`, { cache: 'no-cache' }).catch(() => null);
+export const fetchAgentRelease = () => fetchManifest<AgentRelease>('agent.json');
+
+/** The ESP32 firmware, staged by apps/agent-esp32/scripts/release.mjs. */
+export const fetchFirmwareRelease = () => fetchManifest<FirmwareManifest>('firmware.json');
+
+async function fetchManifest<T>(name: string): Promise<T | null> {
+  const res = await fetch(`${DOWNLOADS_PATH}/${name}`, { cache: 'no-cache' }).catch(() => null);
   if (!res?.ok || !res.headers.get('content-type')?.includes('json')) return null;
-  return (await res.json()) as AgentRelease;
+  return (await res.json()) as T;
 }

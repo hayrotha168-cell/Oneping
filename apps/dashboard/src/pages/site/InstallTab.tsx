@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import type { Site } from '@netwatch/shared';
 import { api, errorMessage } from '../../lib/api';
-import { AgentDownloadCard } from '../../components/AgentDownload';
+import { AgentDownloadCard, FirmwareDownloadCard } from '../../components/AgentDownload';
 import { Alert, Button, Card, ConfirmModal, Label, linkButtonCls } from '../../components/ui';
 import { useSiteInvalidation } from './DevicesTab';
 import { t } from '../../lib/i18n';
@@ -90,6 +90,7 @@ export function InstallTab({ site }: { site: Site }) {
       </Card>
       <div className="space-y-6">
         <AgentDownloadCard />
+        <FirmwareDownloadCard />
         <Card className="p-5">
           <h3 className="font-medium text-black">{t('Rotate install key')}</h3>
           <p className="mt-1 text-sm text-neutral-500">

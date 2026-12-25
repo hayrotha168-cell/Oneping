@@ -112,7 +112,7 @@ From the dashboard (boards with 0.1.12 or newer):
 
 1. Raise `AGENT_VERSION` in `src/version.h`.
 2. `node apps/agent-esp32/scripts/release.mjs --notes "What changed"` builds all boards and stages the images and
-   `firmware.json` in the dashboard's `public/downloads/`. They go live with the next deploy.
+   `firmware.json` in the dashboard's `public/downloads/`, plus `…-new-board.bin` (full image for USB, address 0x0) for the Install tab. They go live with the next deploy.
 3. Dashboard → Versions → **Force update** on the site.
 
 The board downloads the image for its own `UPDATE_BOARD` (`src/board.h`: chip revision + panel), checks size and SHA-256,

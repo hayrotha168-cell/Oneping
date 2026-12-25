@@ -60,7 +60,14 @@ export interface FirmwareManifest {
   built_at: number;
   notes?: string;
   /** One image per board; `board` is what the board sends (UPDATE_BOARD in src/board.h). */
-  files: { board: string; name: string; size: number; sha256: string }[];
+  files: {
+    board: string;
+    name: string;
+    size: number;
+    sha256: string;
+    /** The full image for a new board (written at 0x0 over USB); boards never fetch it. */
+    factory?: { name: string; size: number; sha256: string };
+  }[];
 }
 
 // GET /api/agent/update?current=<version>[&board=<ESP32 board>]  (agent token; 204 = nothing to install)

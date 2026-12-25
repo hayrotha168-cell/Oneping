@@ -479,6 +479,13 @@ export const KM: Record<string, string> = {
   // components/TelegramGroups.tsx
   'the OnePing bot': 'bot របស់ OnePing',
   // components/AgentDownload.tsx
+  'Screen {panel}': 'អេក្រង់ {panel}',
+  'Update file': 'ឯកសារបច្ចុប្បន្នភាព',
+  'New board file': 'ឯកសារបន្ទះថ្មី',
+  "Update file: upload it on the board's own web page, under Firmware.":
+    'ឯកសារបច្ចុប្បន្នភាព៖ បង្ហោះវានៅលើគេហទំព័ររបស់បន្ទះផ្ទាល់ ត្រង់ Firmware។',
+  'New board file: write it over USB at address 0x0. It erases the site and password saved on the board.':
+    'ឯកសារបន្ទះថ្មី៖ សរសេរវាតាម USB នៅអាសយដ្ឋាន 0x0។ វាលុបទីតាំង និងពាក្យសម្ងាត់ដែលរក្សាទុកលើបន្ទះ។',
   BUILT: 'បង្កើតនៅ',
   // pages/site/SettingsTab.tsx (offline alert)
   'Agent offline alert': 'ជូនដំណឹងពេល Agent ដាច់',
